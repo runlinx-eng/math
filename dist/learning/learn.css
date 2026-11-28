@@ -957,3 +957,68 @@ body[data-workbench-header="parent"] #work #thinking-feedback .source-thinking s
 .x-net-questions .x-net-pair-optional summary{cursor:pointer}
 .x-net-questions .x-fields{gap:10px;margin:10px 0}
 .x-net-questions .x-fields .field{min-width:min(150px,100%);flex:1 1 180px}
+
+/* #377 workbench visual roles: original V54 roles and actions only.
+   Filled workflow, outlined assistance, disclosure arrow, independent focus.
+   Do not restyle mathematical object colors. */
+body[data-workbench-header="parent"]{
+  --wb-flow:#315f55;--wb-flow-hover:#254d43;--wb-ink:#354f43;
+  --wb-paper:#fcfbf6;--wb-boundary:#60796c;--wb-focus:#214e68;
+}
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button.primary:not(:disabled){
+  background:var(--wb-flow);color:#fff;border-color:var(--wb-flow);
+}
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button.primary:not(:disabled):hover{
+  background:var(--wb-flow-hover);border-color:var(--wb-flow-hover);
+}
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button.primary:disabled{
+  background:#e7ebe7;color:#53645b;border-color:#cbd4cb;box-shadow:none;
+}
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button:not(.primary):not(:disabled),
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>[data-do="question"]:not(:disabled),
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details>summary{
+  background:var(--wb-paper);color:var(--wb-ink);border-color:var(--wb-boundary);
+}
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button[data-do="hint"]:not(.primary):not(:disabled),
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer #learning-support>summary{
+  border-style:dashed;border-radius:999px;
+}
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer #record>summary{
+  border-style:solid;
+}
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details>summary{
+  display:flex;align-items:center;gap:6px;list-style:none;overflow-wrap:anywhere;
+}
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details>summary::-webkit-details-marker{
+  font-size:0;
+}
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details>summary::after{
+  content:"";flex:0 0 6px;width:6px;height:6px;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(-45deg);margin-right:2px;
+}
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details[open]>summary::after{
+  transform:rotate(45deg);
+}
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details[open]>summary,
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details>summary:hover,
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button:not(.primary):not(:disabled):hover{
+  background:#e5eee5;
+}
+body[data-workbench-header="parent"] #learning-interaction #work [data-study-local]{
+  border-color:var(--wb-boundary);outline:1px solid var(--wb-boundary);
+}
+body[data-workbench-header="parent"] #scene #workbench-footer #actions button:focus-visible,
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>details>summary:focus-visible,
+body[data-workbench-header="parent"] #workbench-footer #workbench-drawer>[data-do="question"]:focus-visible,
+body[data-workbench-header="parent"] #learning-interaction #work [data-study-local]:focus-visible,
+body[data-workbench-header="parent"] #scene[data-stage="reflect"] #work #note:focus-visible,
+body[data-workbench-header="parent"] #scene[data-stage="reflect"] #learning-next #system-explanation>summary:focus-visible{
+  outline:2px solid var(--wb-focus);outline-offset:2px;
+}
+body[data-workbench-header="parent"] #scene[data-stage="reflect"] #work #note{
+  border-color:var(--wb-boundary);
+}
+body[data-workbench-header="parent"] #scene[data-stage="reflect"] #learning-next #system-explanation>summary{
+  color:var(--wb-ink);
+}

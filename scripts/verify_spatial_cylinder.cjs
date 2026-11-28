@@ -484,6 +484,41 @@ const ready=async(page,version,count)=>{
          assert.deepEqual(camera(opened),camera(lockedBefore));
          const token=await workbench.locator('body').evaluate(el=>el.ownerDocument.defaultView.__abDocumentToken='ab-live-'+Math.random());
          const sameDocument=async()=>assert.equal(await workbench.locator('body').evaluate(el=>el.ownerDocument.defaultView.__abDocumentToken),token);
+
+         // #377: inspect native roles and real keyboard interaction.
+         const visualRoles=()=>workbench.locator('body').evaluate(body=>{
+           const doc=body.ownerDocument,one=s=>doc.querySelector(s),get=el=>doc.defaultView.getComputedStyle(el);
+           const describe=el=>{const s=get(el),r=el.getBoundingClientRect();return {background:s.backgroundColor,color:s.color,border:s.borderTopColor,borderStyle:s.borderTopStyle,outline:s.outlineStyle,outlineWidth:s.outlineWidth,outlineOffset:s.outlineOffset,right:r.right,disabled:el.disabled||false};};
+           const primary=one('#actions .primary'),hint=one('#actions [data-do="hint"]'),support=one('#learning-support>summary');
+           const lum=s=>s.match(/[0-9.]+/g).slice(0,3).map(Number).map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+           const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+           const p=describe(primary),h=describe(hint),d=describe(support);
+           return {primary:p,hint:h,support:d,action:primary.dataset.do,primaryCount:[...doc.querySelectorAll('#actions .primary')].filter(el=>!el.hidden&&el.getClientRects().length).length,beatControls:one('#workbench-beats').querySelectorAll('button,a,input,select,textarea,[tabindex]').length,
+             primaryRatio:ratio(p.color,p.background),hintRatio:ratio(h.color,h.background),supportRatio:ratio(d.color,d.background),hintBoundary:ratio(h.border,h.background),supportBoundary:ratio(d.border,d.background),
+             supportChevron:get(support).display==='flex'&&doc.defaultView.getComputedStyle(support,'::after').content!=='none'};
+         });
+         const assertVisualRoles=async(action)=>{
+           const v=await visualRoles();
+           assert.equal(v.action,action);assert.equal(v.primaryCount,1);assert.equal(v.beatControls,0);
+           assert.equal(v.primary.disabled,false);assert.ok(['rgb(49, 95, 85)','rgb(37, 77, 67)'].includes(v.primary.background),v.primary.background);
+           assert.equal(v.hint.borderStyle,'dashed');assert.equal(v.support.borderStyle,'dashed');
+           assert.notEqual(v.hint.background,v.primary.background);assert.ok(v.supportChevron);
+           for(const key of ['primaryRatio','hintRatio','supportRatio'])assert.ok(v[key]>=4.5,key+' '+JSON.stringify(v));
+           for(const key of ['hintBoundary','supportBoundary'])assert.ok(v[key]>=3,key+' '+JSON.stringify(v));
+           return v;
+         };
+         const initialRoles=await assertVisualRoles('check'),beforeSupport=await learnerState();
+         const supportSummary=workbench.locator('#learning-support>summary'),supportPanel=workbench.locator('#learning-support-drawer-panel');
+         await supportSummary.press('Enter');
+         await page.waitForFunction(()=>{const d=document.querySelector('#journey-frame').contentDocument;return d.querySelector('#learning-support').open&&d.querySelector('#workbench-stage').inert;});
+         assert.ok(await supportPanel.isVisible());
+         await page.screenshot({path:path.join(dir,'ab-v54-semantic-help.png')});
+         await supportPanel.focus();await supportPanel.press('Escape');
+         await page.waitForFunction(()=>{const d=document.querySelector('#journey-frame').contentDocument;return !d.querySelector('#learning-support').open&&!d.querySelector('#workbench-stage').inert&&d.activeElement===d.querySelector('#learning-support>summary');});
+         const closedRoles=await visualRoles();
+         assert.equal(closedRoles.support.outline,'solid');assert.equal(closedRoles.support.outlineWidth,'2px');
+         assert.equal(await learnerState(),beforeSupport,'opening and closing reference help must not add a learner event');
+         row.workbenchVisualRoles={initial:initialRoles,focusRestored:closedRoles.support,helpPreservesState:true};
          await check.click();await waitStage('revise');
          const wrong=structuredClone((await learner()).cases[0].attempts[0]);
          for(const [r,i] of [[0,1],[1,2],[2,3]])await workbench.locator('#work [data-do="row-part"][data-row="'+r+'"][data-index="'+i+'"]').click();
@@ -559,6 +594,9 @@ const ready=async(page,version,count)=>{
            const offlineStyles=await assertLearningForeground();
            row.foregroundPresentation={learning:learningStyles,map:mapStyles,returned:returnedStyles,offline:offlineStyles};
            await check.click();await waitStage('passed');
+           const nextRoles=await assertVisualRoles('next');
+           assert.ok(Math.abs(nextRoles.primary.right-initialRoles.primary.right)<=2,'same right-hand workflow anchor after a genuine correct check');
+           row.workbenchVisualRoles.next=nextRoles;
            const corrected=await learner();
            assert.equal(corrected.cases[0].attempts.length,2);assert.deepEqual(corrected.cases[0].attempts[0],wrong);
            await page.screenshot({path:path.join(dir,'ab-v54-offline-rechecked.png')});

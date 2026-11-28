@@ -263,3 +263,24 @@ test('V54 active process owns guidance without changing a saved Check or old pat
  assert.equal(workbenchProcessPresentation({v54:true,stage:'passed',task}).hidePassedCue,true);
  assert.equal(workbenchProcessPresentation({v54:true,stage:'passed',task:{type:'match'}}).hideNext,false);
 });
+
+test('V54 #377: visual roles use existing workflow and disclosure identities',()=>{
+ const style=source('dist/learning/learn.css');
+ const contract=style.slice(style.indexOf('/* #377 workbench visual roles'));
+ assert.ok(contract.startsWith('/* #377 workbench visual roles'));
+ assert.match(contract,/body\[data-workbench-header="parent"\]\s*\{/);
+ assert.match(contract,/#actions button\.primary:not\(:disabled\)/);
+ assert.match(contract,/#actions button\.primary:disabled/);
+ assert.match(contract,/#actions button\[data-do="hint"\]:not\(\.primary\):not\(:disabled\)/);
+ assert.match(contract,/#learning-support>summary/);
+ assert.match(contract,/#record>summary/);
+ assert.match(contract,/#system-explanation>summary/);
+ assert.match(contract,/:focus-visible/);
+ assert.doesNotMatch(contract,/pointer-events|display:none|visibility:hidden|tabindex/i);
+ const plan=learningActionPlan({stage:'explore',readyToCheck:false});
+ assert.equal(plan.primary.action,'check');assert.equal(plan.primary.disabled,true);
+ assert.equal(learningActionPlan({stage:'explore',readyToCheck:true}).primary.disabled,false);
+ assert.equal(learningActionPlan({stage:'passed',hasNextTask:true}).primary.action,'next');
+ assert.equal(learningActionPlan({stage:'reflect',hasDraft:false}).primary.action,'back');
+ assert.equal(learningActionPlan({stage:'reflect',hasDraft:true}).primary.action,'save-note');
+});
