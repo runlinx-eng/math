@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildFocusFilter,buildCylinderLock,buildCylinderInspection} from '../dist/spatial-focus-filter.js';
+import {buildFocusFilter,buildCylinderLock,buildCylinderInspection,cylinderRelationPresentation} from '../dist/spatial-focus-filter.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const ids=new Set(atlas.nodes.filter(n=>n.domainId!=='thinking').map(n=>n.id));
 const ROOT='mt_WcfaSfVT33';
@@ -118,5 +118,44 @@ test('v54 inspector lists real direct neighbors and exact hard ancestors, never 
    const upstream=new Set([node.id]);let changed=true;
    while(changed){changed=false;for(const e of atlas.edges)if(e.strength==='hard'&&upstream.has(e.topicId)&&!upstream.has(e.prerequisiteId)){upstream.add(e.prerequisiteId);changed=true;}}
    assert.deepEqual(locked,{...hover,upstreamCount:upstream.size-1});
+ }
+});
+
+test('#377 ordinary V54 direction and depth are visual only',()=>{
+ const edges=[
+  {prerequisiteId:'A',topicId:'B',strength:'hard'},
+  {prerequisiteId:'B',topicId:'C',strength:'hard'},
+  {prerequisiteId:'C',topicId:'D',strength:'hard'},
+  {prerequisiteId:'A',topicId:'D',strength:'hard'},
+  {prerequisiteId:'D',topicId:'E',strength:'hard'},
+  {prerequisiteId:'F',topicId:'D',strength:'soft'},
+  {prerequisiteId:'G',topicId:'F',strength:'hard'}];
+ const view=buildCylinderLock({edges},new Set('ABCDEFG'.split('')),'D'),frozen=structuredClone(view);
+ const paint=(from,to,options={})=>cylinderRelationPresentation({from,to,active:'D',distances:view.distances,locked:true,...options});
+ const incoming=paint('C','D'),outgoing=paint('D','E'),second=paint('B','C'),soft=paint('F','D',{soft:true});
+ assert.equal(incoming.stroke,'#ffd085');assert.equal(outgoing.stroke,'#7ce2ff');
+ assert.equal(incoming.depth,1);assert.equal(paint('A','D').depth,1);
+ assert.equal(second.depth,2);assert.equal(paint('A','B').depth,2);
+ assert.ok(incoming.width>second.width&&incoming.opacity>second.opacity);
+ assert.ok(soft.width>second.width&&soft.opacity>second.opacity);
+ assert.equal(paint('F','D',{thinking:true,soft:true}).stroke,'#d5b4ff');
+ assert.equal(paint('B','C',{locked:false}),null);
+ assert.equal(paint('G','Z'),null);
+ assert.deepEqual(view,frozen);
+ const deep=cylinderRelationPresentation({from:'A',to:'B',active:'D',distances:new Map([['A',3],['B',2]]),locked:true});
+ assert.equal(deep.depth,3);assert.ok(deep.width<second.width&&deep.opacity<second.opacity);
+});
+test('#377 every original locked edge has a consistent visual depth and direction',()=>{
+ const ids=new Set(atlas.nodes.map(n=>n.id)),thinking=new Set(atlas.nodes.filter(n=>n.domainId==='thinking').map(n=>n.id));
+ for(const active of ids){
+  const view=buildCylinderLock(atlas,ids,active);
+  for(const e of view.links){
+   const direct=e.prerequisiteId===active||e.topicId===active;
+   const isThinking=thinking.has(e.prerequisiteId)||thinking.has(e.topicId);
+   const s=cylinderRelationPresentation({from:e.prerequisiteId,to:e.topicId,active,distances:view.distances,locked:true,thinking:isThinking,soft:e.strength==='soft'});
+   assert.ok(s);assert.equal(s.depth===1,direct);
+   assert.equal(s.stroke,isThinking?'#d5b4ff':e.prerequisiteId===active?'#7ce2ff':'#ffd085');
+   if(!direct){assert.equal(e.strength,'hard');assert.ok(s.width<1.75&&s.opacity<.82);}
+  }
  }
 });
