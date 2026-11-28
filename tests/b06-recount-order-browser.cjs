@@ -87,6 +87,18 @@ async function main(){
   ok(await page.locator('#storage-warning').isHidden(),id+' starts in a fresh valid record');
  };
  const tap=async seq=>{for(const i of seq)await x('count-tap',i).click();};
+ const beadPaint=el=>el.evaluate(node=>{
+  const s=getComputedStyle(node);
+  const luminance=value=>{const parts=value.match(/[\d.]+/g).slice(0,3).map(Number).map(x=>{const v=x/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return .2126*parts[0]+.7152*parts[1]+.0722*parts[2];};
+  const fg=luminance(s.color),bg=luminance(s.backgroundColor);
+  return {pressed:node.getAttribute('aria-pressed'),disabled:node.disabled,background:s.backgroundColor,border:s.borderTopStyle,shadow:s.boxShadow,cursor:s.cursor,contrast:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)};
+ });
+ const assertRecorded=async(el,disabled)=>{
+  const s=await beadPaint(el);
+  assert.equal(s.pressed,'true');assert.equal(s.disabled,disabled);assert.equal(s.background,'rgb(166, 94, 49)');
+  assert.ok(s.shadow.includes('inset')&&s.contrast>=4.5,'recorded count needs shape and readable text');
+  assert.equal(s.cursor,disabled?'default':'pointer');
+ };
  const strictPositions=new Set(['countonce:0','countonce:1','lastcount:0','lastcount:1','lastcount:2']);
  const waitStrictRoute=async(id,index,view='task')=>{
   if(view!=='task'||!strictPositions.has(id+':'+index))return;
@@ -135,11 +147,14 @@ async function main(){
  where='countonce:1';
  ok(await act('check').isDisabled(),'prior #376 requires watching and recounting');
  const puppet=page.locator('[data-b6="puppet-start"]');
+ const waitingPaint=await beadPaint(x("count-error-bead",0));
+ assert.equal(waitingPaint.disabled,true);assert.equal(waitingPaint.border,"dashed");assert.ok(waitingPaint.contrast>=4.5);
  await page.evaluate(()=>{window.__b06Observed=[];const status=document.querySelector('[data-b6="puppet-status"]');new MutationObserver(()=>{if(status.textContent.startsWith('小木偶数到'))window.__b06Observed.push(document.querySelector('.b6-puppet-bead.puppet-active')?.dataset.index);}).observe(status,{childList:true,subtree:true,characterData:true});});
  await puppet.click();
  await page.waitForFunction(()=>[...document.querySelectorAll('[data-x="count-error-bead"]')].length===6&&[...document.querySelectorAll('[data-x="count-error-bead"]')].every(e=>!e.disabled),null,{timeout:15000});
  assert.deepEqual(await page.evaluate(()=>window.__b06Observed),['0','1','2','2','3','4','5']);
- await x('count-error-bead',2).click();await tap([0,1,2,3,4,5]);await put('why','twice');
+ const readyPaint=await beadPaint(x('count-error-bead',0));assert.equal(readyPaint.disabled,false);assert.equal(readyPaint.border,'solid');assert.ok(readyPaint.contrast>=4.5);
+ await x('count-error-bead',2).click();await tap([0]);await assertRecorded(x('count-tap',0),true);await tap([1,2,3,4,5]);await put('why','twice');
  assert.equal((await model('countonce')).total,6);await check('countonce',true);
  await next('countonce',1,'summary');await reload('countonce',1,'summary');
  where='lastcount:0';await open('lastcount');
@@ -155,7 +170,8 @@ async function main(){
   ok(await field('prediction').isHidden(),'prediction follows first count');
   ok(await field('after').count()===0,'second answer not exposed at start');
   ok(await x('count-move').isDisabled(),'recount unavailable before original prerequisites');
-  await tap([0,1,2,3,4]);
+  const untouched=await beadPaint(x('count-tap',0));assert.equal(untouched.pressed,'false');assert.equal(untouched.disabled,false);assert.ok(untouched.contrast>=4.5);
+  await tap([0,1,2,3,4]);await assertRecorded(x('count-tap',0),false);
   await put('total',5);
   assert.deepEqual((await model(id)).taps,[0,1,2,3,4]);
   assert.equal((await model(id)).total,5);
@@ -188,6 +204,7 @@ async function main(){
   assert.equal(second.model.moved,true);assert.equal(second.model.before,6);assert.equal(second.model.prediction,5);
   assert.deepEqual(second.model.again,[]);assert.equal(second.model.after,null);assert.equal(second.model.why,'');
   assert.deepEqual(second.positions,first.positions,'two rounds use identical physical positions');
+  assert.equal((await beadPaint(x('count-tap',0))).pressed,'false','new round clears displayed count, not history');
   await tap([3,4,5,0,1,2]);await put('after',6);await put('why','same');await check(id,false);
   await observe(id,'04-wrong-prediction-rejected');
   await x('count-reset').click();

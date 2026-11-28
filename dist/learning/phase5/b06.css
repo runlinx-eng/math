@@ -29,3 +29,25 @@
 .b6-recount-beads .b6-dot:nth-child(1){grid-area:1/2}.b6-recount-beads .b6-dot:nth-child(2){grid-area:2/3}.b6-recount-beads .b6-dot:nth-child(3){grid-area:3/3}.b6-recount-beads .b6-dot:nth-child(4){grid-area:3/2}.b6-recount-beads .b6-dot:nth-child(5){grid-area:3/1}.b6-recount-beads .b6-dot:nth-child(6){grid-area:2/1}
 .b6-recount-name{font-size:14px;font-weight:650}.b6-recount-marks{font-size:13px;font-variant-numeric:tabular-nums;max-width:100%;max-height:30px;overflow:auto}
 .b6-lab [data-b6="recount-prediction"][hidden]{display:none}
+
+/* #377 pilot: recorded is not correct. Keep math colors, counts and geometry. */
+:is(.b6-countonce-beads,.b6-recount-beads){
+ --b6-control-edge:#946b45;
+ --b6-recorded-fill:#a65e31;
+ --b6-focus-ring:#315f55;
+}
+:is(.b6-countonce-beads,.b6-recount-beads) button.b6-dot:not(.puppet-active){border-color:var(--b6-control-edge)}
+:is(.b6-countonce-beads,.b6-recount-beads) button.b6-dot:not(.puppet-active):not(:disabled):not([aria-pressed="true"]):hover{
+ background:#fff0d4;border-color:#805239;
+}
+:is(.b6-countonce-beads,.b6-recount-beads) button.b6-dot[aria-pressed="true"]{
+ background:var(--b6-recorded-fill);color:#fff;border-color:var(--b6-recorded-fill);
+ box-shadow:inset 0 0 0 2px #fff9ef;font-weight:700;opacity:1;
+}
+.b6-countonce-beads button.b6-puppet-bead:disabled:not(.puppet-active){
+ background:#ecebe6;color:#575f58;border-color:#7c8077;border-style:dashed;opacity:1;cursor:default;
+}
+.b6-countonce-beads button.b6-dot[aria-pressed="true"]:disabled{cursor:default}
+:is(.b6-countonce-beads,.b6-recount-beads) button.b6-dot:focus-visible{
+ outline:3px solid var(--b6-focus-ring);outline-offset:3px;
+}

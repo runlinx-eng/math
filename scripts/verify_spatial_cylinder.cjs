@@ -88,6 +88,8 @@ const assertInspector=async(page,selector,id,lockedCount=null)=>{
  for(const [kind,ids] of Object.entries(expected)){
    const row=card.locator('[data-relation-kind="'+kind+'"]');
    assert.equal(await row.getAttribute('data-relation-count'),String(ids.length));
+   const color=await row.locator('b').evaluate(el=>getComputedStyle(el).color.replace(/\s/g,''));
+   assert.equal(color,kind==='before'?'rgb(255,208,133)':kind==='after'?'rgb(124,226,255)':'rgb(213,180,255)');
    const shown=await row.locator('[data-relation-id]').evaluateAll(els=>els.map(el=>({id:el.dataset.relationId,name:el.textContent.trim()})));
    assert.deepEqual(shown.map(n=>n.id),ids.slice(0,3));assert.ok(shown.every(n=>n.name&&n.name!==n.id));
  }
@@ -96,6 +98,36 @@ const assertInspector=async(page,selector,id,lockedCount=null)=>{
  else {assert.equal(await upstream.getAttribute('data-upstream-count'),String(lockedCount));assert.ok(await upstream.isVisible());}
  const bounds=await card.boundingBox(),viewport=page.viewportSize();
  assert.ok(bounds&&bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width+1&&bounds.y+bounds.height<=viewport.height+1,'inspection must stay in viewport');
+};
+
+const assertRelationPaint=async(page,active,locked)=>{
+ await page.waitForFunction(locked=>!!document.querySelector('.spatial-focus-links path[data-relation-depth="1"]')&&(!locked||!!document.querySelector('.spatial-focus-links path[data-relation-depth]:not([data-relation-depth="1"])')),locked);
+ const distances=new Map([[active,0]]),queue=[active];
+ for(let i=0;i<queue.length;i++)for(const e of atlas.edges)if(e.strength==='hard'&&e.topicId===queue[i]&&!distances.has(e.prerequisiteId)){
+  distances.set(e.prerequisiteId,distances.get(queue[i])+1);queue.push(e.prerequisiteId);
+ }
+ const thinking=new Set(atlas.nodes.filter(n=>n.domainId==='thinking').map(n=>n.id));
+ const rows=await page.locator('.spatial-focus-links path[data-relation-depth]').evaluateAll(els=>els.map(el=>{
+  const s=getComputedStyle(el);
+  return {from:decodeURIComponent(el.dataset.relationFrom),to:decodeURIComponent(el.dataset.relationTo),depth:Number(el.dataset.relationDepth),stroke:s.stroke.replace(/\s/g,''),width:parseFloat(s.strokeWidth),opacity:Number(s.opacity),soft:el.hasAttribute('stroke-dasharray')};
+ }));
+ assert.ok(rows.length>0);
+ for(const r of rows){
+  const e=atlas.edges.find(e=>e.prerequisiteId===r.from&&e.topicId===r.to&&(e.strength==='soft')===r.soft);
+  assert.ok(e,'painted edge must match an original source edge');
+  const direct=r.from===active||r.to===active;
+  assert.ok(direct||locked&&e.strength==='hard'&&distances.has(r.from)&&distances.has(r.to));
+  assert.equal(r.depth,direct?1:1+Math.min(distances.get(r.from),distances.get(r.to)));
+  assert.equal(r.stroke,thinking.has(r.from)||thinking.has(r.to)?'rgb(213,180,255)':r.from===active?'rgb(124,226,255)':'rgb(255,208,133)');
+  assert.ok(Math.abs(r.width-(direct?(r.soft?1.75:2.6):r.depth===2?1.35:1.05))<.01);
+  assert.ok(Math.abs(r.opacity-(direct?(r.soft?.82:.94):r.depth===2?.56:.35))<.01);
+ }
+ if(locked){
+  const direct=rows.filter(r=>r.depth===1),indirect=rows.filter(r=>r.depth>1);
+  assert.ok(Math.min(...direct.map(r=>r.width))>Math.max(...indirect.map(r=>r.width)));
+  assert.ok(Math.min(...direct.map(r=>r.opacity))>Math.max(...indirect.map(r=>r.opacity)));
+ }
+ return rows;
 };
 const ready=async(page,version,count)=>{
  await page.waitForFunction(({version,count})=>{const loading=document.querySelector('#loading');if(loading&&!loading.hidden&&loading.querySelector('h1'))throw Error('Map startup failed: '+loading.innerText);const s=window.mathSpace?.snapshot();return s?.networkVersion===version&&s?.visibleNodes.length===count&&document.querySelector('#space-app')?.classList.contains('ready');},{version,count},{timeout:45000});
@@ -166,6 +198,7 @@ const ready=async(page,version,count)=>{
          assert.deepEqual(edgeKeys(preview.edges),edgeKeys(source.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,soft:e.strength==='soft'}))));
          await assertInspector(page,'#cylinder-hover-inspector',key.slice(5));
          row.hoverLabelContrast=await assertLabelContrast(label);
+         row.hoverRelationPaint=await assertRelationPaint(page,key.slice(5),false);
          await assertPointFocus(page,key);
           await page.screenshot({path:path.join(dir,'1920x1080-hover.png')});
          await label.click();await page.waitForFunction(key=>window.mathSpace.snapshot().selected===key&&window.mathSpace.snapshot().cylinderLocked,key);
@@ -230,7 +263,9 @@ const ready=async(page,version,count)=>{
          // Pick a real node with more than one hard prerequisite hop and
          // compare the actual rendered lock against independent source traversal.
          const lockFor=id=>{const ancestors=new Set([id]),queue=[id];for(let i=0;i<queue.length;i++)for(const e of atlas.edges)if(e.strength==='hard'&&e.topicId===queue[i]&&!ancestors.has(e.prerequisiteId)){ancestors.add(e.prerequisiteId);queue.push(e.prerequisiteId);}return {ancestors,edges:atlas.edges.filter(e=>e.prerequisiteId===id||e.topicId===id||e.strength==='hard'&&ancestors.has(e.prerequisiteId)&&ancestors.has(e.topicId))};};
-         const id=metadata.milestones.find(id=>lockFor(id).ancestors.size>3)||metadata.spines[0].rootId;
+         const hasIndirect=id=>{const view=lockFor(id);return view.ancestors.size>3&&view.edges.some(e=>e.prerequisiteId!==id&&e.topicId!==id);};
+         const id=metadata.milestones.find(hasIndirect)||atlas.nodes.find(n=>hasIndirect(n.id))?.id;
+         assert.ok(id,'select a real node with an indirect relationship');
          await page.goto(base+'/index.html?world=network&layout=54#space/node/'+id);
          await ready(page,54,587);
          await page.waitForFunction(id=>window.mathSpace.snapshot().selected==='node:'+id&&window.mathSpace.snapshot().cylinderLocked,id);
@@ -238,6 +273,7 @@ const ready=async(page,version,count)=>{
          assert.deepEqual(locked.positions,before.positions);
          const keys=es=>es.map(e=>e.from+'>'+e.to+':'+e.strength).sort();
          assert.deepEqual(keys(locked.focusFilterEdges),keys(lockFor(id).edges.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))));
+         row.lockedRelationPaint=await assertRelationPaint(page,id,true);
          const lockedCamera=camera(locked);
          await page.locator('#focus-card [data-action="deselect"]').click();
          await page.waitForFunction(()=>!window.mathSpace.snapshot().selected);

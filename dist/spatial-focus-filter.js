@@ -76,3 +76,23 @@ export function buildCylinderInspection(atlas,locatedIds,selected,locked=false){
   const upstreamCount=locked?buildCylinderLock(atlas,ids,selected).upstreamCount:null;
   return {before:[...before],after:[...after],thinking:[...thinking],soft,upstreamCount,thinkingNode:thinkingIds.has(selected)};
 }
+
+/** #377: style a real source edge. Never infer or replace a relationship.
+ * Incident edges always win; only the existing hard-upstream lock supplies
+ * the indirect depth. A non-incident edge outside that lock is not classified.
+ */
+export function cylinderRelationPresentation({from,to,active,distances,locked=false,thinking=false,soft=false}){
+ if(!active)return null;
+ const direct=from===active||to===active;
+ if(!direct&&!locked)return null;
+ const depth=direct?1:Math.max(2,1+Math.min(distances?.get(from)??Infinity,distances?.get(to)??Infinity));
+ if(!Number.isFinite(depth))return null;
+ const direction=from===active?'after':'before';
+ return {
+  depth,direction,
+  stroke:thinking?'#d5b4ff':direction==='before'?'#ffd085':'#7ce2ff',
+  width:direct?(soft?1.75:2.6):depth===2?1.35:1.05,
+  opacity:direct?(soft?.82:.94):depth===2?.56:.35,
+  arrowWidth:direct?1.7:depth===2?1.2:.9
+ };
+}
