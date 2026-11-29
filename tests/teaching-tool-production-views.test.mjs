@@ -159,3 +159,38 @@ test('B18 product and quotient mother templates follow live selections and fitte
   assert.ok(FC.valid(t,JSON.parse(JSON.stringify(m))),key+' reset retains valid history');
  }
 });
+
+import {readFileSync as readCoreSource} from 'node:fs';
+import {TASKS as ORIGINAL_TASKS,defaultModel as originalInitial,exampleModel as originalExample,validModel as originalValid,inspect as originalInspect,voxels as originalVoxels} from '../dist/learning/tasks.js';
+const originalSource=readCoreSource(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
+const originalRecordStart=originalSource.indexOf('function originalOperationRows('),originalRecordEnd=originalSource.indexOf('\nfunction syncOriginalOperationRecord(',originalRecordStart);
+assert.ok(originalRecordStart>=0&&originalRecordEnd>originalRecordStart);
+const originalRows=new Function('voxels','return ('+originalSource.slice(originalRecordStart,originalRecordEnd)+');')(originalVoxels);
+test('#378 sixteen original native widget positions preserve current operation records without revealing target counts',()=>{
+ const groups=[['equivalent',[0,1,2]],['decimal',[0,1,2,3]],['quarters',[0,1]],['space',[0,1]],['hidden',[0,1,2]],['box',[0,1]]];let n=0;
+ for(const [id,indices]of groups)for(const i of indices){
+  const t=ORIGINAL_TASKS[id][i],key=id+':'+i,m=originalInitial(t),done=originalExample(t);
+  const check=(x=m,expanded=false)=>{const raw=JSON.stringify(x),text=originalRows(t,x,expanded).join('\n');assert.equal(JSON.stringify(x),raw,key);assert.match(text,/不是整题检查结果/);assert.ok(originalValid(t,x),key);return text;};
+  check();assert.equal(originalInspect(t,m).correct,false,key);
+  if(t.type==='equivalent'){m.rows[0].n=1;assert.match(check(),/第1条 1 个 1\/4/);m.rows[0].n=0;assert.match(check(),/第1条 0 个/);}
+  if(t.type==='grid'){m.selected.push(0);assert.match(check(),/实际涂了 1 个百分之一/);m.selected.pop();assert.match(check(),/实际涂了 0 个/);}
+  if(t.type==='line'){m.mark=1;assert.ok(check().includes('1/'+t.den));assert.match(check(),/从零起有 1 个间隔/);m.mark=0;assert.match(check(),/从零起有 0 个间隔/);}
+  if(t.type==='match'){m.heights[0]=25;m.names[0]='0.2';assert.match(check(),/第1杯：水位占满杯 25%；小数名 0.2/);assert.equal(originalInspect(t,m).correct,false);}
+  if(t.type==='fill'||t.build){assert.match(check(),/实际已经放入 0 块/);m.filled.push(0);assert.match(check(),/实际已经放入 1 块/);m.filled.pop();assert.match(check(),/实际已经放入 0 块/);}
+  if(t.type==='cube-plan'&&!t.build){assert.match(check(),/自己的计数方案：每层 尚未填写/);assert.match(check(m,true),/现在分层观察/);assert.doesNotMatch(check(),/实际已经放入/);}
+  if(t.type==='unit'){m.surface='cube';assert.match(check(),/铺表面 小方块/);assert.equal(originalInspect(t,m).correct,false);}
+  if(t.type==='irregular'){m.method='formula';assert.match(check(),/直接乘三个边长/);assert.equal(originalInspect(t,m).correct,false);}
+  assert.ok(originalInspect(t,done).correct,key);const h=check(done);
+  assert.equal(originalRows(t,JSON.parse(JSON.stringify(done))).join('\n'),h,key);
+  n++;
+ }
+ assert.equal(n,16);assert.deepEqual(originalRows(ORIGINAL_TASKS.share[0],originalInitial(ORIGINAL_TASKS.share[0])),[]);
+});
+test('#378 original operation record is mounted and refreshed separately from untouched widget and model handlers',()=>{
+ assert.match(originalSource,/:widgets\(t,m\);syncOriginalOperationRecord\(t,m\);const guide=formalGuide/);
+ assert.match(originalSource,/syncP03\(t,m\);syncSubmissionUI\(\);return;\}syncOriginalOperationRecord\(t,m\);if\(t.type==='equivalent'\)/);
+ const start=originalRecordEnd+1,end=originalSource.indexOf('\nfunction widgets(',start),els=[];
+ const make=()=>({dataset:{},children:[],className:'',setAttribute(k,v){this[k]=v;},append(el){this.children.push(el);els.push(el);},querySelector(){return this.children.find(e=>Object.hasOwn(e,'data-original-operation-record'))||null;},replaceChildren(...children){this.children=children;},remove(){const i=host.children.indexOf(this);if(i>=0)host.children.splice(i,1);}});
+ const host=make(),fn=new Function('originalOperationRows','$','document','spread','return ('+originalSource.slice(start,end)+');')(originalRows,k=>k==='#work'?host:null,{createElement:make},false);
+ const t=ORIGINAL_TASKS.decimal[0],m=originalInitial(t);fn(t,m);assert.equal(host.children.length,1);const record=host.children[0];assert.match(record.children[0].textContent,/实际涂了 0 个/);m.selected.push(0);fn(t,m);assert.equal(host.children[0],record);assert.match(record.children[0].textContent,/实际涂了 1 个/);fn(ORIGINAL_TASKS.share[0],originalInitial(ORIGINAL_TASKS.share[0]));assert.equal(host.children.length,0);
+});
