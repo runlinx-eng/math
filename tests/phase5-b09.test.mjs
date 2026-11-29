@@ -26,3 +26,36 @@ test('decimal classification follows actual division remainders, including delay
 test('rational vs irrational cannot be inferred from long decimals or a radical sign',()=>{const t=TASKS.numberworld[3],m=example(t);assert.equal(m.kinds[2],'rational');assert.equal(m.kinds[5],'rational');m.basis=[];assert.equal(inspect(t,m).correct,false);m.basis=[3,4];m.reasons[3]='looks';assert.equal(inspect(t,m).correct,false);});
 test('density zoom uses exact internal fractions and distinguishes a display limit from a mathematical claim',()=>{const t=TASKS.numberworld[4],m=initial(t);m.entry='1/4';act(t,m,'between-insert');assert.equal(m.pending,null);m.entry='7/24';act(t,m,'between-insert');act(t,m,'between-zoom',{side:'left'});assert.deepEqual(bounds(t,m),{a:[1,4],b:[7,24]});assert.equal(inspect(t,m).correct,false);m.entry='1000001/3600000';act(t,m,'between-insert');assert.match(m.issue,/仍然存在/);const n=example(t);n.rule='plusone';assert.equal(inspect(t,n).correct,false);});
 test('malformed imported model data is rejected without crashing shared validation',()=>{for(const ts of Object.values(TASKS))for(const t of ts){assert.equal(validExtra(t,null),false);const m=example(t);for(const k of Object.keys(m)){if(Array.isArray(m[k])){const broken=structuredClone(m);broken[k]={length:1};assert.equal(validExtra(t,broken),false,t.type+' '+k);break;}}}});
+
+import {visual as signedVisual} from '../dist/learning/phase5/b09-view.js';
+test('#378 six native signed-number positions distinguish placements from target values and retained jumps',()=>{
+ const keys=['negativefirst:0','negativefirst:1','negativefirst:2','negativecontext:0','negativecontext:1','negativecontext:2'];
+ for(const key of keys){
+  const [id,index]=key.split(':'),t=TASKS[id][+index],m=initial(t),done=example(t);
+  if(t.mode==='walk'){
+   assert.doesNotMatch(signedVisual(t,m),/data-b9-operation-record/);
+   m.next='not a number';act(t,m,'signed-step');assert.equal(m.hops.length,0);
+   for(const n of done.hops){m.next=String(n);act(t,m,'signed-step');assert.ok(signedVisual(t,m).includes('实际留下 '+m.hops.length+' 站'));}
+   assert.ok(inspect(t,m).correct,key);act(t,m,'signed-undo');assert.equal(inspect(t,m).correct,false);
+   m.next=String(done.hops.at(-1));act(t,m,'signed-step');
+  }else if(t.type==='x-signedline'){
+   assert.match(signedVisual(t,m),/尚未放置/);
+   m.positions[0]=0;field(t,m,'positions.0');
+   assert.ok(signedVisual(t,m).includes('要放 '+t.values[0]+'；当前放在 0'));
+   assert.equal(inspect(t,m).correct,false);
+   done.positions.forEach((v,i)=>{m.positions[i]=v;field(t,m,'positions.'+i);});
+   m.relation=done.relation;m.zero=done.zero;
+  }else{
+   assert.doesNotMatch(signedVisual(t,m),/data-b9-operation-record/);
+   m.anchor=t.start;field(t,m,'anchor');m.guess='0';act(t,m,'direct-predict');
+   m.size='0';m.dir='right';act(t,m,'direct-jump');assert.equal(m.jumps.length,0);
+   for(const d of done.jumps){m.size=String(Math.abs(d));m.dir=d<0?'left':'right';act(t,m,'direct-jump');assert.ok(signedVisual(t,m).includes('实际画出 '+m.jumps.length+' 跳'));}
+   m.answer=done.answer;m.zero=done.zero;assert.ok(inspect(t,m).correct,key);
+   act(t,m,'direct-undo');assert.equal(inspect(t,m).correct,false);
+   const d=done.jumps.at(-1);m.size=String(Math.abs(d));m.dir=d<0?'left':'right';act(t,m,'direct-jump');
+  }
+  assert.ok(valid(t,m),key);assert.ok(inspect(t,m).correct,key);
+  const raw=JSON.stringify(m),html=signedVisual(t,m);assert.equal(JSON.stringify(m),raw);assert.equal(signedVisual(t,JSON.parse(raw)),html);
+  if(t.type==='x-directedjump'){field(t,m,'anchor');assert.doesNotMatch(signedVisual(t,m),/data-b9-operation-record/);}
+ }
+});
