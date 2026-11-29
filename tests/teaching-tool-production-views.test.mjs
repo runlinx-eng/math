@@ -87,3 +87,35 @@ test('B27 actual net allows unfolding halfway and disables invalid piece edits w
  assert.ok(G.valid(t,JSON.parse(JSON.stringify(m))));
  assert.ok(G.inspect(t,G.example(t)).correct);
 });
+
+import * as FC from '../dist/learning/phase5/b18-model.js';
+import * as FCV from '../dist/learning/phase5/b18-view.js';
+import {TASKS as FCT} from '../dist/learning/phase5/b18.js';
+
+test('B18 add/subtract mother template preserves source, real selected identities and original grade',()=>{
+ const targets=Object.entries(FCT).flatMap(([id,tasks])=>tasks.map((t,index)=>({id,index,t}))).filter(({t})=>t.type==='x-fractioncase'&&['+','-'].includes(t.op));
+ assert.equal(targets.length,21);
+ for(const {id,index,t} of targets){
+  const key=id+':'+index,m=FC.initial(t),source=structuredClone(t);
+  const render=()=>{const before=structuredClone(m),html=FCV.visual(t,m),w=m.work.board;
+   assert.deepEqual(m,before,key+' render must be read-only');assert.deepEqual(t,source,key+' source unchanged');
+   if(!w.denom){assert.equal(matches(html,/data-b18-operand=/g),2,key);assert.doesNotMatch(html,/data-b18-combined/);}
+   else{assert.match(html,/data-b18-selected-counts/);assert.ok(html.includes('第一个量已选 '+w.left.length+' 份'));
+    assert.equal(matches(html,/data-b18-combined=/g),w.combined?1:0);
+    if(w.combined){assert.equal(matches(html,/data-b18-result-piece="kept"/g)+matches(html,/data-b18-result-piece="second"/g),t.op==='+'?w.left.length+w.right.length:w.left.length-w.right.length,key);
+     assert.equal(matches(html,/data-b18-result-piece="removed"/g),t.op==='-'?w.right.length:0,key);}
+   }return html;};
+  render();for(const s of FC.solveSteps(t)){if(s.field){if(s.field.startsWith('work.'))m.work[s.field.slice(5)]=s.value;else m[s.field]=s.value;FC.field(t,m,s.field);}else FC.act(t,m,s.action,s.data||{});render();}
+  assert.ok(FC.valid(t,JSON.parse(JSON.stringify(m)))&&FC.inspect(t,m).correct,key);assert.deepEqual(m,FC.example(t),key+' original replay');
+ }
+});
+test('B18 mixed-number source notation and non-minimal common denominator stay accepted',()=>{
+ const t=FCT.unlikeparts[1],m=FC.initial(t),steps=FC.solveSteps(t);
+ for(const s of steps){if(s.field){let v=s.field==='work.aform'?t.a:s.field==='work.bform'?t.b:s.value;if(s.field.startsWith('work.'))m.work[s.field.slice(5)]=v;else m[s.field]=v;FC.field(t,m,s.field);}else FC.act(t,m,s.action,s.data||{});if(s.action==='b18-start')assert.match(FCV.controls(t,m),/分数或带分数/);}
+ assert.ok(FC.inspect(t,m).correct&&FC.valid(t,m));assert.match(FCV.visual(t,m),/data-b18-combined="subtract"/);
+ const plus=FCT.unlikeparts[0],p=FC.initial(plus);for(const s of FC.solveSteps(plus)){if(s.action==='b18-op-common'){p.work.denom='24';FC.act(plus,p,s.action);break;}if(s.field){if(s.field.startsWith('work.'))p.work[s.field.slice(5)]=s.value;else p[s.field]=s.value;FC.field(plus,p,s.field);}else FC.act(plus,p,s.action,s.data||{});}
+ assert.equal(p.work.board.denom,24);assert.match(FCV.visual(plus,p),/每小份是 1\/24/);assert.doesNotMatch(FCV.visual(plus,p),/data-b18-combined/);
+ for(const [row,count]of [['left',16],['right',30]])for(let i=count-1;i>=0;i--)FC.act(plus,p,'b18-op-shade',{row,index:i});
+ FC.act(plus,p,'b18-op-combine');p.work.answer='23/12';p.work.reason='same-parts';p.simple='23/12';p.inside='yes';assert.ok(FC.valid(plus,p)&&FC.inspect(plus,p).correct);
+ assert.equal(matches(FCV.visual(plus,p),/data-b18-result-piece="second"/g),30);
+});
