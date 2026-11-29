@@ -1,5 +1,6 @@
 // #378 batch10: exact statistical investigation feedback, diagnostic not child evidence.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
@@ -44,3 +45,5 @@ for(const [sessionId,index,adapter,expected] of specs)test('#378 batch10 '+sessi
 test('#378 batch10 exact six distinct formal core positions',()=>{
  assert.equal(specs.length,6);assert.equal(new Set(specs.map(([id,i])=>id+':'+i)).size,6);
 });
+
+test('#378 batch 10 exact cross-batch ledger membership',()=>assertBatchCoverage(10,specs.map(([id,index])=>id+':'+index)));
