@@ -23,3 +23,56 @@ test('story equations retain the whole/parts; arithmetic coincidence is insuffic
 test('exchange preserves quantity and examples without a general reason cannot finish proof',()=>{const t=TASKS.justify[0],m=p.initial(t);p.act(t,m,'join-units',{});const before=m.tens*10+m.ones;p.act(t,m,'exchange',{});assert.equal(m.tens*10+m.ones,before);assert.equal(before,45);const q=TASKS.justify[2],a=exampleModel(q);a.chain=[];assert.ok(!inspect(q,a).correct);a.chain=[...p.PROOF];a.counterB=4;assert.ok(!inspect(q,a).correct);});
 test('all current nodes plus joint work survive backup, deduplication, errors and next-day question continuation',()=>{const s=fresh();for(const id in LESSONS)s.lessons[id]=finish(id);for(const id in BRIDGES)s.daily.bridges[id]=finish(id);assert.deepEqual(completionSummary(s),{done:topicIds.length,total:topicIds.length});const record=s.lessons.simulation;record.view='task';record.index=0;const q=addQuestion(s,'为什么这轮 1000 次反而离得远？',{nodeId:LESSONS.simulation.topicId,scene:captureSession(record)},at);const out=parseBackup(JSON.stringify(backup(s)),atlas);assert.equal(continuation(out,'2026-10-25T12:00:00Z','Asia/Shanghai').questionId,q.id);resumeQuestion(out,q.id);assert.deepEqual(out.lessons.simulation.models[0].runs,record.models[0].runs);assert.deepEqual(completionSummary(validate(merge(out,s),atlas)),{done:topicIds.length,total:topicIds.length});assert.equal(dailySummary(s,atlas,at,'Asia/Shanghai').connections.length,Object.keys(BRIDGES).length);});
 test('route choice does not fabricate source edges, and overview exposes only actual completed links',()=>{assert.equal(personalRelations(atlas,null,[]).length,0);const key=bridgeEdgeKey('link-equality-unknown');assert.equal(personalRelations(atlas,null,[key]).length,1);const pack={kind:'pack',id:'same-amount'};assert.equal(personalRelations(atlas,pack,[],null).length,0);});
+
+import {visual as fractionView} from '../dist/learning/phase4/b03-view.js';
+import {visual as chanceView} from '../dist/learning/phase4/b04-view.js';
+test('#378 fifteen core legacy fraction, hundredths, decimal and ratio positions display actual units and operations',()=>{
+ const cases=[...TASKS.amounts,...TASKS.visualeq,...TASKS.hundredths,...TASKS.decpercent,...TASKS.ratios];assert.equal(cases.length,15);
+ for(const t of cases){
+  const m=f.initial(t),done=f.example(t),check=()=>{const raw=JSON.stringify(m),h=fractionView(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b03-representation-record/);assert.match(h,/不是整题检查结果/);return h;};check();
+  const a=(name,data={})=>{f.act(t,m,name,data);check();assert.ok(f.valid(t,m),t.prompt+' '+name);};
+  if(t.type==='x-fraction'){
+   m.den=done.den;f.field(t,m,'den');for(const index of done.selected)a('fraction-cell',{index});m.n=done.n;m.d=done.d;assert.ok(check().includes('实际选中 '+m.selected.length+' 份'));assert.ok(f.inspect(t,m).correct);a('fraction-cell',{index:done.selected[0]});assert.equal(f.inspect(t,m).correct,false);
+  }else if(t.type==='x-fgroups'){
+   done.groups.forEach((group,index)=>{a('group-select',{index:group});a('group-token',{index});});a('take-group',{index:done.take});m.answer=done.answer;assert.match(check(),/还未分组 0 颗/);assert.ok(f.inspect(t,m).correct);a('group-select',{index:(m.groups[0]+1)%t.groups});a('group-token',{index:0});assert.equal(f.inspect(t,m).correct,false);
+  }else if(t.type==='x-fline'){
+   assert.ok(check().includes('1/'+(m.parts*(t.end===.1?10:1))+'。'));
+   m.parts=done.parts;f.field(t,m,'parts');for(let i=0;i<done.mark;i++)a('jump');m.unitDen=done.unitDen;m.n=done.n;m.d=done.d;
+   assert.ok(check().includes('实际从零走了 '+m.jumps.length+' 段'));assert.ok(f.inspect(t,m).correct);a('zero');assert.match(check(),/实际从零走了 0 段/);assert.equal(f.inspect(t,m).correct,false);
+  }else if(t.type==='x-fwall'){
+   done.counts.forEach((n,row)=>a('wall-cell',{row,index:n-1}));m.names=[...done.names];m.equal=done.equal;assert.ok(f.inspect(t,m).correct);a('wall-cell',{row:0,index:done.counts[0]-1});assert.ok(check().includes('第1条 0 个'));assert.equal(f.inspect(t,m).correct,false);
+  }else if(t.type==='x-hundredsplit'){
+   assert.match(check(),/还不是百分之一/);assert.doesNotMatch(check(),/15\/100/);m.parts=10;f.field(t,m,'parts');m.den=done.den;
+   while(m.count<12)a('count-hundred');m.final=done.final;assert.match(check(),/当前数到第 12 小份/);assert.ok(f.inspect(t,m).correct);m.parts=5;f.field(t,m,'parts');assert.match(check(),/还不是百分之一/);assert.doesNotMatch(check(),/15\/100/);assert.equal(f.inspect(t,m).correct,false);
+  }else if(t.type==='x-decvalue'){
+   m.ones=done.ones;f.field(t,m,'ones');for(const index of done.selected)a('dec-cell',{index});Object.assign(m,{decimal:done.decimal,fraction:done.fraction,percent:done.percent,digits:[...done.digits]});assert.ok(check().includes('实际涂出的 '+m.selected.length+' 个百分格'));assert.ok(f.inspect(t,m).correct);a('dec-cell',{index:done.selected[0]});assert.equal(f.inspect(t,m).correct,false);
+  }else if(t.type==='x-ratio'){
+   for(const row of ['a','b'])for(let j=0;j<done[row];j++)a('ratio-block',{row,delta:1});m.value=done.value;f.field(t,m,'value');m.left=done.left;m.right=done.right;
+   if(t.compare){for(const value of ['table','line','bar']){a('ratio-view',{value});assert.ok(check().includes('合起来 '+t.total+' 颗'));}m.preferred=done.preferred;}
+   assert.ok(f.inspect(t,m).correct);a('ratio-block',{row:'a',delta:-1});assert.equal(f.inspect(t,m).correct,false);
+  }else assert.fail(t.type);
+  assert.ok(f.valid(t,JSON.parse(JSON.stringify(m))));assert.equal(fractionView(t,JSON.parse(JSON.stringify(m))),fractionView(t,m));
+ }
+});
+test('#378 four core probability positions distinguish first predictions, actual observations and manual tallies',()=>{
+ const cases=[...TASKS.likelihood,...TASKS.chance];assert.equal(cases.length,4);
+ for(const t of cases){
+  const m=d.initial(t),check=()=>{const raw=JSON.stringify(m),h=chanceView(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b04-experiment-record/);assert.match(h,/不是整题检查结果/);return h;};
+  const a=(name,data={})=>{d.act(t,m,name,data);check();assert.ok(d.valid(t,m),t.prompt+' '+name);};check();
+  if(t.type==='x-likelihood'){
+   a('counterexample');assert.match(check(),/不是随机抽取的试验/);
+   for(let index=0;index<5;index++){a('likely-event',{index});a('likely-place',{index});}m.word='likely';assert.ok(d.inspect(t,m).correct);a('likely-place',{index:0});assert.equal(d.inspect(t,m).correct,false);
+  }else{
+   m.seed=314159;assert.match(check(),/还没有锁定预测/);a('experiment-draw');assert.equal(m.draws.length,0);m.guess=0;
+   for(let n=1;n<=t.count;n++){
+    a('experiment-draw');assert.equal(m.draws.length,n);assert.match(check(),/目前不能继续下一次试验/);
+    a('experiment-draw');assert.equal(m.draws.length,n);a('experiment-tally',{index:m.draws.at(-1),delta:1});
+    assert.ok(check().includes('模拟实际发生 '+n+' 次；自己的表格记录 '+n+' 次'));
+   }
+   m.comparison=m.counts[0]===m.prediction?'same':m.counts[0]>m.prediction?'higher':'lower';
+   assert.equal(m.prediction,0);assert.match(check(),/仍需比较预测/);assert.ok(d.inspect(t,m).correct);
+   const index=m.counts.findIndex(n=>n>0);a('experiment-tally',{index,delta:-1});a('experiment-tally',{index:(index+1)%t.labels.length,delta:1});assert.match(check(),/目前不能继续下一次试验/);assert.equal(d.inspect(t,m).correct,false);
+  }
+  assert.ok(d.valid(t,JSON.parse(JSON.stringify(m))));assert.equal(chanceView(t,JSON.parse(JSON.stringify(m))),chanceView(t,m));
+ }
+});
