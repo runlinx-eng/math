@@ -33,3 +33,15 @@ test('B19 all constructed states replay, survive JSON, and reject forged history
 test('B19 raw CSV uses stored rows and identifies them as simulations',()=>{const t=TASKS.ownstudy[0],m=example(t),s=csv(t,m);assert.match(s,/模拟记录编号/);assert.equal(s.split('\r\n').length,16);assert.match(s,/"R15","1","视频","平板"/);});
 test('B19 correcting a completed investigation requires a new checked revision without deleting the old success',()=>{const t=TASKS.digitalstudy[0],r=freshLesson('digitalstudy');r.view='task';r.models[0]=example(t);submitLesson(r);assert.ok(lessonSummary(r).cases[0].complete);const old=structuredClone(r),m=r.models[0];m.editIndex='0';a(t,m,'edit');assert.equal(lessonSummary(r).cases[0].complete,false);assert.equal(lessonSummary(r).cases[0].independent,false);assert.equal(lessonSummary(validateLesson(r,'digitalstudy')).cases[0].complete,false);m.entry=['足球'];a(t,m,'record');const ss=solveSteps(t),n=ss.map(s=>s.action).lastIndexOf('b19-record');replay(t,m,ss.slice(n+1));assert.ok(inspect(t,m).correct);assert.equal(lessonSummary(r).cases[0].complete,false);submitLesson(r);assert.ok(lessonSummary(r).cases[0].complete);assert.equal(r.cases[0].attempts.length,2);assert.ok(lessonSummary(mergeLesson(r,old)).cases[0].complete);assert.equal(lessonSummary(mergeLesson({...r,models:{0:{...m,board:{...m.board,report:null}}}},old)).cases[0].complete,false);});
 test('B19 ordinary historical tasks retain their previously completed work when revisited',()=>{const r=freshLesson('categoryuse');r.view='task';r.models[0]=example(TASKS.categoryuse[0]);submitLesson(r);r.models[0]=initial(TASKS.categoryuse[0]);assert.ok(lessonSummary(r).cases[0].complete);});
+
+test('#378 four core survey planning and counting positions distinguish actual choices from a checked submission',()=>{
+ for(const [id,index] of [['ownstudy',1],['ownstudy',2],['studyplan',0],['studyplan',2]]){
+  const t=TASKS[id][index],m=initial(t),key=id+':'+index,check=()=>{const raw=JSON.stringify(m),html=visual(t,m);assert.equal(JSON.stringify(m),raw,key);assert.match(html,/data-b19-study-record/);return html;};
+  check();if(t.type==='x-dataplan'){assert.match(check(),/还没有提交计划/);a(t,m,'plan');assert.match(check(),/最近一次计划检查尚未通过/);}
+  for(const step of solveSteps(t)){if(step.field){put(m,step.field,step.value);field(t,m,step.field);}else act(t,m,step.action,step.data);check();}
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m)))&&inspect(t,m).correct,key);
+  if(t.type==='x-dataplan'){assert.match(check(),/最近一次计划检查已通过/);m.answers[0]=t.choices[0].options.find(([v])=>v!==m.answers[0])[0];field(t,m,'answers.0');assert.match(check(),/当前选项已经修改/);assert.equal(inspect(t,m).correct,false);a(t,m,'plan');assert.match(check(),/最近一次计划检查尚未通过/);}
+  else{assert.match(check(),/不是检查结果/);a(t,m,'bar',{index:0,delta:-1});assert.match(check(),/0小时 2/);assert.equal(inspect(t,m).correct,false);}
+  assert.ok(valid(t,m),key);
+ }
+});

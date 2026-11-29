@@ -12,6 +12,7 @@ export function controls(t,m){
   if(t.type==='x-g27-face')out+=`<p>观察浅黄色的面。可以直接点它，也可以用按钮点亮。</p>`+btn('probe',b.probed.includes(b.card)?'这面已点亮':'点亮这一面');
   if(t.type!=='x-g27-face'||b.probed.includes(b.card))out+=`<p>${esc(t.question||'把这个模型放到哪一边？')}</p>`+bins(t,'choose',b.choices[b.card]);
   if(c.reveal&&b.choices[b.card]!==null)out+=btn('show',b.revealed.includes(b.card)?'已打开立体':'打开立体看看')+(b.revealed.includes(b.card)?`<p>现在看到的是折成或画成的立体。</p>`:'');
+  if(t.type==='x-g27-sort'){const label=v=>t.bins.find(x=>x.id===v)?.label||'尚未选择';out+=`<div class="g27-discovery" data-g27-sort-record>${t.cards.map((card,i)=>`<p>${esc(card.label||'模型'+(i+1))}：第一次猜 ${esc(label(b.first['card'+i]))}；当前选 ${esc(label(b.choices[i]))}；${card.reveal?(b.revealed.includes(i)?'已打开观察':'尚未打开观察'):'仅分类'}。</p>`).join('')}<p>选择和打开观察是操作记录，不等于检查结果。</p></div>`;}
  }else if(t.type==='x-g27-build'){
   out+=`<p>从下往上放。已放：${b.parts.length?b.parts.map(x=>esc(NAMES[x])).join(' → '):'还没有放'}</p><div class="g27-buttons">`+t.options.map(s=>btn('add','放入'+NAMES[s],s)).join('')+`</div>`+btn('remove','拿走最上面的一块');
  }else if(t.type==='x-g27-net'){

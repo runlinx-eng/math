@@ -18,3 +18,14 @@ test('collinear circle touch cannot be selected as a triangle and first issue st
 test('input changes invalidate a previously constructed triangle until redrawn',()=>{const t=TASKS.triangledraw[0],m=M.example(t);assert.ok(M.inspect(t,m).correct);m.a='6';assert.ok(!M.inspect(t,m).correct);M.act(t,m,'g25-a');assert.equal(m.board.finished,false);assert.ok(!M.inspect(t,m).correct);});
 test('walking backward keeps the heading and returns to the start',()=>{const t=TASKS.turnroute[0],m=W.example(t);assert.deepEqual(m.board.state,[2,2,0]);assert.ok(W.inspect(t,m).correct);assert.ok(W.valid(t,m));});
 test('free-form words are escaped and are not automatically treated as mastery',()=>{const t=TASKS.anglecorner[0],m=M.example(t);m.prose='<img src=x onerror=alert(1)>';assert.ok(!V.render(t,m).includes('<img src=x'));assert.equal(M.inspect(t,m).evidence.freeTextMeaningAssessed,false);assert.equal(M.inspect(t,m).evidence.generalMasteryAssessed,false);});
+
+test('#378 three angle positions record moved corners and actual diagonals, and undo reflects remaining construction',()=>{
+ for(const [index,t] of TASKS.triangleangles.entries()){
+  const m=M.initial(t,1),corner=t.type==='x-g25-corners',check=()=>{const raw=JSON.stringify(m),html=V.visual(t,m);assert.equal(JSON.stringify(m),raw);if(corner){assert.match(html,/data-g25-corner-record/);assert.equal((html.match(/data-g25-moved-angle=/g)||[]).length,m.board.selected.length);}else{assert.match(html,/data-g25-diagonal-record/);assert.ok(html.includes('已连 '+m.board.diagonals.length+' 条线'));}return html;};
+  check();if(corner){M.act(t,m,'g25-choose',{index:1});assert.match(check(),/data-g25-moved-angle="1" transform="rotate\(0 /);M.act(t,m,'g25-choose',{index:1});check();}
+  else{M.act(t,m,'g25-diagonal',{index:1});assert.equal(m.board.diagonals.length,0);assert.match(check(),/尚未全部分成三角形/);}
+  for(const step of M.solveSteps(t)){if(step.field){const [k,i]=step.field.split('.');if(i===undefined)m[k]=step.value;else m[k][+i]=step.value;M.field(t,m,step.field);}else M.act(t,m,step.action,step.data);check();}
+  assert.ok(M.valid(t,JSON.parse(JSON.stringify(m)))&&M.inspect(t,m).correct,String(index));
+  M.act(t,m,corner?'g25-choose':'g25-diagonal',{index:corner?0:m.board.diagonals[0]});check();assert.equal(M.inspect(t,m).correct,false);
+ }
+});

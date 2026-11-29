@@ -28,6 +28,27 @@ function studioVisual(t,m){const b=m.board,ls=labels(t);let body='';
  if(b.stage>=3)body=(b.stage===3?studioVerifiedTable(t,b,ls):'')+chart(ls,b.heights,t.unit,b.stage===4?b.plot.chart:m.chart||'bar',t.title,t.numeric);
  return`<div class="b19-step">${steps.map((s,i)=>`<span ${i===b.stage?'aria-current="step"':''}>${i+1} ${s}</span>`).join('')}</div>${body}${b.stage>0?rawStudio(t,m):''}${b.report?`<div class="b19-card"><p>这组模拟记录中，${b.report.max.map(i=>esc(ls[i])+(t.numeric?'小时':'')).join('、')}出现最多：${b.table.counts[b.report.max[0]]}${esc(t.unit)}。</p><p>${b.report.min.map(i=>esc(ls[i])+(t.numeric?'小时':'')).join('、')}出现最少；最多与最少相差${b.report.gap}${esc(t.unit)}。</p><small>发现已保存，适用范围仍是这组记录。</small></div>`:''}`;
 }
+// Keep the learner's latest submitted plan separate from unsubmitted edits.
+function studyRecord(t,m){
+ const b=m.board,rows=[];
+ if(t.type==='x-dataplan'){
+  const attempts=m.history.filter(e=>e.a==='plan'),last=attempts.at(-1);
+  rows.push(last?(b.saved?'最近一次计划检查已通过。':'最近一次计划检查尚未通过。'):'还没有提交计划进行检查。');
+  if(last&&last.f.answers.some((v,i)=>v!==m.answers[i]))rows.push('当前选项已经修改，尚未再次检查。');
+  if(attempts.length){
+   const first=attempts[0].f.answers;
+   rows.push('第一次提交：'+t.choices.map((c,i)=>c.options.find(([v])=>v===first[i])?.[1]||'未选').join('；'));
+  }
+ }
+ if(t.type==='x-datacount'){
+  const counts=t.formula?t.labels.map((l,i)=>countIf(m.formulas[i],t.raw.map(v=>[v]),0)?.value??null):b.counts;
+  rows.push('当前图上各类的记录：'+t.labels.map((l,i)=>l+' '+(counts[i]===null?'没有有效结果':counts[i])).join('；'));
+  if(t.extremes)for(const [key,label] of [['max','最多'],['min','最少']])rows.push('你选为'+label+'的类别：'+(b[key].map(i=>t.labels[i]).join('、')||'尚未选择'));
+  if(t.pair)rows.push('当前已配 '+b.pairs+' 对。');
+  rows.push('这些是当前操作或选择，不是检查结果。');
+ }
+ return rows.length?'<div class="b19-card" data-b19-study-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'</div>':'';
+}
 export function visual(t,m){const b=m.board;let v='';
  if(t.type==='x-datacount'){const cs=t.formula?t.labels.map((l,i)=>countIf(m.formulas[i],t.raw.map(v=>[v]),0)?.value||0):b.counts;v=table(['原记录的类别','次数'],t.labels.map((l,i)=>[l,t.counts[i]]))+chart(t.labels,cs,t.unit);if(t.raw)v+=`<details><summary>逐行原记录</summary>${table(['行','B · 类别'],t.raw.map((x,i)=>[i+2,x]))}</details>`;if(t.pair)v+=`<div class="b19-match">${t.compare.map(k=>`<div><strong>${esc(t.labels[k])}</strong>${Array.from({length:t.counts[k]},(_,i)=>`<i class="${i<b.pairs?'matched':''}">${i<b.pairs?'✓':'●'}</i>`).join('')}</div>`).join('')}</div>`;}
  if(t.type==='x-datastudio')v=studioVisual(t,m);
@@ -35,7 +56,7 @@ export function visual(t,m){const b=m.board;let v='';
  if(t.type==='x-dataclean'){const r=t.rows[b.cursor];v=`<div class="b19-card"><small>原记录 ${r.id}</small><h3>${r.raw?esc(r.raw):'空白，没有回答'}</h3><p>${r.proof?'可核对的原答卷：'+esc(r.proof):t.labels.includes(r.raw)?'这是允许的颜色选项。':'没有其他可核对的凭据。'}</p></div>`+table(['记录','原值','我的处理','用于计数'],t.rows.map((r,i)=>[r.id,r.raw||'空白',b.decisions[i]?({keep:'保留',correct:'按凭据更正',unknown:'标为未知',exclude:'暂不计入'})[b.decisions[i].decision]:'待处理',b.decisions[i]?.value||'—']));}
  if(t.type==='x-datakind')v=`<div class="b19-kind">${t.cards.map((c,i)=>`<article><p>${esc(c.label)}</p><b>${b.placed[i]==='nominal'?'名称，没有固定高低':b.placed[i]==='ordinal'?'等级，有固定高低':'还没分组'}</b></article>`).join('')}</div>`;
  if(t.type==='x-measurestory'&&t.mode==='round'){v=`<div class="b19-card"><small>模拟时刻 · 取到最近半小时；恰好一半记到后一个</small><h3>${b.cursor<t.times.length?clock(t.times[b.cursor]):'都记完了'}</h3><p>已处理 ${b.cursor}/${t.times.length} 条</p></div>`;if(b.rounded.length)v+=table(['原时刻','取整后的时刻'],b.rounded.map((n,i)=>[clock(t.times[i]),clock(n)]))+chart(['21:00','21:30'],[b.rounded.filter(n=>n===1260).length,b.rounded.filter(n=>n===1290).length],'条报告','bar','取整后是否聚在一起？');}
- return`<div class="b19-world">${note('模拟数据 · 可以观察规律，不能当作真实调查结果')}${v}</div>`;
+ return`<div class="b19-world">${note('模拟数据 · 可以观察规律，不能当作真实调查结果')}${v}${studyRecord(t,m)}</div>`;
 }
 export function controls(t,m){const b=m.board;let v='';
  if(t.type==='x-datacount'){v=t.formula?formulas(t,m,t.labels,`B2:B${t.raw.length+1}`):build(t.labels,b.counts);if(t.pair)v+=btn('pair','配成一对',b.pairs>=Math.min(...t.compare.map(k=>t.counts[k]))?'disabled':'');v+=`<div class="b19-fields">${f('total','总共多少'+t.unit,m.total)}${f('gap',`${t.labels[t.compare[0]]}与${t.labels[t.compare[1]]}相差多少`,m.gap)}${t.unknown?f('unknown','另外还有几条未知',m.unknown):''}${t.scope?sel('scope','这里数的是什么？',m.scope,[['visits','使用次数；同一人可能出现多次'],['people','一定是不同人数']]):''}</div>`;if(t.extremes)v+=pickExtremes(t.labels,b);}

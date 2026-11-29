@@ -13,7 +13,7 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   [
     "dist/learning/phase5/b24-view.js",
     "7781da0fe9047f0a6324b6d7035c3edcec43d82a3b8829a1af628a4e6c5919ef",
-    "16984ee5f41a22497fe58772ad1bd3751ff94411191e8616176f0c6a0af997ec"
+    "2e13b2778e0e55907f0eb0c78c596b2c6f0aacce7f27bf82a00d6759b57c5344"
   ],
   ["dist/learning/phase5/b18-view.js","65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","4242328fdfe77e54660452f159a2bc7bae5a7cfc8424d3206a1919e31948b91f"],
   ["dist/learning/phase5/b14-view.js", "964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "30150453427fad435424500e2ddfd5e274a387a7490a00c17a80f94146abd940"],

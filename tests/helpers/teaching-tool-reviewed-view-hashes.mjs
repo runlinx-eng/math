@@ -37,7 +37,7 @@ const changes=new Map([
     "dist/learning/phase5/b24-view.js",
     [
       "7781da0fe9047f0a6324b6d7035c3edcec43d82a3b8829a1af628a4e6c5919ef",
-      "16984ee5f41a22497fe58772ad1bd3751ff94411191e8616176f0c6a0af997ec"
+      "2e13b2778e0e55907f0eb0c78c596b2c6f0aacce7f27bf82a00d6759b57c5344"
     ]
   ],
   // PR #412: task-supplied measurement drawing, saved-reading note and submitted conversion bars; historical sources remain pinned.

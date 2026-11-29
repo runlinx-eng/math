@@ -21,3 +21,12 @@ test('long axis distance counts both sides of zero',()=>{const t=TASKS.pointdist
 test('free explanations are escaped and not assessed as meaning or mastery',()=>{const t=TASKS.gridmotion[0],m=M.example(t);m.prose='<img src=x onerror=alert(1)>';assert.ok(!V.render(t,m).includes('<img src=x'));assert.equal(M.inspect(t,m).evidence.freeTextMeaningAssessed,false);assert.equal(M.inspect(t,m).evidence.generalMasteryAssessed,false);});
 
 test('mirrored and half-turned motif yields actual line and rotational symmetry',()=>{const p=G.studioParts(true,true);assert.equal(p.length,4);for(const line of ['x','y'])assert.ok(G.samePolygons(p,p.map(poly=>poly.map(pt=>G.reflect(pt,line)))));assert.ok(G.samePolygons(p,p.map(poly=>poly.map(pt=>G.rotate(pt,[0,0],180)))));assert.ok(!G.samePolygons(p,p.map(poly=>poly.map(pt=>G.rotate(pt,[0,0],90)))));});
+
+test('#378 three mirror positions distinguish placed points from the result of folding, including wrong fold and undo',()=>{
+ for(const t of TASKS.mirrorfold){const m=M.initial(t,1),check=()=>{const raw=JSON.stringify(m),html=V.visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(html,/data-p24-mirror-record/);assert.ok(html.includes('当前实际放置 '+m.board.placed.length+' 个点'));return html;};
+  assert.match(check(),/尚未折回比较/);M.act(t,m,'p24-fold');assert.match(check(),/没有点可以折回/);assert.equal(M.inspect(t,m).correct,false);
+  for(const step of M.solveSteps(t)){if(step.field){const [k,i]=step.field.split('.');if(i===undefined)m[k]=step.value;else m[k][+i]=step.value;M.field(t,m,step.field);}else M.act(t,m,step.action,step.data);check();}
+  assert.ok(M.inspect(t,m).correct);assert.match(check(),/本次折回的位置/);assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+  M.act(t,m,'p24-undo');assert.match(check(),/尚未折回比较/);assert.equal(M.inspect(t,m).correct,false);
+ }
+});
