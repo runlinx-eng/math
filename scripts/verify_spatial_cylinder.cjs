@@ -173,6 +173,7 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
   const expected=new Map([[partialKey,2],[coreKey,3]]);
   const state=async()=>JSON.parse(await learnerState());
   const openLesson=async(key,id,index)=>{
+    await page.locator('[data-action="nav-explore"]').click();
     await page.locator('[data-action="search"]:visible').first().click();
     await page.locator('#search-input').fill(key.slice(5));
     await page.locator('#search-results [data-key="'+key+'"]').click();
@@ -232,7 +233,7 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     await tier(coreKey,3);
     const full=(await state()).lessons.equivalent;
     assert.equal(Object.keys(full.cases).filter(k=>full.cases[k].attempts?.length).length,3);
-    assert.equal(full.cases[0].attempts.length,2);
+    assert.deepEqual([0,1,2].map(i=>full.cases[i].attempts.length),[2,1,1]);
     await closeLesson();
     // Separate real source node: the original B06 duplicate-count error.
     // No completed lesson is manufactured just to exercise the star map.
@@ -259,9 +260,10 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     // prerequisite, without treating a visit as an attempt.
     const candidate=async()=>page.evaluate(({partialKey,coreKey,beforeKey})=>{
       const canvas=document.querySelector('#space-canvas>canvas'),r=canvas.getBoundingClientRect();
+      const visible=new Set(mathSpace.snapshot().visibleNodes);
       const projected=key=>{
         const p=mathSpace.project(key);
-        if(!p?.visible||!mathSpace.snapshot().visibleNodes.includes(key))return null;
+        if(!p?.visible||!visible.has(key))return null;
         const x=p.x+r.left,y=p.y+r.top;
         if(x<20||y<20||x>innerWidth-20||y>innerHeight-20)return null;
         const hit=document.elementFromPoint(x,y);
@@ -291,10 +293,20 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     // Use actual pointer hit targets, not dispatchEvent or direct selection.
     const hover=async p=>{
       await page.mouse.move(p.x,p.y);
-      await page.waitForFunction(key=>mathSpace.hoverPreview().key===key,keyFor(p),{timeout:10000});
+      await page.waitForFunction(key=>mathSpace.hoverPreview().key===key,p.key,{timeout:10000});
       await paint();
     };
-    const keyFor=p=>p.key;
+    const otherHover=[];
+    for(const p of [points[1],points[2]]){
+      await hover(p);
+      await assertPointFocus(page,p.key);
+      assert.equal((await snap()).selected,null);
+      otherHover.push(await readAndAssert(keys,p.key));
+      assert.equal(await learnerState(),recordBefore,'hover cannot write State-v2 for any tier');
+      await page.screenshot({path:path.join(dir,'v54-three-node-tier-'+expected.get(p.key)+'-hover.png')});
+      await page.mouse.move(8,8);
+      await page.waitForFunction(()=>!mathSpace.hoverPreview().key&&!mathSpace.cylinder().presentation.focusHalo);
+    }
     await hover(points[0]);
     assert.equal((await snap()).selected,null);
     await assertPointFocus(page,partialKey);
@@ -307,7 +319,12 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     const locked=await readAndAssert(keys,partialKey);
     await page.screenshot({path:path.join(dir,'v54-three-node-tiers-selected.png')});
     // The locked view deliberately suppresses ordinary map-hover previews.
-    await page.mouse.move(points[1].x,points[1].y);
+    const lockedTarget=await page.evaluate(points=>{
+      const canvas=document.querySelector('#space-canvas>canvas');
+      return points.find(p=>{const hit=document.elementFromPoint(p.x,p.y);return hit===canvas||hit?.closest('.space-label')?.dataset.key===p.key;})||null;
+    },[points[1],points[2]]);
+    assert.ok(lockedTarget,'a different real point remains reachable while locked');
+    await page.mouse.move(lockedTarget.x,lockedTarget.y);
     await paint();
     assert.equal((await snap()).selected,partialKey);
     assert.equal(await page.evaluate(()=>mathSpace.hoverPreview().key),null);
@@ -325,6 +342,7 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     await paint();
     const deselected=await readAndAssert(keys,null);
     const saved=await state();
+    await page.waitForFunction(()=>{const view=JSON.parse(localStorage.getItem('math-explorer-network-cylinder-view-v1')||'null');return view?.selected===null&&!view.journeyOpen;});
     await page.reload();await ready(page,54,587);
     for(const [key,n] of expected)await tier(key,n);
     await page.mouse.move(8,8);
@@ -334,7 +352,7 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     assert.deepEqual((await state()).activities,saved.activities);
     assert.deepEqual((await snap()).positions,poseBefore.positions);
     await page.screenshot({path:path.join(dir,'v54-three-node-tiers-restored.png')});
-    return {points,overview,hovered,locked,lockedHover,deselected,restored,realAttempts:{equivalent:[2,1,1],countonce:[1,0]},manualVerified:false,seededState:false};
+    return {points,overview,otherHover,hovered,locked,lockedTarget,lockedHover,deselected,restored,realAttempts:{equivalent:[0,1,2].map(i=>full.cases[i].attempts.length),countonce:[partial.cases[0].attempts.length,partial.cases[1]?.attempts?.length||0]},manualVerified:false,seededState:false};
   }finally{await cdp.detach();}
 }
 (async()=>{
