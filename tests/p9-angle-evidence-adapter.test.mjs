@@ -269,8 +269,39 @@ test('malformed snapshots fail closed and optional words remain outside mathemat
 test('angle feedback separates recorded openings, length comparison and actual bounded advances',()=>{
  for(const c of cases){
   const task=taskFor(c),model=angles.example(task),proof=replayAngleEvidence(task,model);
+  const before=JSON.stringify(model);
   const feedback=thinkingFeedback(task,model,{attempts:[{value:structuredClone(model)}]},c);
   assert.ok(feedback);assert.equal(feedback.method,null);assert.ok(thinkingGuide(task,c));
+  const reflectionMarkers={
+   "anglecorner:0":["边画长","仍是60°"],
+   "anglecorner:1":["多转","90°和180°"],
+   "angleparts:0":["共同起点","顶点"],
+   "angleparts:2":["120°","不能比较边长"],
+   "rightcheck:2":["两个直角","四个直角"],
+   "anglestraight:0":["180°","两个半圈"],
+   "anglestraight:2":["另一侧","合计360°"],
+   "degreeunit:0":["360个一度","平均分成四份"],
+   "degreeunit:1":["一度","90°"],
+   "degreeunit:2":["度数仍是90°","四分之一圈"],
+   "angleadd:0":["65°","115°"],
+   "angleadd:1":["40°","两部分"],
+   "angleadd:2":["210°","减去"],
+   "anglearound:0":["直线的一侧","围绕一点"],
+   "anglearound:1":["60°变成120°","邻角"],
+   "anglearound:2":["三个直角","再加"],
+   "anglecross:0":["对顶角和邻角","总和仍是360°"],
+   "anglecross:1":["对顶角相等","合成直线"],
+   "anglecross:2":["都一样大","120°"],
+   "anglechain:0":["115°","哪条关系"],
+   "anglechain:1":["先找115°的对顶角","先找邻角"],
+   "anglechain:2":["45°与135°","任意两个角"],
+   "trianglepossible:6":["190°","180°"]
+  };
+  assert.deepEqual(Object.keys(reflectionMarkers).sort(),cases.map(c=>c.id+':'+c.index).sort());
+  const markers=reflectionMarkers[c.id+':'+c.index];
+  for(const marker of markers)assert.ok(feedback.connection.includes(marker),c.id+':'+c.index+' '+marker);
+  assert.equal(thinkingFeedback(task,model,{attempts:[{value:structuredClone(model)}]},{...c,index:999}),null);
+  assert.equal(JSON.stringify(model),before,'reflection must not alter the saved work');
   assert.ok(c.targets.every(angle=>feedback.observation.includes(angle+'°')));
   assert.doesNotMatch(feedback.observation+feedback.detail.join(''),/最初猜|预测|扩大三倍|你已独立/);
   if(proof.lengthComparison)assert.ok(feedback.detail.some(line=>line.includes('短边、长边时同为')));
