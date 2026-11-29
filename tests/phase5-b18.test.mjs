@@ -78,3 +78,14 @@ test('B18 decomposition field explains total-left format without prefilling answ
  put(t,m,'equation','3/8=1/8+1/8+1/8');a(t,m,'save');assert.ok(inspect(t,m).correct);
  assert.equal(m.board.saved.length,2);
 });
+
+import {render as renderB18Review} from '../dist/learning/phase5/b18-view.js';
+test('B18 shows actual distinct saved progress and clarifies repeat saves without rewriting history',()=>{
+ const t=TASKS.splitfraction[0],m=initial(t);
+ assert.match(visual(t,m),/已保存 0 种不同拆法；指定拆法 0\/2/);
+ a(t,m,'cut',{index:1});a(t,m,'cut',{index:2});put(t,m,'equation','3/8=1/8+1/8+1/8');a(t,m,'save');
+ assert.match(visual(t,m),/已保存 1 种不同拆法；指定拆法 1\/2/);
+ a(t,m,'save');const before=JSON.stringify(m);assert.match(renderB18Review(t,m),/这一种拆法已经保存，不必再保存/);assert.equal(JSON.stringify(m),before);assert.equal(m.board.saved.length,1);
+ a(t,m,'cut',{index:2});put(t,m,'equation','3/8=1/8+2/8');a(t,m,'save');assert.match(visual(t,m),/指定拆法 2\/2。要求的拆法已经留齐，可以检查/);assert.ok(inspect(t,m).correct);
+ const last=TASKS.splitfraction[2],draft=initial(last);a(last,draft,'cut',{index:1});put(last,draft,'equation','17/8=1/8+2');a(last,draft,'save');assert.equal(draft.board.saved.length,1);assert.match(visual(last,draft),/已保存 1 种不同拆法；指定拆法 0\/1/);assert.equal(inspect(last,draft).correct,false);
+});
