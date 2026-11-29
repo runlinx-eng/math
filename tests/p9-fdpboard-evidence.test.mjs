@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,7 +49,7 @@ const originalOnly=(task,model,label)=>{
 
 test('all 15 native positions, eight source nodes and 19 associated positions have independent complete fingerprints',()=>{
  assert.equal(cases.length,15);assert.equal(new Set(cases.map(c=>c.nodeId)).size,8);assert.equal(Object.keys(M.fields).length,35);
- for(const [path,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),expected);
+ for(const [path,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,expected));
  for(const c of cases){
   const task=taskAt(c.id,c.index),binding=fdpBoardBinding(task,c);
   assert.equal(hash(task),c.taskHash);assert.equal(LESSONS[c.id].topicId,c.nodeId);

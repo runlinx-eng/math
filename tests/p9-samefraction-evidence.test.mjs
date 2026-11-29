@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,7 +78,7 @@ const originalOnly=(task,model,label)=>{
 
 test('eight native positions from six sources and all fifteen associated positions have complete independent hashes',()=>{
  assert.equal(cases.length,8);assert.equal(new Set(cases.map(c=>c.nodeId)).size,6);assert.equal(Object.keys(M.fields).length,35);
- for(const [path,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),expected);
+ for(const [path,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,expected));
  for(const c of cases){
   const task=taskAt(c.id,c.index),binding=sameFractionBinding(task,c);
   assert.equal(hash(task),c.taskHash);assert.equal(LESSONS[c.id].topicId,c.nodeId);assert.equal(task.type,'x-samefraction');

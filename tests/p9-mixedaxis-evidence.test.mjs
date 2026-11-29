@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -153,7 +154,7 @@ test('literal source fingerprints enumerate all 8 native, 10 associated and 2 pr
  assert.equal(cases.reduce((n,c)=>n+c.task.cards.length,0),29);
  assert.equal(cases.reduce((n,c)=>n+c.expected.statements.length,0),6);
  assert.equal(bridges.length,10);assert.equal(practices.length,2);
- for(const[file,want]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),want,file);
+ for(const[file,want]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,want),file);
  for(const c of [...cases,...bridges,...practices]){
   assert.deepEqual(task(c),c.task);assert.equal(hash(task(c)),c.taskHash);
   assert.equal((LESSONS[c.id]||BRIDGES[c.id]).topicId,c.nodeId);

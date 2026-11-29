@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -105,7 +106,7 @@ function checkIssueWitnesses(t,m,p){
 test('independent fingerprints enumerate exactly 38 native positions, 14 sources and 56 associated copies',()=>{
  assert.equal(cases.length,38);assert.equal(new Set(cases.map(c=>c.nodeId)).size,14);assert.equal(associated.length,56);
  assert.equal(fixture.coreDependencyIssue,150);
- for(const[path,digest]of Object.entries(sourceHashes))assert.equal(createHash('sha256').update(fs.readFileSync(new URL('../'+path,import.meta.url))).digest('hex'),digest,path);
+ for(const[path,digest]of Object.entries(sourceHashes))assert.equal(createHash('sha256').update(fs.readFileSync(new URL('../'+path,import.meta.url))).digest('hex'),currentReviewedViewHash(path,digest),path);
  for(const c of cases){
   const t=taskFor(c),ctx=context(c);assert.deepEqual(t,c.task);assert.equal(c.sessionId,c.id);assert.equal(hash(t),c.taskHash);assert.equal(sessionMeta(c.id).topicId,c.nodeId);
   assert.deepEqual([t.a,t.op,t.b],[c.a,c.op,c.b]);

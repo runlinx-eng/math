@@ -1,7 +1,7 @@
 import {NAMES,prismNetParts,section} from './b27-geometry.js';
 import {inspect} from './b27-model.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const btn=(action,label,index='',pressed=false)=>`<button type="button" data-x="g27-${action}" ${index!==''?`data-index="${esc(index)}"`:''} aria-pressed="${!!pressed}">${esc(label)}</button>`;
+const btn=(action,label,index='',pressed=false,disabled=false)=>`<button type="button" data-x="g27-${action}" ${index!==''?`data-index="${esc(index)}"`:''} aria-pressed="${!!pressed}"${disabled?' disabled':''}>${esc(label)}</button>`;
 const cards=(t,b)=>`<div class="g27-cards" aria-label="选择要观察的模型">${t.cards.map((c,i)=>btn('card',(c.label||'模型'+(i+1)),i,b.card===i)).join('')}</div>`;
 const bins=(t,action,selected)=>`<div class="g27-buttons">${t.bins.map(b=>btn(action,b.label,b.id,selected===b.id)).join('')}</div>`;
 export function visual(){return '';}
@@ -15,9 +15,9 @@ export function controls(t,m){
  }else if(t.type==='x-g27-build'){
   out+=`<p>从下往上放。已放：${b.parts.length?b.parts.map(x=>esc(NAMES[x])).join(' → '):'还没有放'}</p><div class="g27-buttons">`+t.options.map(s=>btn('add','放入'+NAMES[s],s)).join('')+`</div>`+btn('remove','拿走最上面的一块');
  }else if(t.type==='x-g27-net'){
-  out+=`<p>中间已有一片长方形；选择旁边的纸片，把它们接上。</p><div class="g27-buttons">`+prismNetParts.map((s,i)=>btn('piece',(b.parts.includes(i)?'✓ ':'接上')+s,i,b.parts.includes(i))).join('')+`</div>`;
+  out+=`<p>中间已有一片长方形；${b.fold?'先摊开，再调整纸片。':'选择旁边的纸片，把它们接上；再次点击可取下。'}</p><p aria-live="polite">已连接 ${1+b.parts.length} 片纸 · 折合 ${b.fold}%</p><div class="g27-buttons">`+prismNetParts.map((s,i)=>btn('piece',(b.parts.includes(i)?'✓ ':'接上')+s,i,b.parts.includes(i),b.fold>0)).join('')+`</div>`;
   if(!b.fold)out+=`<p>这张纸能合成一个两头是三角形的盒子吗？</p><div class="g27-buttons">`+btn('predict','能','yes',b.prediction==='yes')+btn('predict','不能','no',b.prediction==='no')+`</div>`;
-  if(b.prediction!==null)out+=`<label class="g27-slider"><span>慢慢折起来，看看纸片怎样合拢</span><input type="range" min="0" max="100" step="1" value="${b.fold}" data-xfield="foldPosition" aria-label="折合纸片"></label>`+(b.fold<100?btn('fold','直接折合'):btn('unfold','摊开再调整'));
+  if(b.prediction!==null)out+=`<label class="g27-slider"><span>慢慢折起来，看看纸片怎样合拢</span><input type="range" min="0" max="100" step="1" value="${b.fold}" data-xfield="foldPosition" aria-label="折合纸片"></label>`+(b.fold<100?btn('fold','直接折合'):'')+(b.fold>0?btn('unfold','摊开再调整'):'');
   if(b.fold)out+=`<p>拖动模型，看看是否有缺口或重叠。</p>`;
  }else if(t.type==='x-g27-cut'){
   const c=t.cards[b.card];out+=cards(t,b);

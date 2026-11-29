@@ -1,0 +1,32 @@
+// #378: preserve the historical reviewed fixture hashes verbatim.
+// Only explicitly reviewed presentation-only changes may move the current runtime pin.
+// Source models, task definitions, grading, route and evidence assertions stay frozen.
+// Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
+// Keep old+new hashes literal; never calculate the expected value from the current file.
+const changes=new Map([
+  [
+    "dist/learning/phase5/b16-view.js",
+    [
+      "2f319e0c77dcbd612cbbb71e21b728fad5e9dc7c257cbd94a6808c7ec4f459e7",
+      "c917236562e6d66100fef96bb6bc5d1aa7ea43daa157e95b3b333a42fa0861a7"
+    ]
+  ],
+  [
+    "dist/learning/phase5/b17-view.js",
+    [
+      "7ae3320116fc5d75cc4d576794c207d1d1ea54b490f46f406403d21b1e0c5d27",
+      "1d3ff7fe37b5c9f390e9a9cc7508e72a3cb1fa3bac63652b5267623033723e65"
+    ]
+  ],
+  [
+    "dist/learning/phase5/b37-view.js",
+    [
+      "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
+      "e4d1ed2af1d6f5aa4029443f9c10a805c9ab247067f840e445f330229d26bbeb"
+    ]
+  ]
+]);
+export function currentReviewedViewHash(path,historical){
+ const change=changes.get(path);
+ return change&&historical===change[0]?change[1]:historical;
+}

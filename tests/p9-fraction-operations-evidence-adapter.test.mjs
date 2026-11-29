@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -101,7 +102,7 @@ function roundTrip(t,m){
 }
 
 test('fixed source fingerprints and complete task hashes identify exactly ten native positions and three nodes',()=>{
- for(const [file,sha]of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file);
+ for(const [file,sha]of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
  assert.equal(cases.length,10);assert.equal(new Set(cases.map(c=>c.nodeId)).size,3);
  for(const c of cases){
   const t=sessionTasks(c.id)[c.index];assert.equal(taskHash(t),c.taskHash);assert.equal(t.a,c.a);assert.equal(t.b,c.b);assert.equal(t.op,c.op);
@@ -471,6 +472,6 @@ test('division feedback separates current fits, original-unit remainder and grou
 
 test('source-only control probes include every native five-attempt path and leave original APIs untouched',()=>{
  assert.equal(probes.submissions,124);assert.ok(probes.actions>1000);assert.ok(probes.fields>500);
- for(const [file,sha]of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file);
+ for(const [file,sha]of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
  console.log('fraction-operations original-control probes '+JSON.stringify(probes));
 });

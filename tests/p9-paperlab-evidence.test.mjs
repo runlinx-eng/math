@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import paper from './fixtures/p9-paperlab-cases.cjs';
@@ -132,7 +133,7 @@ const record=m=>({attempts:[{correct:true,value:clone(m)}]});
 
 await ensureB39Ready();
 test('all 12 native tasks, 24 bridges, three practices and five genuine navigation prerequisites remain frozen',()=>{
- for(const [file,expected]of Object.entries(paper.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),expected);
+ for(const [file,expected]of Object.entries(paper.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,expected));
  for(const c of [...paper.cases,...paper.bridges,...paper.navigation]){
   assert.deepEqual(sessionTasks(c.id)[c.index],c.task);assert.equal(taskHash(c.task),c.taskHash);
  }
