@@ -33,3 +33,21 @@ test('#378 six stage-3 pairing positions expose actual pairs, remaining beads an
   assert.ok(b.valid(t,JSON.parse(JSON.stringify(m))),key);assert.ok(b.inspect(t,m).correct,key);
  }
 });
+
+import {controls as pairControlsView} from '../dist/learning/phase5/b07-view.js';
+import {PRACTICE as PAIR_PRACTICE} from '../dist/learning/tasks.js';
+test('#378 pair-count risk: staged evidence fields follow actual retained pairs across native, practice and bridges',()=>{
+ const sources=[...Object.values(TASKS).flat(),...Object.values(PAIR_PRACTICE),...Object.values(BRIDGES).flatMap(x=>x.tasks)];
+ const cases=sources.filter(t=>t.type==='x-pvpair'&&t.equation);assert.ok(cases.length>=3);
+ const fields=h=>[...h.matchAll(/data-xfield="([^"]+)"/g)].map(x=>x[1]);
+ for(const t of cases){
+  const m=b.initial(t),check=()=>{const raw=JSON.stringify(m),h=pairControlsView(t,m);assert.equal(JSON.stringify(m),raw);const f=fields(h);assert.equal(f.filter(k=>k.startsWith('counts.')).length,m.pairs.length);assert.equal(f.includes('a'),m.pairs.length===Math.floor(t.n/2));return f;};
+  assert.equal(check().length,t.n===0?5:0);assert.equal(b.inspect(t,m).correct,false);
+  for(let j=0;j+1<t.n;j+=2){b.act(t,m,'pv-pair',{index:j});b.act(t,m,'pv-pair',{index:j+1});assert.ok(check().includes('counts.'+(j/2)));m.counts[j/2]=j+2;}
+  assert.equal(check().length,Math.floor(t.n/2)+5);
+  const done=b.example(t);for(const k of ['pairsCount','leftover','kind','a','b'])m[k]=done[k];
+  assert.ok(b.inspect(t,m).correct);
+  if(t.n){const last=m.counts.at(-1);b.act(t,m,'pv-unpair',{index:0});assert.equal(check().includes('a'),false);assert.equal(m.counts.at(-1),last);assert.equal(b.inspect(t,m).correct,false);b.act(t,m,'pv-pair',{index:0});b.act(t,m,'pv-pair',{index:1});assert.equal(check().length,t.n/2+5);assert.ok(b.inspect(t,m).correct);}
+  assert.ok(b.valid(t,JSON.parse(JSON.stringify(m))));assert.deepEqual(fields(pairControlsView(t,JSON.parse(JSON.stringify(m)))),check());
+ }
+});

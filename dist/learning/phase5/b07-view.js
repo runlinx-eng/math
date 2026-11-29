@@ -19,6 +19,17 @@ export function visual(t,m){switch(t.type){
  case'x-pvestimate':return`${m.committed!==null?`<p>先前估计 ${m.committed} · 现在已标记 ${m.taps.length}</p>`:''}<div class="b7-scatter">${repeat(t.n,i=>button('pv-tap',m.taps.includes(i)?m.taps.indexOf(i)+1:'',`data-index="${i}" style="--turn:${(i*37)%20-10}deg" ${m.committed===null?'disabled':''} aria-label="第${i+1}颗" aria-pressed="${m.taps.includes(i)}"`))}</div>`;
  case'x-pvpair':{const used=m.pairs.flat();return`<div class="b7-loose">${repeat(t.n,i=>used.includes(i)?'':button('pv-pair','●',`data-index="${i}" aria-label="珠子${i+1}" aria-pressed="${m.selected===i}"`))||'<span>这里没有剩下的珠子</span>'}</div><div class="b7-pairs">${m.pairs.map((p,i)=>button('pv-unpair','●　●',`data-index="${i}" aria-label="拆开第${i+1}对"`)).join('')}</div>${t.equation?`<p class="b7-label">${t.n} = ${m.a??'?'} + ${m.b??'?'}</p>`:''}<div class="b7-label" data-b7-pair-record><p>当前已配 ${m.pairs.length} 对，尚未配 ${t.n-used.length} 颗（不是检查结果）。</p>${m.selected===null?'':`<p>已选珠子 ${m.selected+1}，再选一颗尚未配对的珠子。</p>`}${m.pairs.length?`<p>配对记录：${m.pairs.map(p=>p.map(i=>i+1).join(' 与 ')).join('；')}</p>`:''}</div>`;}
 }return'';}
+// Keep the existing evidence fields and grader. Present the counting record
+// beside the actual pair sequence instead of demanding a full form at entry.
+function pairControls(t,m){
+ const summary=()=>number('pairsCount','配成几对',m.pairsCount)+number('leftover','剩几颗',m.leftover)+select('kind','这些珠子属于哪一种',m.kind,[['even','每颗都有伴 · 偶数'],['odd','最后剩一颗 · 奇数']]);
+ if(!t.equation)return summary();
+ const complete=m.pairs.length===Math.floor(t.n/2);
+ const running=m.counts.slice(0,m.pairs.length).map((v,i)=>number('counts.'+i,`数到第${i+1}对，共几颗`,v)).join('');
+ const first=t.n===0?'这里没有珠子，想一想两边各有几颗。':'每配成一对，就可以数到这一对为止一共有几颗，把累计数量记下来。';
+ return '<div data-b7-pair-stage="count"><p class="b7-label">'+first+'</p>'+running+'</div>'+
+ (complete?'<div data-b7-pair-stage="summary"><p class="b7-label">现在回看配对记录，再写配成几对、是否落单，以及左右两组各有多少。</p>'+summary()+number('a','左边这一组有几颗',m.a)+number('b','右边这一组有几颗',m.b)+'</div>':'<p class="b7-label">配完后再写配对结论和相加式；已经写下的记录不会因拆开一对而丢失。</p>');
+}
 export function controls(t,m){switch(t.type){
  case'x-pvbench':return number('answer','总量写成数字',m.answer)+(t.expanded?[['百的部分值多少',0],['十的部分值多少',1],['一的部分值多少',2]].map(([l,i])=>number('parts.'+i,l,m.parts[i])).join(''):'')+(t.words?t.words.map((n,i)=>input('words.'+i,n+'的中文名字',m.words[i])).join(''):'')+(t.position?slider('mark','放到数轴的位置',m.mark,t.max):'')+(t.packReport?number('packs','一共能装几包十颗',m.packs)+number('remainder','剩几颗',m.remainder):'')+(t.why?why(m):'');
  case'x-pvshift':return m.committed===null?number('guess','先猜最后的总数',m.guess)+button('pv-predict','留下猜想，动手检查'):number('answer','现在一共多少',m.answer)+select('changed','与原来相比，哪些位置的数字变了',m.changed,[['t','十位'],['h','百位'],['o','个位'],['ht','百位和十位'],['hto','百位、十位和个位']]);
@@ -26,6 +37,6 @@ export function controls(t,m){switch(t.type){
  case'x-pvline':return(t.readPoint?number('estimate','这个点大约表示多少',m.estimate):slider('mark','移动这个点',m.mark,t.max,!!t.tolerance))+(t.near?number('left','左边最近的整十或整百',m.left)+number('right','右边最近的整十或整百',m.right):'');
  case'x-pvorder':return t.values.map((n,i)=>slider('positions.'+i,`移动 ${n} 的位置`,m.positions[i],t.max)).join('');
  case'x-pvestimate':return m.committed===null?number('guess','先估大约有多少',m.guess)+button('pv-predict','留下估计，再数清楚'):number('answer','数清后，一共有多少',m.answer);
- case'x-pvpair':return number('pairsCount','配成几对',m.pairsCount)+number('leftover','剩几颗',m.leftover)+select('kind','这些珠子属于哪一种',m.kind,[['even','每颗都有伴 · 偶数'],['odd','最后剩一颗 · 奇数']])+(t.equation?m.counts.map((v,i)=>number('counts.'+i,`数到第${i+1}对，共几颗`,v)).join('')+number('a','左边这一组有几颗',m.a)+number('b','右边这一组有几颗',m.b):'');
+ case'x-pvpair':return pairControls(t,m);
 }return'';}
 export const render=(t,m)=>`<section class="b7-work"><div id="extra-visual">${visual(t,m)}</div><div class="extra-controls">${controls(t,m)}</div></section>`;
