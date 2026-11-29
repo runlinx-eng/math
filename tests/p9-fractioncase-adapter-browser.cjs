@@ -47,7 +47,8 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
   return list;
  }
  for(const spec of [...cases,...associated])assert.equal(hash(taskFor(spec)),spec.taskHash);
- for(const[file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),expected);
+ const {currentReviewedViewHash}=await import('./helpers/teaching-tool-reviewed-view-hashes.mjs');
+ for(const[file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),currentReviewedViewHash(file,expected));
  let browser,server,context,activePage,diagnostics,failureDiagnostic=null,label='setup';
  try{
   browser=await chromium.launch({headless:true,
@@ -147,7 +148,9 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
      ok(selected===w.columns.length*w.rows.length,label+' actual row-column overlap has the correct number of cells');
     }else if(w.denom){
      for(const row of['left','right'])ok(await page.locator(`[data-x="b18-op-shade"][data-row="${row}"][aria-pressed="true"]`).count()===w[row].length,label+' selected '+row+' pieces match saved identities');
-     if(w.combined)ok(await page.locator('.b17-result-parts .filled').count()===(task.op==='+'?w.left.length+w.right.length:w.left.length-w.right.length),label+' combined display is generated from the selected quantities');
+     if(w.combined){ok(await page.locator('.b17-result-parts .filled').count()===(task.op==='+'?w.left.length+w.right.length:w.left.length-w.right.length),label+' combined display is generated from the selected quantities');
+      if(['+','-'].includes(task.op)){ok(await page.locator('[data-b18-combined]').count()===1,label+' actual combined comparison');ok(await page.locator('[data-b18-result-piece="removed"]').count()===(task.op==='-'?w.right.length:0),label+' removed amount is shown separately');}}
+     if(['+','-'].includes(task.op))ok(await page.locator('[data-b18-selected-counts]').count()===1,label+' live common-unit selection counts');
      if(task.op==='/'&&w.rest){const words=await page.locator('.b17-fit').innerText();ok(words.includes('还余 '+(w.left.length-w.fits*w.right.length)+' 小份')&&words.includes('每整组有 '+w.right.length+' 小份'),label+' remainder display keeps both piece counts');}
     }
    };
