@@ -423,6 +423,7 @@ jobs:
             tests/teaching-tool-investigation-records.test.mjs
             tests/teaching-tool-core-coverage.test.mjs
             tests/teaching-tool-core-overall-audit.test.mjs
+            tests/teaching-tool-core-thinking-review.test.mjs
             tests/teaching-tool-r37-records.test.mjs
             tests/teaching-tool-fdp-order-records.test.mjs
             tests/teaching-tool-coordinate-records.test.mjs
@@ -505,6 +506,15 @@ jobs:
         with:
           name: teaching-tool-core-overall-review-${{ github.run_attempt }}
           path: verification/teaching-tool-core-overall-review/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Preserve core thinking evidence review table
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: teaching-tool-core-thinking-review-${{ github.run_attempt }}
+          path: verification/teaching-tool-core-thinking-review/
           if-no-files-found: warn
           retention-days: 7
 

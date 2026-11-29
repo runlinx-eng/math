@@ -113,7 +113,10 @@ async function main(){
  const taskFor=spec=>sessionTasks(spec.id)[spec.index],ctx=spec=>({sessionId:spec.id,index:spec.index});
  assert.equal(cases.length,3);assert.equal(bridges.length,5);assert.equal(practices.length,1);
  for(const spec of [...cases,...bridges]){assert.equal(hash(taskFor(spec)),spec.taskHash);assert.deepEqual(taskFor(spec),spec.task);}
- for(const [file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),expected);
+ const {currentReviewedViewHash}=await import('./helpers/teaching-tool-reviewed-view-hashes.mjs');
+ const currentSourceHashes=Object.fromEntries(Object.entries(fixture.sourceHashes).map(([file,expected])=>[file,currentReviewedViewHash(file,expected)]));
+ for(const [file,expected]of Object.entries(currentSourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),expected,file);
+ provenance.currentSourceHashes=currentSourceHashes;
  for(const spec of practices){assert.deepEqual(Tasks.PRACTICE[spec.id],spec.task);assert.equal(hash(Tasks.PRACTICE[spec.id]),spec.taskHash);assert.equal(fracDecomposeBinding(spec.task,ctx(spec)),null);}
  for(const [id,prep]of Object.entries(prerequisites))assert.deepEqual(sessionTasks(id)[0],prep.task);
  fs.writeFileSync(path.join(out,'sources.json'),JSON.stringify({provenance,cases,bridges,practices,prerequisites},null,2));
