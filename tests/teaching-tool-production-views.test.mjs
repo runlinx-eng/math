@@ -120,9 +120,10 @@ test('B18 mixed-number source notation and non-minimal common denominator stay a
  assert.equal(matches(FCV.visual(plus,p),/data-b18-result-piece="second"/g),30);
 });
 
-test('B18 product and quotient mother templates follow live selections and fitted groups on all 17 native sources',()=>{
+test('B18 product and quotient mother templates follow live selections and fitted groups on all 16 B18 native sources',()=>{
  const targets=Object.entries(FCT).flatMap(([id,tasks])=>tasks.map((t,index)=>({id,index,t}))).filter(({t})=>t.type==='x-fractioncase'&&['*','/'].includes(t.op));
- assert.equal(targets.filter(({t})=>t.op==='*').length,9);assert.equal(targets.filter(({t})=>t.op==='/').length,8);
+ assert.deepEqual(targets.filter(({t})=>t.op==='*').map(({id,index})=>id+':'+index),['fractionarea:0','fractionarea:1','fractionarea:2','productfractions:0','productfractions:1','productfractions:2','fractionrecipe:0','fractionrecipe:1','fractionrecipe:2']);
+ assert.deepEqual(targets.filter(({t})=>t.op==='/').map(({id,index})=>id+':'+index),['countsmallgroups:0','countsmallgroups:1','countsmallgroups:2','fractiondividewords:1','fractionquotient:0','fractionquotient:1','fractionquotient:2']);
  for(const {id,index,t} of targets){
   const key=id+':'+index,m=FC.initial(t),source=structuredClone(t);
   const render=()=>{const before=structuredClone(m),html=FCV.visual(t,m),w=m.work.board;
