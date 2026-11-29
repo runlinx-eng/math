@@ -634,3 +634,31 @@ test('recorded control-probe totals distinguish actual model operations from bro
  assert.ok(counters.paths>=208);assert.ok(counters.buttons>5000);assert.ok(counters.fields>2000);assert.ok(counters.verdicts>=500);
  assert.equal(counters.actualSubmissions,380);console.log('P9_FRACTIONCASE_REAL_CONTROL_PROBE '+JSON.stringify(counters));
 });
+
+test('reflection connects the completed fraction model to the exact story, estimate or unchanged quotient',()=>{
+ const targets={
+  'fractionquotient:0':/每组的量变成1.*同乘一个数.*商没有改变/,
+  'fractionquotient:1':/每组的量变成1.*同乘一个数.*商没有改变/,
+  'fractionquotient:2':/每组的量变成1.*同乘一个数.*商没有改变/,
+  'fractionsanity:1':/分子和分母分别相加.*共同小份.*估计/,
+  'fractionsanity:3':/精确结果.*估计的范围.*如实核对/,
+  'fractionrecipe:0':/每份配方的用量.*份数.*多少杯/,
+  'fractionrecipe:1':/每份配方的用量.*份数.*多少杯/,
+  'fractionrecipe:2':/填写的故事.*两个量.*交集/
+ };
+ for(const [key,expected] of Object.entries(targets)){
+  const [id,i]=key.split(':'),c=spec(id,Number(i)),t=taskFor(c),m=M.example(t),ctx=context(c);
+  const p=accepts(t,m),saved={attempts:[{correct:true,value:clone(m)}]},before=JSON.stringify({m,saved});
+  const feedback=thinkingFeedback(t,m,saved,ctx);
+  assert.ok(feedback,key);assert.match(feedback.connection,expected,key);
+  assert.equal(feedback.method,null);
+  if(id==='fractionquotient'){assert.ok(p.normalized);assert.ok(feedback.detail.some(d=>d.includes('两边同乘')&&d.includes('商保持不变')));}
+  if(id==='fractionsanity')assert.ok(p.estimate);
+  if(id==='fractionrecipe')assert.ok(p.construction.product);
+  assert.equal(thinkingFeedback(t,m,null,ctx),null);
+  assert.equal(thinkingFeedback(t,m,saved,{sessionId:'__unbound__',index:c.index}),null);
+  assert.equal(JSON.stringify({m,saved}),before);
+ }
+ const t=taskFor(spec('countsmallgroups',0)),m=M.example(t);
+ assert.match(thinkingFeedback(t,m,{attempts:[{value:clone(m)}]},context(spec('countsmallgroups',0))).connection,/不足一组的余量/);
+});

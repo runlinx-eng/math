@@ -223,3 +223,26 @@ test('Issue 166 original visible controls preserve failed requests, resets and l
  assert.ok(result.failedRequests>=result.nativeTasks);
  assert.equal(result.forgeriesRejected,result.paths*3);
 });
+
+test('reflection follows the exact comparison goal instead of always asking for common parts',()=>{
+ const specific={
+  'beyondoneorder:3':/分子、分母都较大.*共同小份/,
+  'fdpswitch:2':/0\.3代替1\/3的精确位置.*分数、小数和百分数/,
+  'fdpswitch:4':/换一张卡.*重新排序/,
+  'beyondoneorder:2':/带分数的整份和零头.*位置/
+ };
+ const seen=new Set();
+ for(const c of cases){
+  const key=c.id+':'+c.index,t=sessionTasks(c.id)[c.index],m=fractions.example(t);
+  const feedback=thinkingFeedback(t,m,record(m),c);
+  const expected=specific[key]??(t.gaps?/离1还差得越少.*越大/:
+    t.benchmark?/一半的两边.*同一边/:
+    t.common?/小份大小不同.*换名字/:
+    /同一条数轴.*位置.*同一个单位/);
+  assert.ok(feedback,key);assert.match(feedback.connection,expected,key);
+  if(specific[key])seen.add(key);
+  assert.equal(feedback.method,null);
+  assert.equal(thinkingFeedback(t,m,record(m),{sessionId:'__unbound__',index:c.index}),null);
+ }
+ assert.deepEqual([...seen].sort(),Object.keys(specific).sort());
+});

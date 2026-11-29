@@ -1718,6 +1718,17 @@ export function thinkingFeedback(task,model,record,context={}){
       const n=proof.normalized,factor=name(n.factor);
       detail.push(`你请求工具显示换算；本次记录的两边同乘 ${factor}：${name(proof.quantities.a)} × ${factor} = ${name(n.scaledA)}，${name(proof.quantities.b)} × ${factor} = 1。两边使用相同倍数，商保持不变。这里核对的是与已完成图示兼容的换算关系，不能确定换算发生的精确时刻。`);
     }
+    // Keep the reflection on the mathematical relationship that this exact
+    // source asked the learner to investigate, not just the widget operation.
+    if(proof.normalized)connection='把每组的量变成1时，原来的量和每组的量为什么要同乘一个数？怎样用放组的结果核对商没有改变？';
+    else if(context.sessionId==='fractionsanity'&&context.index===1)
+      connection='为什么把分子和分母分别相加不一定能得到正确的和？试着用共同小份和最初的估计检查。';
+    else if(context.sessionId==='fractionsanity'&&context.index===3)
+      connection='精确结果落在最初估计的范围内吗？如果没有落在里面，下次怎样调整估计并如实核对？';
+    else if(context.sessionId==='fractionrecipe'&&[0,1].includes(context.index))
+      connection='每份配方的用量和要做的份数各对应图中的哪个方向？怎样用交集所表示的量说明实际需要多少杯？';
+    else if(context.sessionId==='fractionrecipe'&&context.index===2)
+      connection='在你填写的故事里，两个量各表示什么？图中的交集怎样对应你所求的量？';
     if(proof.storyProvided)detail.push('你填写的故事仍然保留；这里没有自动判断故事是否完整说明了数学关系。');
     return {title:'这次作品中的思考线索',observation,connection,detail,method:null};
   }
@@ -1911,7 +1922,18 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.benchmarks)detail.push(`你还实际记录了与一半的比较：${proof.benchmarks.map(r=>`${r.card} ${r.relation} 1/2`).join('；')}。在一半的同一边时，只凭这一点还不能决定完整顺序。`);
     return {title:'这次作品中的思考线索',
       observation:`你实际构造并在同一单位的数轴上定位了 ${proof.cards.join('、')}；每个量的涂份和位置已分别核对。当前排出的顺序是 ${proof.ordered.join(sign)}。`,
-      connection:'如果两个分数的小份大小不同，怎样换成可以直接比较的表示？试着说明为什么换名字或改变写法不改变原来的量。',
+      connection:context.sessionId==='beyondoneorder'&&context.index===3?
+        '分子、分母都较大的分数，为什么不一定表示更大的量？试着用共同小份说明。':
+        context.sessionId==='fdpswitch'&&context.index===2?
+        '为什么不能用0.3代替1/3的精确位置？试着在同一条数轴上比较分数、小数和百分数。':
+        context.sessionId==='fdpswitch'&&context.index===4?
+        '换一张卡后，哪些量的位置没有改变？怎样根据新卡的位置重新排序？':
+        context.sessionId==='beyondoneorder'&&context.index===2?
+        '带分数的整份和零头怎样一起决定位置？试着与其他分数的位置比较。':
+        proof.gaps?'同一个整体里，离1还差得越少，原来的量为什么越大？试着用刚才记录的距离说明。':
+        proof.benchmarks?'如果两个量分别在一半的两边，怎样判断大小？如果都在同一边，只看一半够不够？':
+        proof.common?'如果两个分数的小份大小不同，怎样换成可以直接比较的表示？试着说明为什么换名字或改变写法不改变原来的量。':
+        '在同一条数轴上，位置怎样帮助你比较这些量？试着说明写法不同的量怎样使用同一个单位。',
       detail,method:null};
   }
   if(task?.type==='x-routecalc'){
