@@ -178,6 +178,7 @@ function writeScaleReport(outputDirectory,value){
 module.exports={orderedScaleTargets,scaleOperationPlan,scaleNearRaw,scaleNativeFlow,scaleNativeCheckCount,scaleNativeCaptureCount,scaleBoundaryKindsFor,scaleBoundaryFlow,scaleCapacityModes,scaleModeSpec,scaleCappedData,scaleVisibleActions,scaleCapacityGood,scaleCapacityCheckCount,constructScaleCapacityFixture,scaleCapacityFlow,scaleTextModes,scaleModelField,constructScaleTextFixture,scaleTextFlow,scaleLegacyModes,constructScaleLegacyFixture,writeScaleReport};
 
 async function main(){
+ const {currentReviewedViewHash}=await import('./helpers/teaching-tool-reviewed-view-hashes.mjs');
  const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto'),assert=require('node:assert/strict');
  const {execFileSync}=require('node:child_process'),{chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
  const {observeBrowserDiagnostics}=require('./helpers/p9-browser-diagnostics.cjs');
@@ -207,7 +208,7 @@ async function main(){
  const lessonFrom=(value,c)=>Object.hasOwn(BRIDGES,c.id)?value.daily.bridges[c.id]:value.lessons[c.id];
  for(const c of[...cases,...associated,...practice])assert.equal(hash(taskFor(c)),c.taskHash);
  for(const c of navigationFixture.navigation){assert.deepEqual(taskFor(c),c.task);assert.equal(hash(taskFor(c)),c.taskHash);}
- for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(path.join(root,file))),sha,file);
+ for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(path.join(root,file))),currentReviewedViewHash(file,sha),file);
  const artifactPaths=new Set(),uniqueFile=name=>{assert.ok(!artifactPaths.has(name),'one immutable raw artifact: '+name);artifactPaths.add(name);return path.join(out,name);};
  fs.writeFileSync(uniqueFile('fixed-source-cases.json'),JSON.stringify(fixture,null,2));fs.writeFileSync(uniqueFile('fixed-navigation.json'),JSON.stringify(navigationFixture,null,2));
  let browser,server,activePage,label='setup';const openContexts=new Set(),diagnostics=new Map();
@@ -312,7 +313,7 @@ async function main(){
       const a=angle(value);lines.push({x1:380,y1:170,x2:380+Math.cos(a)*84,y2:170+Math.sin(a)*84});near(displayed.lines,lines);assert.deepEqual(texts,[...labels.map(x=>x.text),unit]);near(displayed.texts.map(({x,y})=>({x,y})),[...labels.map(({x,y})=>({x,y})),{x:380,y:225}]);
      }else if(kind==='ruler'){
       assert.equal(displayed.viewBox,'0 0 760 200');assert.equal(displayed.label,'标出终点的尺子');assert.deepEqual(rects,[{x:70,y:85,width:600,height:65}]);assert.deepEqual(displayed.circles,[]);assert.equal(min,0);assert.equal(max,15);assert.equal(task.minor,.1);assert.equal(c.math.minorCount,'127');
-      for(let i=0;i<=150;i++){const x=80+i*.1*(580/15);lines.push({x1:x,x2:x,y1:85,y2:i%10===0?111:98});}const x=80+12.7*(580/15);lines.push({x1:x,x2:x,y1:36,y2:85});near(displayed.lines,lines);assert.deepEqual(texts,[...Array.from({length:16},(_,i)=>String(i)),'cm']);
+      for(let i=0;i<=150;i++){const x=80+i*.1*(580/15);lines.push({x1:x,x2:x,y1:85,y2:i%10===0?111:i%10===5?105:98});}const x=80+12.7*(580/15);lines.push({x1:x,x2:x,y1:36,y2:85});near(displayed.lines,lines);assert.deepEqual(texts,[...Array.from({length:16},(_,i)=>String(i)),'cm']);
      }else{
       assert.ok(['jug','thermo'].includes(kind));assert.equal(displayed.viewBox,'0 0 760 340');assert.equal(displayed.label,kind==='thermo'?'温度计上的液面和刻度':'量杯上的液面和刻度');assert.deepEqual(displayed.circles,[]);const level=295-(value-min)/(max-min)*250;
       near(rects,[{x:350,y:45,width:100,height:250},{x:357,y:level,width:86,height:289-level}]);const labels=[];for(let v=min;v<=max;v+=major){const y=295-(v-min)/(max-min)*250;lines.push({x1:450,x2:466,y1:y,y2:y});labels.push(String(v));}lines.push({x1:335,x2:453,y1:level,y2:level});near(displayed.lines,lines);assert.deepEqual(texts,[...labels,unit]);

@@ -22,12 +22,13 @@ const hash=t=>crypto.createHash('sha256').update(JSON.stringify(stable(t))).dige
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
 
 async function main(){
+ const {currentReviewedViewHash}=await import('./helpers/teaching-tool-reviewed-view-hashes.mjs');
  const cache=fs.readFileSync(path.join(root,'dist/sw.js'),'utf8').match(/const CACHE = '([^']+)'/)[1];
  const checkoutSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  const event=process.env.GITHUB_EVENT_PATH?JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')):{};
  const provenance={headSha:event.pull_request?.head?.sha||checkoutSha,testedCheckoutSha:checkoutSha,
   githubSha:process.env.GITHUB_SHA||null,runId:process.env.GITHUB_RUN_ID||null,runAttempt:process.env.GITHUB_RUN_ATTEMPT||null,workflow:process.env.GITHUB_WORKFLOW||null,
-  sourceHashes:{...fixture.sourceFiles,...navigationFixture.sourceHashes},workingTreeDirty:!!execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim(),
+  historicalSourceHashes:{...fixture.sourceFiles,...navigationFixture.sourceHashes},sourceHashes:Object.fromEntries(Object.keys({...fixture.sourceFiles,...navigationFixture.sourceHashes}).map(file=>[file,digest(fs.readFileSync(path.join(root,file)))])),workingTreeDirty:!!execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim(),
   childTrial:false,independentTeachingReview:false,seededCorrectWork:false,seededLessonPositions:false,realBrowserBackupImport:false,backupImportsCompleted:0};
  const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
  fs.mkdirSync(out,{recursive:true});
@@ -45,7 +46,7 @@ async function main(){
  const auditExcludedFeedback=await createExcludedFeedbackAudit('area',excludedCases,taskFor);
  for(const c of [...cases,...excludedCases,...associatedCases])assert.equal(hash(taskFor(c)),c.taskHash);
  for(const spec of navigation){assert.deepEqual(taskFor(spec),spec.task);assert.equal(hash(spec.task),spec.taskHash);}
- for(const [file,expected]of Object.entries({...fixture.sourceFiles,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(path.join(root,file))),expected,file);
+ for(const [file,expected]of Object.entries({...fixture.sourceFiles,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(path.join(root,file))),currentReviewedViewHash(file,expected),file);
  let browser,server,context,restoreContext,activePage,label='setup';const diagnostics=new Map();
  try{
   browser=await chromium.launch({headless:true,...(process.env.MATH_CHROMIUM_EXECUTABLE?{executablePath:process.env.MATH_CHROMIUM_EXECUTABLE}:{}),args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});

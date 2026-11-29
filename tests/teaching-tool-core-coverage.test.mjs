@@ -104,11 +104,11 @@ const receipts=[
   }
 ];
 
-// Snapshot of reviewed batches at main 769d9635, not a claim of fresh browser
+// Snapshot of reviewed batches at main 4c8d23fc, not a claim of fresh browser
 // execution, exhaustive learning paths, migration approval or human acceptance.
 // Historical real-control receipts remain an independent, stronger evidence category.
 // Each selector is constrained to the runtime stage3-main inventory and an expected count.
-const reviewSnapshot='769d963544c3788a615a91e7d1bf94451af6a9fa';
+const reviewSnapshot='4c8d23fcc188827ed8280987376bf6cff2705d7b';
 const typeIn=(r,...types)=>types.includes(r.type);
 const keys=(...groups)=>new Set(groups.flatMap(([id,indices])=>indices.map(i=>'native:'+id+':'+i)));
 const selects=set=>r=>set.has(r.key);
@@ -143,12 +143,20 @@ const batches=[
  ))},
  {pr:434,head:'f1a19bd22d5481a814ae738777a71a975104c1b1',run:46256726167,expected:18,select:selects(keys(
  ['nonunitamount',[0,1,2]],['sharewholes',[0,1,2]],['twostep35',[0,2]],['proportion37',[3]],['proportionGraph37',[0]],['tenthtohundred',[1,3]],['fdpswitch',[0,1,3]],['mixedrename',[2]],['pctCalculate37',[0,2]]
+ ))},
+ {pr:435,head:'f321a7426eebb165e3467d7b3fec32d018cdceec',run:46257282837,expected:19,select:selects(keys(
+ ['amounts',[0,1,2]],['visualeq',[0,1,2]],['hundredths',[0,1,2,3]],['decpercent',[0,1,2]],['ratios',[0,1]],['likelihood',[0]],['chance',[0,1,2]]
+ ))},
+ {pr:437,head:'a79222b844de8791376aa438501a4fe2ede8d5d6',run:46258089057,expected:5,select:selects(keys(
+ ['decimalwords',[1]],['evenhalves',[1,3]],['factorlab',[0]],['practicalmeasure',[0]]
+ ))},
+ {pr:436,includes:[436,438],head:'00d2025b123bb940d79b40cfd55fb72308957c5d',run:46259000744,expected:31,select:selects(keys(
+ ['nets',[0,1,2]],['foldprism',[0,2]],['capacity',[0,1,2]],['twostep35',[1]],['formula36',[0,1,2]],['proportionGraph37',[1]],['pctIdeas37',[2]],['recipeScale37',[2]],
+ ['equivalent',[0,1,2]],['decimal',[0,1,2,3]],['quarters',[0,1]],['space',[0,1]],['hidden',[0,1,2]],['box',[0,1]]
  ))}
 ];
-// New candidate positions remain separate from passed/merged evidence.
-const pendingBatch={expected:19,select:selects(keys(
- ['amounts',[0,1,2]],['visualeq',[0,1,2]],['hundredths',[0,1,2,3]],['decpercent',[0,1,2]],['ratios',[0,1]],['likelihood',[0]],['chance',[0,1,2]]
-))};
+// All registered core positions now have a historical receipt or a merged reviewed contract.
+const pendingBatch={expected:0,select:()=>false};
 
 test('stage-3 core template review ledger: exact registered positions and independent historical browser receipts',async()=>{
  const [{LESSONS},{TASKS,PRACTICE},{BRIDGES},{ensureB39Ready}]=await Promise.all([
@@ -188,7 +196,7 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const outside423=inv.native.filter(r=>/^native:fractionarea:[012]$/.test(r.key));
  assert.equal(outside423.length,3);
  assert.ok(outside423.every(r=>r.scope!=='stage3-main'));
- assert.equal(reviewed.size,277);
+ assert.equal(reviewed.size,332);
  const pendingRows=core.filter(pendingBatch.select);
  assert.equal(pendingRows.length,pendingBatch.expected);
  const pendingKeys=pendingRows.map(r=>r.key),pendingSet=new Set(pendingKeys);
@@ -213,7 +221,9 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const partition=[...seen.keys(),...reviewed.keys(),...pendingKeys,...remainingKeys];
  assert.equal(pendingKeys.length,pendingCandidates);
  assert.equal(remainingKeys.length,remaining);
- assert.equal(remaining,36);
+ assert.equal(remaining,0);
+ assert.equal(pendingCandidates,0);
+ assert.equal(historicalRealControls+mergedReviewed,400);
  assert.equal(new Set(partition).size,core.length,'Evidence, merged review, pending and review queue must be disjoint');
  assert.deepEqual([...partition].sort(),[...byKey.keys()].sort(),'Every registered core position belongs to exactly one ledger category');
  console.log('TEACHING_TOOL_CORE_QUEUE_SUMMARY '+JSON.stringify(rows.filter(r=>r.remainingKeys.length).map(({type,op,mode,remainingKeys})=>({type,op,mode,remaining:remainingKeys.length,firstKeys:remainingKeys.slice(0,3)}))));

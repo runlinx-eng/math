@@ -35,3 +35,10 @@ test('parallel and coincident line cases remain distinct',()=>{const parallel=TA
 test('graph click saves its own candidate coordinates',()=>{const t=TASKS.systems35[0],m=M.initial(t);M.act(t,m,'a35-plot',{px:'3',py:'3'});assert.equal(m.value,'3');assert.equal(m.second,'3');assert.deepEqual(m.board.trials[0].on,[true,true]);});
 test('tampered reconstructed state does not pass replay validation',()=>{const t=TASKS.factor35[0],m=M.example(t);m.board.trials[0].ok=false;assert.equal(M.valid(t,m),false);});
 test('structured completion never claims free explanation or proof',()=>{const t=TASKS.double35[1],e=M.inspect(t,M.example(t)).evidence;assert.equal(e.freeExplanationAssessed,false);assert.equal(e.generalProofAssessed,false);assert.equal(e.generalMasteryAssessed,false);});
+
+test('#378 two-step trial retains unsuccessful substitutions and distinguishes unsaved input',()=>{
+ const t=TASKS.twostep35[1],m=M.initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-a35-trial-record/);return h;};
+ assert.match(check(),/实际代入 0 次/);m.value='10';act(t,m,'try');assert.match(check(),/左边 35，右边 26/);assert.match(check(),/这次两边不相等/);
+ for(const step of M.solveSteps(t)){if(step.field){if(step.field.startsWith('answers.'))m.answers[+step.field.split('.')[1]]=step.value;else m[step.field]=step.value;M.field(t,m,step.field);}else M.act(t,m,step.action,step.data);check();}
+ assert.ok(M.inspect(t,m).correct);assert.match(check(),/第一次尝试的数：10/);m.value='8';assert.match(check(),/当前输入已修改/);assert.equal(M.inspect(t,m).correct,false);assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+});

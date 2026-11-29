@@ -30,7 +30,7 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   [
     "dist/learning/phase5/b37-view.js",
     "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
-    "2e02545ab8bb3b49e33db893c80cac868b9c38735007a9c1be248e6bed0e7e08"
+    "4091340c076cec20d91951907ac7ac60dc896758e0ef8c31cf9dec488fcadd17"
   ],
   ["dist/learning/phase5/b33-view.js","9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"],
   ["dist/learning/phase5/b29-view.js","9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"],
@@ -38,13 +38,18 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b07-view.js","09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"],
   ["dist/learning/phase4/b03-view.js","ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"],
   ["dist/learning/phase5/b13-view.js","1cece24dc00f47b3d54bb1e0405d5f05270e625cd23841872cf38c96c024b6a8","4b6dbc43403d756ff34d8c1a3b90e7acdffe83d8614ca224dc8f4f8350e99164"],
-  ["dist/learning/phase5/b28-view.js","6fc48e49db9ce7c67e88c52db9740b602f42d95cd6a5756d3f2b8b3e8adb77d7","a0b3ae6be06508ebec1a8accc6b28291552a3ae166e84a065c3a9cf5afa4cab0"]
+  ["dist/learning/phase5/b28-view.js","6fc48e49db9ce7c67e88c52db9740b602f42d95cd6a5756d3f2b8b3e8adb77d7","a0b3ae6be06508ebec1a8accc6b28291552a3ae166e84a065c3a9cf5afa4cab0"],
+  ["dist/learning/phase4/b02-view.js","97b90a33f243c3d6c84908499f88edb3a2c129d484565cfd1ea032f9871d3c27","b8c9043aeac02a7eac43063eb458b3eccda493f36c7354ceba5e5900197d47b4"],
+  ["dist/learning/phase5/b35-view.js","d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"],
+  ["dist/learning/phase5/b36-view.js","ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"],
+  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","bfbaf68327b09fbff7c8941110aff57db7a7874619153143dccfebc465db142d"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
   assert.equal(createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),next,file);
   assert.equal(currentReviewedViewHash(file,'not-the-reviewed-hash'),'not-the-reviewed-hash');
-  assert.equal(currentReviewedViewHash(file.replace('-view.js','-model.js'),old),old);
+  if(file.endsWith('-view.js'))assert.equal(currentReviewedViewHash(file.replace('-view.js','-model.js'),old),old);
+  else assert.equal(currentReviewedViewHash('dist/learning/tasks.js',old),old);
  }
  assert.equal(currentReviewedViewHash('dist/learning/tasks.js','unchanged'),'unchanged');
 });

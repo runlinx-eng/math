@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {currentReviewedViewHash} from '../tests/helpers/teaching-tool-reviewed-view-hashes.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const releaseRe=/^math-explorer-[a-z0-9][a-z0-9-]{3,120}$/;
@@ -55,7 +56,8 @@ function verify(source,rows){
  const sourceHash=digest(source.get(entryPath).text);
  const recorded=one(source.get('dist/learn.html').text,entryPin,'dist/learn.html entry digest');
  if(recorded!==sourceHash)throw Error(`Startup entry digest stale: expected ${sourceHash}`);
- for(const f of rows)if(f.hash!==sourceHash)
+ // Historical evidence stays frozen; only the explicitly reviewed exact current entry SHA may replace its old SHA for current checks.
+ for(const f of rows)if(currentReviewedViewHash(entryPath,f.hash)!==sourceHash)
   throw Error(`Reviewed navigation source hash stale: ${f.path}; do not weaken fixture assertions`);
  return {release:version,sha256:sourceHash,reviewedFixtures:rows.length};
 }
@@ -83,7 +85,7 @@ export function syncRelease({dir=root,release,baseLearnSource}={}){
  updates.set('dist/learn.html',pin(updates.get('dist/learn.html'),entryPin,nextHash,
   'dist/learn.html entry digest'));
  for(const f of rows){
-  if(f.hash!==oldHash&&f.hash!==nextHash)
+  if(currentReviewedViewHash(entryPath,f.hash)!==oldHash&&f.hash!==nextHash)
    throw Error(`${f.path}: reviewed hash is not the HEAD or target source; manual review required`);
   updates.set(f.path,pin(f.text,fixturePin,nextHash,f.path));
  }
