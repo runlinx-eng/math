@@ -282,6 +282,42 @@ function coreSampleObservation({adapter,binding},proof,task){
  }
 
 
+ // Eighth batch: independently verified sharing, geometry, graphs and probability.
+ if(adapter.id==='issue341-B218-p096w'&&id==='sharewholes'&&[0,1,2].includes(i)&&proof.total===task.wholes&&proof.pieceDenominator===task.people){
+  const w=proof.wholePerPerson,n=proof.pieceNumerator,d=proof.pieceDenominator;
+  const unit=i===1?'千克':'个面包';
+  const amount=w?w+' + '+n+'/'+d:n+'/'+d;
+  return {observation:'这次把 '+proof.total+' '+unit+' 平均分给 '+d+' 人：每人先分到 '+w+' 个完整单位，再分剩下的 '+n+' 个，每人再得 '+n+'/'+d+'。每人合计 '+amount+' '+unit+'，也就是 '+proof.total+'/'+d+' '+unit+'。',connection:i===0?'不够每人先分一个完整的面包时，为什么仍然可以平均分？':i===1?'为什么每人都先分5千克后，还要把剩下的5千克平均分给9人？':'为什么4个面包分给3人与3个面包分给4人，每人分到的量不一样？'};
+ }
+ if(adapter.id==='issue341-A-P005I'&&id==='triangleangles'&&i===0&&proof.originalChooseOrder?.length===3&&Math.abs(proof.independentAngleSumDegrees-180)<1e-7)
+  return {observation:'这次把三个角放到同一直线上，核对 50° + 60° + 70° = 180°；第三个角是 180° − 50° − 60° = 70°。',connection:'如果已知的两个角变大，而三个角的和不变，第三个角会怎样变化？'};
+ if(adapter.id==='issue341-A-P005J'&&id==='triangleangles'&&[1,2].includes(i)&&proof.triangulationCount===task.n-2&&proof.originalDiagonalOrder?.length===task.n-3){
+  const k=proof.triangulationCount,sum=Math.round(proof.independentInteriorSumDegrees);
+  const suffix=i===2?'；正六边形的六个内角一样大，'+sum+'° ÷ 6 = 120°。':'。';
+  return {observation:'这次从同一个顶点连出 '+proof.originalDiagonalOrder.length+' 条对角线，把'+(i===1?'四边形':'正六边形')+'分成 '+k+' 个三角形，内角和为 '+k+' × 180° = '+sum+'°'+suffix,connection:i===1?'为什么分成两个不重叠的三角形后，可以把它们的内角和直接相加？':'如果六边形不是正六边形，内角和还会是720°吗？每个内角还一定是120°吗？'};
+ }
+ if(adapter.id==='issue341-B218-p114s'&&id==='solidpictures'&&[0,1,2].includes(i)){
+  const expected=[['cuboid'],['cuboid','prism'],['cube','prism']][i];
+  if(proof.categories?.join(',')===expected.join(',')&&expected.every((_,j)=>proof.revealed?.includes(j))){
+   const obs=['这次展开的纸核对后对应长方体；纸片上的面折起来组成同一个立体。','这次打开两个模型核对：画1表示长方体，画2表示两头是三角形的立体。','这次打开两张纸对应的模型：纸1折成正方体，纸2折成两头是三角形的立体。'][i];
+   const q=['怎样根据展开纸片的各个面判断折好后是不是长方体？','只看到平面上的一幅画时，为什么还要看立体的端面和其他面？','为什么不能只数展开纸片的数量，还要比较每片的形状和连接位置？'][i];
+   return {observation:obs,connection:q};
+  }
+ }
+ if(adapter.id==='issue341-B126-p107a'&&id==='decimalproduct'&&i===2&&proof.totalUnits===3192&&proof.unitsPerWhole===100&&proof.partialProducts?.length===2)
+  return {observation:'这次分开的两块面积是 '+proof.partialProducts.join(' 和 ')+' 个百分之一，合计 '+proof.totalUnits+' 个百分之一，也就是 31.92。',connection:'为什么把456个百分之一拆成400和56个百分之一后，两块都要乘7，再把结果合起来？'};
+ if(adapter.id==='issue341-P016'&&id==='proportionGraph37'&&i===1&&proof.initialPosition===1&&[1,2,-1].every(m=>proof.slopes?.includes(m)))
+  return {observation:'这次保存的每步变化为 '+proof.slopes.join('、')+'，起点始终是1。每步变化为负时线向下；三条指定的线在横向为0时都经过(0,1)，不经过原点。',connection:'为什么即使每步变化保持不变，起点不是0时也不能直接说两个量成正比例？'};
+ if(adapter.id==='issue341-B218-p112b'&&id==='chanceorder'&&i===1&&proof.theoretical?.map(v=>v.join('/')).join(',')==='3/4,6/12'&&proof.observed?.length===2)
+  return {observation:'这次核对甲袋红珠的机会是 3/4，乙袋是 6/12 = 1/2，甲袋的理论机会更大；各模拟50次，记录红珠分别出现 '+proof.observed[0]+' 次和 '+proof.observed[1]+' 次。',connection:'为什么甲袋的红珠总数较少，抽到红珠的机会却更大？一次模拟的次数能保证恰好符合理论比例吗？'};
+ if(adapter.id==='issue341-A214-chance-draws'&&id==='chance'&&[0,1,2].includes(i)&&proof.retainedOutcomes?.length===task.count&&proof.tally?.length===task.labels.length){
+  const label=task.labels[0],p=proof.predictedFirstOutcome,o=proof.observedFirstOutcome;
+  const rel=proof.comparison==='same'?'相同':proof.comparison==='higher'?'多 '+(o-p)+' 次':'少 '+(p-o)+' 次';
+  const weight=task.weights[0],total=task.weights.reduce((a,b)=>a+b,0);
+  return {observation:'这次 '+task.count+' 次模拟记录：'+task.labels.map((s,j)=>s+' '+proof.tally[j]+' 次').join('、')+'。'+label+'的理论机会是 '+weight+'/'+total+'；预测 '+p+' 次，实际 '+o+' 次，实际与预测'+rel+'。',connection:'如果再做同样多次模拟，为什么'+label+'出现的次数不一定和本次一样？'};
+ }
+
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
