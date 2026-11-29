@@ -1,4 +1,5 @@
-// #378: real native production controls for the seven stage-3 main reference positions.
+// #378: real native production controls for all 37 stage-3 main review-queue positions.
+// Seven reference positions and 30 same-variant leads are independently exercised; no scope-wide approval.
 // No solved model, attempts, grades, or history are injected. Only an empty cursor is seeded.
 // For a final task, all earlier positions are completed through their real controls before testing the group summary.
 // Run through the existing targeted Chromium CI; not a child or Mac acceptance claim.
@@ -25,7 +26,10 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  for(const [k,v] of Object.entries({nodes:587,native:1996,bridgeSessions:776,bridge:1552}))assert.equal(inv.counts[k],v,k);
  const candidates=buildTemplateCandidates({...inv,checkoutSha:sha});
  assert.equal(candidates.counts.stage3Representatives,7);
- const models=new Map(await Promise.all([16,17,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
+ assert.equal(candidates.counts.similarVariantLeads,30);
+ assert.equal(candidates.review.length,37);
+ assert.equal(new Set(candidates.review.map(r=>r.key)).size,37);
+ const models=new Map(await Promise.all([14,15,16,17,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
  const types=new Map([['x-unitwalk',16],['x-fracrename',17],['x-p22-order',22],['x-g27-net',27],['x-r37-share',37]]);
  // Potential shared-view impact: scope and usage are kept separate from seven explicitly tested positions.
  const affected=[...inv.native,...inv.practice,...inv.bridges].filter(r=>types.has(r.type));
@@ -69,7 +73,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
    const next=()=>page.locator('#actions [data-do="next"]').click();
    const saved=id=>page.evaluate(id=>JSON.parse(localStorage.getItem('math-explorer-v2')).lessons[id],id);
    const steps=async ss=>{for(const s of ss){if(s.field)await field(s.field,s.value);else await action(s.action,s.data)}};
-   for(const row of candidates.review.filter(r=>r.previewId)){
+   for(const row of candidates.review){
     const id=row.sessionId,index=row.index,task=TASKS[id][index],b=types.get(task.type),M=models.get(b);
     const label=width+'x'+height+'-'+id+'-'+index;
     assert.ok(M&&M.TYPES.has(task.type),label+' original model');
@@ -86,7 +90,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     },{id,index:startIndex});
     await page.goto(base+'learn.html#'+id);await page.reload();await wait({sessionId:id,index:startIndex});
     for(let earlier=startIndex;earlier<index;earlier++){
-     const prior=TASKS[id][earlier],priorModel=models.get(types.get(prior.type));
+     const prior=TASKS[id][earlier],priorModel=[...models.values()].find(model=>model.TYPES.has(prior.type));
      assert.ok(priorModel?.TYPES.has(prior.type),label+' preceding task has an original control plan');
      await steps(priorModel.solveSteps(prior));await submit();
      const previous=await saved(id),attempt=previous.cases[earlier].attempts;
@@ -98,13 +102,24 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     const shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
     await shot('initial');
     const ss=M.solveSteps(task);
-    if(b===22){
-     check(await page.locator('[data-bag-color="red"]').count()===9&&await page.locator('[data-bag-color="other"]').count()===7,label+' original compositions');
+    const probabilityOrder=ss.filter(s=>s.action==='p22-put');
+    if(b===22&&task.sampleBags){
+     const [red,other]=task.sampleBags.reduce(([r,o],[a,z])=>[r+a,o+z],[0,0]);
+     check(await page.locator('[data-bag-color="red"]').count()===red&&await page.locator('[data-bag-color="other"]').count()===other,label+' original compositions');
      check(await page.locator('[data-x="p22-put"]').count()===0,label+' ordering not shown before prediction and both draws');
      await steps(ss.slice(0,3));
      check(await page.locator('[data-x="p22-put"]').count()===0,label+' ordering not shown after only one draw');
      await steps(ss.slice(3));
+     assert.equal(ss.find(s=>s.field==='answers.1')?.value,'vary',label+' sampled task contract');
      await field('answers.1','redo');
+    }else if(b===22){
+     // Exercise the actual ordering controls with an unsorted permutation, not a fixed answer field.
+     assert.ok(probabilityOrder.length>1&&task.cards.some(c=>c.p!==task.cards[0].p),label+' distinct probabilities');
+     const first=ss.findIndex(s=>s.action==='p22-put'),last=first+probabilityOrder.length;
+     assert.deepEqual(ss.slice(first,last),probabilityOrder,label+' contiguous ordering plan');
+     await steps(ss.slice(0,first));
+     await steps([...probabilityOrder].reverse());
+     await steps(ss.slice(last));
     }else if(b===27){
      for(let i=0;i<4;i++)await action('g27-piece',{index:i});
      await action('g27-predict',{index:'no'});
@@ -113,18 +128,23 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
      if(task.rotate)await action('turn-extra');
     }else{
      await steps(ss);
-     if(b===16)await field('remainder','0');
+     if(b===16){assert.ok(task.n>0,label+' positive unit-step target');await field('answer','0');}
      else if(b===17)await field('reason','top');
-     else await field('answers.0','0');
+     else {const answer=ss.find(s=>s.field==='answers.0');assert.ok(answer&&answer.value!=='0',label+' allocation question contract');await field('answers.0','0');}
     }
     await submit();
     let wrong=await saved(id),attempts=wrong.cases[index].attempts;
     check(attempts.length===1&&!M.inspect(task,attempts[0].value).correct,label+' genuine wrong Check stored');
     check((await page.evaluate(()=>mathLesson.snapshot())).index===index,label+' wrong Check does not advance');
     await shot('wrong');
-    if(b===16)await field('remainder',ss.find(x=>x.field==='remainder').value);
+    if(b===16)await field('answer',ss.find(x=>x.field==='answer').value);
     else if(b===17)await field('reason','recut');
-    else if(b===22)await field('answers.1','vary');
+    else if(b===22&&task.sampleBags)await field('answers.1','vary');
+    else if(b===22){
+     for(let i=0;i<probabilityOrder.length;i++)await action('p22-undo');
+     await steps(probabilityOrder);
+     await steps(ss.filter(s=>s.field?.startsWith('answers.')));
+    }
     else if(b===37)await field('answers.0',ss.find(x=>x.field==='answers.0').value);
     else{
      await action('g27-unfold');
@@ -141,7 +161,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     let restored=await saved(id);
     assert.deepEqual(restored.cases[index].attempts,correct.cases[index].attempts,label+' attempt history survives reload');
     assert.deepEqual(restored.models[index],correct.models[index],label+' exact model survives reload');
-    if(b===22){
+    if(b===22&&task.sampleBags){
      check(restored.models[index].board.drawA.length===50&&restored.models[index].board.drawB.length===50,label+' both actual draws retained');
     }
     if(finalPosition)check((await page.evaluate(()=>mathLesson.snapshot())).summary.completed,label+' entire lesson complete before summary');
@@ -155,12 +175,15 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
      const actual=await page.evaluate(()=>({snapshot:window.mathLesson?.snapshot()||null,warning:document.querySelector('#storage-warning')?.textContent}));
      await shot('next-failure');throw Error(label+' Next '+JSON.stringify({expected,actual}),{cause:error});
     }
-    observations.push({label,id,index,type:row.type,attempts:correct.cases[index].attempts,model:correct.models[index],next:await page.evaluate(()=>mathLesson.snapshot())});
+    observations.push({label,id,index,key:row.key,nodeId:row.nodeId,reference:!!row.previewId,type:row.type,attempts:correct.cases[index].attempts,model:correct.models[index],next:await page.evaluate(()=>mathLesson.snapshot())});
     console.log('TEACHING_TOOL_CASE '+label+' passed');
    }
    await ctx.close();
   }
-  assert.equal(observations.length,7);assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
+  assert.equal(observations.length,37);assert.equal(observations.filter(o=>o.reference).length,7);
+ assert.deepEqual(observations.map(o=>o.key).sort(),candidates.review.map(r=>r.key).sort());
+ assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
+ console.log('TEACHING_TOOL_COVERAGE '+JSON.stringify({representatives:7,similarVariants:30,realControls:observations.length,manualVerified:false}));
  }catch(e){errors.push(String(e.stack||e));throw e}
  finally{
   json('results.json',{checkoutSha:sha,checks,errors,remote,observations,childTrial:false,manualVerified:false,seededCorrectWork:false});
