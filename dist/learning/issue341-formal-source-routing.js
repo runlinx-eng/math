@@ -318,6 +318,41 @@ function coreSampleObservation({adapter,binding},proof,task){
  }
 
 
+
+ // Ninth batch: exact submitted geometry, parity and fraction representations.
+ if(adapter.id==='issue341-P007F'&&id==='circleparts'&&[0,1,2].includes(i)&&proof.wrongToCorrectRadiusRedrawObserved){
+  const g=proof.independentGeometry;
+  if(g?.diameterStillPassesCenter&&g.diameterLengthInvariant){
+   const r=g.radiusCm,d=g.diameterCm;
+   const fact=i===0?'圆周是绕圆一整圈的边界，不是从圆心到边缘的线。':i===1?'直径转向 '+g.rotationDegrees+'° 后仍经过圆心，长度仍是 '+d+' 厘米。':'直径的一半是 '+d+' ÷ 2 = '+g.halfDiameterCm+' 厘米。';
+   return {observation:'这次重新画出的圆半径是 '+r+' 厘米，直径是 '+r+' × 2 = '+d+' 厘米。'+fact,connection:['为什么经过圆心的整条直径等于两段半径的长度？','为什么改变直径方向不会改变它的长度？','如果只知道直径是10厘米，怎样找出半径？'][i]};
+  }
+ }
+ if(adapter.id==='issue341-B126-p102f'&&id==='evenhalves'&&i===3&&proof.cases?.length===task.cases.length){
+  const parity=task.cases.every(c=>c.kind==='parity');
+  const facts=task.cases.map((c,j)=>c.kind==='parity'?c.n+' 是'+(proof.cases[j].answer==='even'?'偶数':'奇数'):c.a+' '+c.op+' '+c.b+' = '+proof.cases[j].answer);
+  return {observation:'这次逐项核对的记录：'+facts.join('；')+'。'+(parity?'偶数可以两两配对而不剩，奇数会剩一个。':''),connection:parity?'为什么只看个位就能判断整个整数是奇数还是偶数？':'怎样用乘法与除法的对应关系核对这些结果？'};
+ }
+ if(adapter.id==='issue341-A-P052C'&&id==='quarters'&&i===1&&proof.observedCups?.length===3){
+  const facts=proof.observedCups.map(c=>c.rationalNumerator+'/'+c.rationalDenominator+' = '+c.decimalName+'（水位 '+c.heightPercentage+'%）');
+  return {observation:'这次核对的三个杯中水位与小数名字：'+facts.join('；')+'。同一个杯子的量不会因换名字而改变。',connection:'为什么四分之一和四分之三的小数名字相加正好等于1？'};
+ }
+ if(adapter.id==='issue341-A214-hundredths-construction'&&id==='tenthtohundred'&&[1,3].includes(i)&&proof.strips?.length===task.tenths&&proof.singles?.length===task.hundredths){
+  const n=proof.tenthsAsHundredths,m=proof.singles.length,total=proof.totalHundredths;
+  return {observation:'这次百格中 '+proof.strips.length+' 整行等于 '+n+' 个百分之一，再加 '+m+' 个百分之一：'+n+'/100 + '+m+'/100 = '+total+'/100 = '+total/100+'。两部分使用同一个整体，格子没有重复计算。',connection:'为什么先把十分之一换成百分之一，就可以直接把两部分的格数相加？'};
+ }
+ if(adapter.id==='issue341-A214-fraction-line'&&((id==='amounts'&&i===2)||(id==='hundredths'&&[1,2,3].includes(i)))&&proof.retainedMarks?.length&&proof.step?.length===2&&proof.location?.length===2){
+  const [n,d]=proof.location;
+  const marks=proof.retainedMarks.map(p=>p.join('/')).join('、');
+  return {observation:'这次把0到 '+proof.rightEndpoint+' 的线段平均分成 '+proof.segments+' 小段，每段是 '+proof.step.join('/')+'；保存的逐段落点为 '+marks+'，最后到 '+n+'/'+d+'。',connection:proof.rightEndpoint==='1/10'?'为什么把十分之一再平均分成十份，每小份就是整个1的百分之一？':'如果每一小段的长度保持不变，多走一段会到哪个分数位置？'};
+ }
+ if(adapter.id==='issue341-A214-parity-pairs'&&((id==='parity'&&[0,1,3].includes(i))||(id==='evenhalves'&&i===0))&&Array.isArray(proof.originalPairs)&&Array.isArray(proof.unpairedIds)){
+  const p=proof.originalPairs.length,r=proof.unpairedIds.length,n=2*p+r;
+  const suffix=proof.halves?'；两个相等的部分各有 '+proof.halves[0]+' 个，'+proof.halves.join(' + ')+' = '+n+'。':'，因此 '+n+' 是'+(proof.parity==='even'?'偶数':'奇数')+'。';
+  return {observation:'这次把 '+n+' 个物件两两配成 '+p+' 对，剩下 '+r+' 个，'+p+' × 2 + '+r+' = '+n+suffix,connection:proof.halves?'为什么两两配对后每对各取一个，就能得到两个同样多的部分？':r?'为什么奇数再增加1就能全部两两配对？':'为什么偶数去掉一个后，两两配对一定会剩一个？'};
+ }
+
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
