@@ -415,6 +415,38 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    }
   }
  }
+ // Exact fraction part/whole and grouped-walk positions, not an independent learner explanation.
+ const partsReflections={
+  "fractionOf37:0":["2小时换成120分钟，45分钟占120分钟的3/8。","为什么要先把2小时换成120分钟，再用45÷120？如果两段时间都用小时表示，比值会变吗？"],
+  "fractionOf37:1":["15厘米与作为比较基准的6厘米相比，得到5/2，并选择结果大于1。","这里为什么用15÷6而不是6÷15？5/2为什么大于1，它表示15厘米是6厘米的几倍？"],
+  "fractionOf37:2":["18颗占24颗写成18/24，再约成3/4。","18/24中的18与24各表示什么？为什么分子分母同时除以6，所占的量没有变？"]
+ };
+ const groupedReflections={
+  "manycopies:0":"5人每人吃3/8，共吃15/8。为什么实际吃了1又7/8个，却至少要买2个？",
+  "manycopies:1":"每段绳2/3米，共4段。为什么接上4组、每组2个三分之一，得到8/3米？",
+  "manycopies:2":"6份3/4得到18/4，为什么它在4和5之间？退回几个四分之一就到4？",
+  "repeatfraction:0":"每次接3/8，接4次共12个八分之一。跨过1时，为什么每个八分之一的长度不变？",
+  "repeatfraction:1":"2又1/3是7个三分之一。连续接3组为什么得到21/3，也就是7？整份和零头怎样一起参与？",
+  "repeatfraction:2":"5次1/4得到5/4。为什么4个四分之一组成1，剩下的一个四分之一还要算进去？"
+ };
+ for(const [adapter,expected,count] of [['fractionparts',partsReflections,3],['groupwalk',groupedReflections,6]]){
+  assert.equal(Object.keys(expected).length,count);
+  const reviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter===adapter);
+  assert.deepEqual(reviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(expected).sort());
+  for(const [key,reflection] of Object.entries(expected)){
+   const review=reviews.find(r=>r.key==='native:'+key);
+   assert.ok(review?.gatesPassed,'reviewed part/group source '+key);
+   assert.equal(review.feedback?.connection,adapter==='fractionparts'?reflection[1]:reflection);
+   assert.equal(review.feedback?.method,null);
+   if(adapter==='fractionparts'){
+    assert.ok(review.feedback.observation.includes(reflection[0]));
+    assert.ok(review.feedback.detail.some(line=>line.includes('不证明学生独立发明算法')));
+   }else{
+    assert.ok(review.feedback.detail.some(line=>line.includes('题目的组数与来回探索的前进次数分别计算')));
+    assert.ok(review.feedback.detail.some(line=>line.includes('没有自动评价自由解释、独立论证')));
+   }
+  }
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
