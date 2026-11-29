@@ -1,0 +1,605 @@
+{
+  "schema": "math-teaching-tool-template-reference/1",
+  "baseCommit": "fb9e213b024d0f3bdda4554980d4d960c5efed3d",
+  "preview": {
+    "path": "docs/teaching-tools/20261129/preview.html",
+    "utf8Bytes": 46697,
+    "sampleCount": 27,
+    "familyCount": 8,
+    "previousReportedChromiumAssertions": 1044,
+    "previousResultsReproduced": false,
+    "originalZipRecovered": false
+  },
+  "scopeCounts": {
+    "stage3-extension": 12,
+    "lower-primary": 5,
+    "stage3-main": 7,
+    "thinking-unmapped": 2,
+    "outside-primary": 1
+  },
+  "sourceBlobs": [
+    {
+      "path": "dist/data/grade-panorama-lite.json",
+      "sha": "02e81c88c288a76bab3bcfbb70dcad16e347ca0d"
+    },
+    {
+      "path": "dist/learning/phase5/b17.js",
+      "sha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba"
+    },
+    {
+      "path": "dist/learning/phase5/b34.js",
+      "sha": "19b04eebbb027019968112e053842811b0267cbe"
+    },
+    {
+      "path": "dist/learning/phase5/b37.js",
+      "sha": "afc46820e44351ccb9a61c29402669e19d22df87"
+    },
+    {
+      "path": "dist/learning/phase5/b16.js",
+      "sha": "38cfc44b21f4a22752eef663ef625d6856c3ed2a"
+    },
+    {
+      "path": "dist/learning/phase5/b27.js",
+      "sha": "ac4d4499209437add579a28324d9e80a9a1c24f7"
+    },
+    {
+      "path": "dist/learning/phase5/b22.js",
+      "sha": "5eaee266b36594289025c1d3bec89e866297deed"
+    },
+    {
+      "path": "dist/learning/phase5/b21.js",
+      "sha": "c0867de41b0cd7df9a47eef1f41f1cf359550a38"
+    },
+    {
+      "path": "dist/learning/phase5/b07.js",
+      "sha": "e491e9a388ae648ad5b85c0f5c746538e187db1a"
+    },
+    {
+      "path": "dist/learning/phase5/b20.js",
+      "sha": "f0156db3f9b6e6a8d7f89d7098180d622a573fee"
+    }
+  ],
+  "rows": [
+    {
+      "previewId": "B17/fractionfour:0",
+      "nativeKey": "native:fractionfour:0",
+      "sessionId": "fractionfour",
+      "index": 0,
+      "nodeId": "mt_gNUE4B3vuk",
+      "scope": "stage3-extension",
+      "family": "frac",
+      "previewMode": "fracop",
+      "title": "异分母加法",
+      "original": {
+        "type": "x-fracoperations",
+        "op": "+",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b17.js",
+        "sourceBlobSha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba",
+        "sourceExpression": "op('3/4','+','2/3','同样两个量，先试相加：先估，再摆，不能把不同小份直接相加。')"
+      },
+      "reviewBoundary": "Preserve original fraction-operation model, exact numbers, mixed representations, action history and grading; preview completion rules are not production rules."
+    },
+    {
+      "previewId": "B17/fractionfour:1",
+      "nativeKey": "native:fractionfour:1",
+      "sessionId": "fractionfour",
+      "index": 1,
+      "nodeId": "mt_gNUE4B3vuk",
+      "scope": "stage3-extension",
+      "family": "frac",
+      "previewMode": "fracop",
+      "title": "异分母减法",
+      "original": {
+        "type": "x-fracoperations",
+        "op": "-",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b17.js",
+        "sourceBlobSha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba",
+        "sourceExpression": "op('3/4','-','2/3','同样两个量，这次取走第二个：保留相同小份再看剩余。')"
+      },
+      "reviewBoundary": "Preserve original fraction-operation model, exact numbers, mixed representations, action history and grading; preview completion rules are not production rules."
+    },
+    {
+      "previewId": "B17/fractionfour:5",
+      "nativeKey": "native:fractionfour:5",
+      "sessionId": "fractionfour",
+      "index": 5,
+      "nodeId": "mt_gNUE4B3vuk",
+      "scope": "stage3-extension",
+      "family": "frac",
+      "previewMode": "fracop",
+      "title": "跨整减法",
+      "original": {
+        "type": "x-fracoperations",
+        "op": "-",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b17.js",
+        "sourceBlobSha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba",
+        "sourceExpression": "op('9/4','-','3/2','这次取走3/2；跨过1后，单位不能改变。')"
+      },
+      "reviewBoundary": "Preserve original fraction-operation model, exact numbers, mixed representations, action history and grading; preview completion rules are not production rules."
+    },
+    {
+      "previewId": "B17/samepartcompare:0",
+      "nativeKey": "native:samepartcompare:0",
+      "sessionId": "samepartcompare",
+      "index": 0,
+      "nodeId": "mt_HnKbuCliNS",
+      "scope": "lower-primary",
+      "family": "frac",
+      "previewMode": "fraccompare",
+      "title": "分数比较",
+      "original": {
+        "type": "x-fracorder",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b17.js",
+        "sourceBlobSha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba",
+        "sourceExpression": "order(['3/8','3/4'],'都拿三份，先涂再放；每份的大小一样吗？',{max:1})"
+      },
+      "reviewBoundary": "Preserve actual original card order, equal-whole premise and saved work."
+    },
+    {
+      "previewId": "B17/recutnames:2",
+      "nativeKey": "native:recutnames:2",
+      "sessionId": "recutnames",
+      "index": 2,
+      "nodeId": "mt_FP-mjXaq3B",
+      "scope": "stage3-main",
+      "family": "frac",
+      "previewMode": "fracequiv",
+      "title": "等值分数",
+      "original": {
+        "type": "x-fracrename",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b17.js",
+        "sourceBlobSha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba",
+        "sourceExpression": "rename(1,4,'分别给同一个量换成八分之一和十二分之一，留下两个名字。',{targets:[[2,8],[3,12]]})"
+      },
+      "reviewBoundary": "Preserve both source-required equivalent names and current save/replay behavior."
+    },
+    {
+      "previewId": "B34/reason34:1",
+      "nativeKey": "native:reason34:1",
+      "sessionId": "reason34",
+      "index": 1,
+      "nodeId": "mt_iyovKgZC1q",
+      "scope": "thinking-unmapped",
+      "family": "seq",
+      "previewMode": "sequence",
+      "title": "远处的项",
+      "original": {
+        "type": "x-p34-sequence",
+        "op": "add",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b34.js",
+        "sourceBlobSha": "19b04eebbb027019968112e053842811b0267cbe",
+        "sourceExpression": "seq('从5开始每次加4。先接几项，再想第20项。',5,'add',4,4,[q('第20项',81)])"
+      },
+      "reviewBoundary": "Preserve original scale, operation, first term, task length and questions; avoid duplicate answer presentation without changing grade/replay."
+    },
+    {
+      "previewId": "B34/linear34:1",
+      "nativeKey": "native:linear34:1",
+      "sessionId": "linear34",
+      "index": 1,
+      "nodeId": "mt_hBZwbst0ow",
+      "scope": "stage3-extension",
+      "family": "seq",
+      "previewMode": "sequence",
+      "title": "跨过零",
+      "original": {
+        "type": "x-p34-sequence",
+        "op": "add",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b34.js",
+        "sourceBlobSha": "19b04eebbb027019968112e053842811b0267cbe",
+        "sourceExpression": "seq('从3开始，每次减2。走过0附近，接出四项。',3,'add',-2,4,[q('第四项',-3)])"
+      },
+      "reviewBoundary": "Preserve original scale, operation, first term, task length and questions; avoid duplicate answer presentation without changing grade/replay."
+    },
+    {
+      "previewId": "B34/linear34:0",
+      "nativeKey": "native:linear34:0",
+      "sessionId": "linear34",
+      "index": 0,
+      "nodeId": "mt_hBZwbst0ow",
+      "scope": "stage3-extension",
+      "family": "seq",
+      "previewMode": "sequence",
+      "title": "小数变化",
+      "original": {
+        "type": "x-p34-sequence",
+        "op": "add",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b34.js",
+        "sourceBlobSha": "19b04eebbb027019968112e053842811b0267cbe",
+        "sourceExpression": "seq('从2.5开始，每次加1.5。把后面三项接出来。',25,'add',15,4,[q('每次加多少',1.5),q('第10项是多少',16)],{scale:10})"
+      },
+      "reviewBoundary": "Preserve original scale, operation, first term, task length and questions; avoid duplicate answer presentation without changing grade/replay."
+    },
+    {
+      "previewId": "B34/rules34:1",
+      "nativeKey": "native:rules34:1",
+      "sessionId": "rules34",
+      "index": 1,
+      "nodeId": "mt_yXO7lQ9Yn7",
+      "scope": "stage3-extension",
+      "family": "seq",
+      "previewMode": "sequence",
+      "title": "固定倍数",
+      "original": {
+        "type": "x-p34-sequence",
+        "op": "multiply",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b34.js",
+        "sourceBlobSha": "19b04eebbb027019968112e053842811b0267cbe",
+        "sourceExpression": "seq('从2开始，每次乘3，接出后面的数。',2,'multiply',3,4,[choice('这次的变化','ratio',[['same','总是加3'],['ratio','总是乘3']])])"
+      },
+      "reviewBoundary": "Preserve original scale, operation, first term, task length and questions; avoid duplicate answer presentation without changing grade/replay."
+    },
+    {
+      "previewId": "B34/design34:2",
+      "nativeKey": "native:design34:2",
+      "sessionId": "design34",
+      "index": 2,
+      "nodeId": "mt_nx4a3kH-59",
+      "scope": "stage3-extension",
+      "family": "seq",
+      "previewMode": "sequence",
+      "title": "两步运算",
+      "original": {
+        "type": "x-p34-sequence",
+        "op": "affine",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b34.js",
+        "sourceBlobSha": "19b04eebbb027019968112e053842811b0267cbe",
+        "sourceExpression": "seq('从1开始，每次先乘2再加1。接出四项，看看奇偶。',1,'affine',0,4,[choice('乘2以后再加1','odd',[['odd','结果是奇数'],['even','结果是偶数']])],{a:2,b:1})"
+      },
+      "reviewBoundary": "Preserve original scale, operation, first term, task length and questions; avoid duplicate answer presentation without changing grade/replay."
+    },
+    {
+      "previewId": "B34/rules34:2",
+      "nativeKey": "native:rules34:2",
+      "sessionId": "rules34",
+      "index": 2,
+      "nodeId": "mt_yXO7lQ9Yn7",
+      "scope": "stage3-extension",
+      "family": "seq",
+      "previewMode": "sequence",
+      "title": "按位置生成",
+      "original": {
+        "type": "x-p34-sequence",
+        "op": "position",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b34.js",
+        "sourceBlobSha": "19b04eebbb027019968112e053842811b0267cbe",
+        "sourceExpression": "seq('第n项用3n−2算。先从第1项出发，再依次接到第5项。',1,'position',0,5,[q('第5项',13)],{a:3,b:-2})"
+      },
+      "reviewBoundary": "Preserve original scale, operation, first term, task length and questions; avoid duplicate answer presentation without changing grade/replay."
+    },
+    {
+      "previewId": "B37/ratioShare37:0",
+      "nativeKey": "native:ratioShare37:0",
+      "sessionId": "ratioShare37",
+      "index": 0,
+      "nodeId": "mt_FnUJMXPUZX",
+      "scope": "stage3-main",
+      "family": "ratio",
+      "previewMode": "ratio",
+      "title": "两组分配",
+      "original": {
+        "type": "x-r37-share",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b37.js",
+        "sourceBlobSha": "afc46820e44351ccb9a61c29402669e19d22df87",
+        "sourceExpression": "share('40颗按3:5分给甲和乙。先分成一样大的小份。',40,[3,5],['甲','乙'],[q('一份多少颗',5),q('甲得到多少颗',15),q('乙得到多少颗',25)],'颗')"
+      },
+      "reviewBoundary": "Preserve original total, labels, part sizes, operation events, questions and grading; do not impose a single solution method."
+    },
+    {
+      "previewId": "B37/ratioShare37:1",
+      "nativeKey": "native:ratioShare37:1",
+      "sessionId": "ratioShare37",
+      "index": 1,
+      "nodeId": "mt_FnUJMXPUZX",
+      "scope": "stage3-main",
+      "family": "ratio",
+      "previewMode": "ratio",
+      "title": "三组倍比",
+      "original": {
+        "type": "x-r37-share",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b37.js",
+        "sourceBlobSha": "afc46820e44351ccb9a61c29402669e19d22df87",
+        "sourceExpression": "share('小丁是小安的2倍，小安是小乔的3倍；30颗怎样分？',30,[6,3,1],['小丁','小安','小乔'],[q('一份多少颗',3),q('小丁多少颗',18),q('小安多少颗',9),q('小乔多少颗',3)],'颗')"
+      },
+      "reviewBoundary": "Preserve original total, labels, part sizes, operation events, questions and grading; do not impose a single solution method."
+    },
+    {
+      "previewId": "B37/ratioDivide37:0",
+      "nativeKey": "native:ratioDivide37:0",
+      "sessionId": "ratioDivide37",
+      "index": 0,
+      "nodeId": "mt_nOCPx5qw0Z",
+      "scope": "stage3-main",
+      "family": "ratio",
+      "previewMode": "ratio",
+      "title": "金额分配",
+      "original": {
+        "type": "x-r37-share",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b37.js",
+        "sourceBlobSha": "afc46820e44351ccb9a61c29402669e19d22df87",
+        "sourceExpression": "share('60元按2:3分给两人。',60,[2,3],['甲','乙'],[q('每份多少元',12),q('甲多少元',24),q('乙多少元',36)],'元')"
+      },
+      "reviewBoundary": "Preserve original total, labels, part sizes, operation events, questions and grading; do not impose a single solution method."
+    },
+    {
+      "previewId": "B17/percentpatterns:2",
+      "nativeKey": "native:percentpatterns:2",
+      "sessionId": "percentpatterns",
+      "index": 2,
+      "nodeId": "mt_jCy07DyBNU",
+      "scope": "thinking-unmapped",
+      "family": "ratio",
+      "previewMode": "percent",
+      "title": "百分比拼合",
+      "original": {
+        "type": "x-percentkit",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b17.js",
+        "sourceBlobSha": "fb5a7fcd8cde2e77d1dab82e018c70da37f776ba",
+        "sourceExpression": "{type:'x-percentkit',total:80,percent:35,prompt:'80元的35%：先分出10%和5%，再自己选这些小块来拼。'}"
+      },
+      "reviewBoundary": "Preserve original whole, requested percent and actual block construction."
+    },
+    {
+      "previewId": "B16/lineplaces:0",
+      "nativeKey": "native:lineplaces:0",
+      "sessionId": "lineplaces",
+      "index": 0,
+      "nodeId": "mt_Kr3IyA6m-O",
+      "scope": "lower-primary",
+      "family": "axis",
+      "previewMode": "axis",
+      "title": "四分之一",
+      "original": {
+        "type": "x-unitwalk",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b16.js",
+        "sourceBlobSha": "38cfc44b21f4a22752eef663ef625d6856c3ed2a",
+        "sourceExpression": "walk(1,4,'把0到1分成四个相等间隔，从零走到四分之一。')"
+      },
+      "reviewBoundary": "Preserve the exact original unit-step or mixed-axis model; a terminal coordinate cannot substitute for recorded repeated unit steps."
+    },
+    {
+      "previewId": "B16/unitcopies:1",
+      "nativeKey": "native:unitcopies:1",
+      "sessionId": "unitcopies",
+      "index": 1,
+      "nodeId": "mt_09sySPqM9Z",
+      "scope": "stage3-main",
+      "family": "axis",
+      "previewMode": "axis",
+      "title": "越过1",
+      "original": {
+        "type": "x-unitwalk",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b16.js",
+        "sourceBlobSha": "38cfc44b21f4a22752eef663ef625d6856c3ed2a",
+        "sourceExpression": "walk(4,3,'每一步三分之一，走四步。越过1以后，单位份有没有变？',{copies:true,whole:true})"
+      },
+      "reviewBoundary": "Preserve the exact original unit-step or mixed-axis model; a terminal coordinate cannot substitute for recorded repeated unit steps."
+    },
+    {
+      "previewId": "B16/mixedpoints:1",
+      "nativeKey": "native:mixedpoints:1",
+      "sessionId": "mixedpoints",
+      "index": 1,
+      "nodeId": "mt_PsylzZ9lHW",
+      "scope": "stage3-extension",
+      "family": "axis",
+      "previewMode": "axis",
+      "title": "整数分数小数",
+      "original": {
+        "type": "x-mixedaxis",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b16.js",
+        "sourceBlobSha": "38cfc44b21f4a22752eef663ef625d6856c3ed2a",
+        "sourceExpression": "axis(['-2','-3/4','0.6','1.25'],'把整数、小数、分数放到同一条线上，再按位置排起来。')"
+      },
+      "reviewBoundary": "Preserve the exact original unit-step or mixed-axis model; a terminal coordinate cannot substitute for recorded repeated unit steps."
+    },
+    {
+      "previewId": "B27/foldprism:1",
+      "nativeKey": "native:foldprism:1",
+      "sessionId": "foldprism",
+      "index": 1,
+      "nodeId": "mt_REwgr0d_ss",
+      "scope": "stage3-main",
+      "family": "geom",
+      "previewMode": "fold",
+      "title": "三棱柱折合",
+      "original": {
+        "type": "x-g27-net",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b27.js",
+        "sourceBlobSha": "ac4d4499209437add579a28324d9e80a9a1c24f7",
+        "sourceExpression": "net('自己把三片长方形和两片三角形接起来，试着合成两头是三角形的盒子。')"
+      },
+      "reviewBoundary": "Original net placement/fold events and valid topology differ from the preview; no model or grading substitution without separate review."
+    },
+    {
+      "previewId": "B22/chanceorder:1",
+      "nativeKey": "native:chanceorder:1",
+      "sessionId": "chanceorder",
+      "index": 1,
+      "nodeId": "mt_UcGn2hjhYU",
+      "scope": "stage3-main",
+      "family": "prob",
+      "previewMode": "bags",
+      "title": "两袋红珠",
+      "original": {
+        "type": "x-p22-order",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b22.js",
+        "sourceBlobSha": "5eaee266b36594289025c1d3bec89e866297deed",
+        "sourceExpression": "order('甲袋4颗里3颗红；乙袋12颗里6颗红。红珠多就更容易抽到吗？先猜，再每袋各抽50次（每次放回）。',[{label:'乙：12颗里6颗红',p:.5},{label:'甲：4颗里3颗红',p:.75}],{sampleBags:[[3,1],[6,6]],questions:[ch('按规则，哪袋红的机会大','a',[['a','甲：3/4大于6/12'],['b','乙：6颗比3颗多']]),ch('一次实验偶然相反时','vary',[['vary','继续保留结果，抽样会波动'],['redo','删掉这次再抽到符合为止']])]})"
+      },
+      "reviewBoundary": "Preserve actual source bag compositions, sample counts, original prediction/order and random-result retention; preview data and grading must not replace production state."
+    },
+    {
+      "previewId": "B22/trialcompare:1",
+      "nativeKey": "native:trialcompare:1",
+      "sessionId": "trialcompare",
+      "index": 1,
+      "nodeId": "mt_-bMnJcPJy8",
+      "scope": "stage3-extension",
+      "family": "prob",
+      "previewMode": "coin",
+      "title": "硬币频率",
+      "original": {
+        "type": "x-p22-experiment",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b22.js",
+        "sourceBlobSha": "5eaee266b36594289025c1d3bec89e866297deed",
+        "sourceExpression": "exp('公平硬币先试10次，再继续到100次。先猜，保留真实正反记录。',['正面','反面'],[1,1],[10,100],{theory:'1/2',questions:[ch('上次正面多，下一次','half',[['half','仍是一半机会，不会自动补偿'],['due','反面一定更容易']])]})"
+      },
+      "reviewBoundary": "Preserve source cumulative trial targets, unbiased sampling, recorded results and original interpretation."
+    },
+    {
+      "previewId": "B21/samplevary:0",
+      "nativeKey": "native:samplevary:0",
+      "sessionId": "samplevary",
+      "index": 0,
+      "nodeId": "mt_x7V1qrkiqH",
+      "scope": "outside-primary",
+      "family": "prob",
+      "previewMode": "sample",
+      "title": "重复抽样",
+      "original": {
+        "type": "x-samplelab",
+        "op": "",
+        "mode": "proportion",
+        "sourcePath": "dist/learning/phase5/b21.js",
+        "sourceBlobSha": "c0867de41b0cd7df9a47eef1f41f1cf359550a38",
+        "sourceExpression": "sample('同一个盒子，抽20个，记下比例，再全部放回。重复5次，结果一定一样吗？',{runs:5,questions:[choice('几次估计不同是因为','chance',[['chance','抽到的个体不同，有随机波动'],['wrong','一定有人算错']])]})"
+      },
+      "reviewBoundary": "Preserve source population, sample method/size, repeated-run semantics and recorded proportions."
+    },
+    {
+      "previewId": "B07/shift100:4",
+      "nativeKey": "native:shift100:4",
+      "sessionId": "shift100",
+      "index": 4,
+      "nodeId": "mt_izien3ZX51",
+      "scope": "lower-primary",
+      "family": "place",
+      "previewMode": "place",
+      "title": "进位",
+      "original": {
+        "type": "x-pvshift",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b07.js",
+        "sourceBlobSha": "e491e9a388ae648ad5b85c0f5c746538e187db1a",
+        "sourceExpression": "shift(190,10,'190再加10。现在有十条了，合成一板后写数字。')"
+      },
+      "reviewBoundary": "Lower-primary example only; preserve original exchange actions and place-value model."
+    },
+    {
+      "previewId": "B07/shift100:5",
+      "nativeKey": "native:shift100:5",
+      "sessionId": "shift100",
+      "index": 5,
+      "nodeId": "mt_izien3ZX51",
+      "scope": "lower-primary",
+      "family": "place",
+      "previewMode": "place",
+      "title": "退位",
+      "original": {
+        "type": "x-pvshift",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b07.js",
+        "sourceBlobSha": "e491e9a388ae648ad5b85c0f5c746538e187db1a",
+        "sourceExpression": "shift(300,-10,'300没有散着的十条。先拆一板，拿走一条，看看变成多少。')"
+      },
+      "reviewBoundary": "Lower-primary example only; preserve original exchange actions and place-value model."
+    },
+    {
+      "previewId": "B07/shift100:2",
+      "nativeKey": "native:shift100:2",
+      "sessionId": "shift100",
+      "index": 2,
+      "nodeId": "mt_izien3ZX51",
+      "scope": "lower-primary",
+      "family": "place",
+      "previewMode": "place",
+      "title": "只变一个数位",
+      "original": {
+        "type": "x-pvshift",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b07.js",
+        "sourceBlobSha": "e491e9a388ae648ad5b85c0f5c746538e187db1a",
+        "sourceExpression": "shift(638,100,'638添一板百，会改变哪里？')"
+      },
+      "reviewBoundary": "Lower-primary example only; preserve original exchange actions and place-value model."
+    },
+    {
+      "previewId": "B20/fractiondots:0",
+      "nativeKey": "native:fractiondots:0",
+      "sessionId": "fractiondots",
+      "index": 0,
+      "nodeId": "mt_IHipFGTFEY",
+      "scope": "stage3-extension",
+      "family": "data",
+      "previewMode": "dots",
+      "title": "八分之一刻度",
+      "original": {
+        "type": "x-dotdraw",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b20.js",
+        "sourceBlobSha": "f0156db3f9b6e6a8d7f89d7098180d622a573fee",
+        "sourceExpression": "dots('每条彩带量到最近1/8厘米。把每份记录放到自己的位置，空着的刻度也要留下。',[35,36,35,38,39,36],[q('总共几条彩带',6),q('最长与最短相差多少厘米','1/2')],{d:8,min:32,max:40,unit:'厘米'})"
+      },
+      "reviewBoundary": "Preserve one record per point, exact scale/unit, repeated-value multiplicity and original questions."
+    },
+    {
+      "previewId": "B20/fractiondots:1",
+      "nativeKey": "native:fractiondots:1",
+      "sessionId": "fractiondots",
+      "index": 1,
+      "nodeId": "mt_IHipFGTFEY",
+      "scope": "stage3-extension",
+      "family": "data",
+      "previewMode": "dots",
+      "title": "两条彩带",
+      "original": {
+        "type": "x-dotdraw",
+        "op": "",
+        "mode": "",
+        "sourcePath": "dist/learning/phase5/b20.js",
+        "sourceBlobSha": "f0156db3f9b6e6a8d7f89d7098180d622a573fee",
+        "sourceExpression": "dots('先放好4又3/8与4又1/2厘米两个点，再把两条彩带的总长加出来。',[35,36],[q('两条总长（厘米）','8 7/8')],{d:8,min:32,max:40,unit:'厘米'})"
+      },
+      "reviewBoundary": "Preserve one record per point, exact scale/unit, repeated-value multiplicity and original questions."
+    }
+  ],
+  "limits": "Static source expressions and original variant contract are a review input, not proof of runtime identity or compatible production grading. Only stage3-main is in the current migration scope. Other samples stay reference-only. No assignment to production views, no grading, state, evidence or deployment changes."
+}
