@@ -524,6 +524,86 @@ test('#378 core thinking review uses exact source admissions and rejects missing
   assert.ok(review.feedback.detail.some(line=>line.includes('题目的组数与来回探索的前进次数分别计算')));
   assert.ok(review.feedback.detail.some(line=>line.includes('没有自动评价自由解释、独立论证')));
  }
+ // #378: close the exact legacy reflection ledger, not real learner evidence.
+ const remainingReflections={
+   "decimalsum:0": "先估3.45＋2.78，再求精确结果。为什么估计只能帮助判断数量级？怎样用6.23减去其中一个加数核对另一个？",
+   "decimalsum:1": "3.45与2.78相加时，百分位的5和8合成几个十分之一、还剩几个百分之一？十分位又怎样向个位进位？",
+   "decimalsum:2": "3.4中的4表示4个十分之一。为什么它要和2.78中的7对齐，而不是8？把3.4写成3.40，数量变了吗？",
+   "decimalsum:3": "5.03减2.67时，十分位没有可拆的十分之一。怎样先把1个一换成10个十分之一，再换出10个百分之一？",
+   "decimalsum:4": "把4.9写成4.90，为什么数量不变？4.90与4.11相差多少？为什么小数写得长不一定更大？",
+   "evenhalves:1": "把16颗平均分成2份，每份8颗。怎样用8＋8或2×8核对原来的16颗？为什么没有剩下的一颗？",
+   "storylarger:0": "从35元先花12元，再得到5元。为什么第二步从23元开始，而不是从35元重新开始？怎样核对最后的28元？",
+   "storylarger:1": "两周的12450个与8372个瓶子先按本轮选定的间隔估计。估计与精确合计20822个各有什么用途？为什么落在估计范围内不等于精确正确？",
+   "storylarger:2": "第一周后还差12550个，第二周又收集8372个。为什么继续收集会使剩余差额变小？怎样用已收集的20822个与4178个核对25000个目标？",
+   "storylarger:3": "从31550元花掉10750元，先估还剩多少。为什么要估计两数之差而不是相加？怎样用精确余款加回支出核对原预算？",
+   "storylarger:4": "41000元依次支付18650元、收到9200元、支付10750元。怎样逐项区分收入与支出，并用最后的20800元倒着核对每一步？",
+   "sharesmallpart:0": "把原整体的1/3再平均分给4人。为什么每人的量是原整体的1/12，而不是1/4？怎样把4人的量合回1/3？",
+   "sharesmallpart:1": "在你填写的故事里，1/6表示哪个整体的一小份，3表示什么？如果再把这一小份平均分为3份，每份相对于最初整体是多少？",
+   "sharesmallpart:2": "原整体的1/4平均分给2人，每人是原整体的几分之几？怎样用每人的1/8乘回2，检查得到原来的1/4？",
+   "fractiondividewords:0": "半千克巧克力平均分给3个人，整条表示1千克。为什么每人得到1/6千克，而不是1/3千克？怎样用3份合回半千克？",
+   "fractiondividewords:2": "在你填写的故事里，原整体是什么，1/4表示什么，2表示什么？怎样说明每人得到原整体的1/8，并使用故事中相应的单位？",
+   "mixedexchange:0": "2又3/5与1又4/5合起来时，7个五分之一可以合成几个整份，还剩几个五分之一？为什么合拢前后总量不变？",
+   "mixedexchange:1": "5又3/4拿走3又1/4，为什么整份和四分之一可以分别相减？剩下的2个四分之一怎样写成最简分数？",
+   "mixedexchange:2": "4又2/6拿走1又5/6，小份不够时怎样把1个整体换成6个六分之一？为什么换开前后的总量不变？怎样用剩余量加回拿走的量核对？",
+   "budgetchoices:0": "预算是60澳元，至少选两样商品。怎样根据你实际选的商品核对总价不超过预算？为什么用60元减去总价就得到余款，换一件商品可能怎样改变余款？",
+   "bigproduct:0": "2463×37的两行分别表示7份与30份。为什么第二行是2463×30而不是2463×3？怎样用两行部分积的和核对最后结果？",
+   "bigproduct:1": "4762×28的个位8与十位2分别代表8份与20份。为什么第二行要按十位排列？怎样用38096与95240相加核对总积？",
+   "negativecontext:1": "温度从−4℃升高7度，先升高4度到0℃，还要升高多少度？为什么终点3℃不是一共升高3度？"
+ };
+ const remainingAdapters={
+   "decimalsum:0": "estimate",
+   "decimalsum:1": "place",
+   "decimalsum:2": "place",
+   "decimalsum:3": "place",
+   "decimalsum:4": "place",
+   "evenhalves:1": "groups",
+   "storylarger:0": "storyledger",
+   "storylarger:1": "estimate",
+   "storylarger:2": "storyledger",
+   "storylarger:3": "estimate",
+   "storylarger:4": "storyledger",
+   "sharesmallpart:0": "fracshare",
+   "sharesmallpart:1": "fracshare",
+   "sharesmallpart:2": "fracshare",
+   "fractiondividewords:0": "fracshare",
+   "fractiondividewords:2": "fracshare",
+   "mixedexchange:0": "mixedtrade",
+   "mixedexchange:1": "mixedtrade",
+   "mixedexchange:2": "mixedtrade",
+   "budgetchoices:0": "money-cart",
+   "bigproduct:0": "multable",
+   "bigproduct:1": "multable",
+   "negativecontext:1": "directed-jump"
+ };
+ const remainingLimits={
+   "estimate": "没有自动评价自由解释、独立逆算过程或长期掌握",
+   "place": "没有自动评价自由解释、独立论证、心算策略或长期掌握",
+   "groups": "没有自动评价自由解释、独立建模或长期掌握",
+   "storyledger": "不把填写结果当作逐件操作、独立证明或长期掌握",
+   "fracshare": "不评价独立作图、实物分享、自由解释或长期掌握",
+   "mixedtrade": "没有自动评价独立作图、自由解释或长期掌握",
+   "money-cart": "不据此评价独立心算、文字解释、真实付款或长期掌握",
+   "multable": "不据此评价独立排版、文字解释或通用算法掌握",
+   "directed-jump": "不评价最初猜想正确性、徒手绘图、自由解释或长期掌握"
+ };
+ assert.equal(Object.keys(remainingReflections).length,23);
+ assert.deepEqual(Object.keys(remainingAdapters).sort(),Object.keys(remainingReflections).sort());
+ for(const [key,reflection] of Object.entries(remainingReflections)){
+  const review=positiveReview.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed&&review.category==='legacy','reviewed remaining source '+key);
+  assert.equal(review.adapter,remainingAdapters[key],'exact remaining adapter '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific remaining reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  assert.ok(review.feedback.detail.some(line=>line.includes(remainingLimits[review.adapter])),'preserve original evidence limit '+key);
+  if(key==='storylarger:2')assert.ok(review.feedback.detail.some(line=>line.includes('继续收集会减小这个差额')));
+  if(key==='budgetchoices:0')assert.ok(review.feedback.detail.some(line=>line.includes('这条显示不作为一次独立的余款作答')));
+  if(review.adapter==='fracshare'&&['sharesmallpart:1','fractiondividewords:2'].includes(key))
+   assert.ok(review.feedback.detail.some(line=>line.includes('没有判断故事语义、作者或解释是否充分')));
+ }
+ const exactLegacyReflectionKeys=[measurementReflections,ratioReflections,decimalReflections,fractionUnitReflections,fractionOrderReflections,fractionCaseReflections,fractionOperationsReflections,fdpBoardReflections,ratioNotationReflections,transformReflections,portionGroupReflections,fractionPartsReflections,scaleChainReflections,divisionReflections,groupedReflections,remainingReflections].flatMap(map=>Object.keys(map));
+ assert.equal(exactLegacyReflectionKeys.length,209,'all legacy source reflections have individual assertions');
+ assert.equal(new Set(exactLegacyReflectionKeys).size,209,'no duplicate legacy reflection positions');
+ assert.deepEqual(exactLegacyReflectionKeys.map(k=>'native:'+k).sort(),positiveReview.filter(r=>r.category==='legacy').map(r=>r.key).sort(),'exact legacy reflection union equals actual current core replay set');
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};

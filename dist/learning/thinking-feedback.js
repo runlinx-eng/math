@@ -631,6 +631,36 @@ const FDP_RATIO_CORE_REFLECTIONS=Object.freeze({
   "ratioNotation37:2": "1/2与3/4都乘4后，前项和后项各是多少？为什么得到2:3，且2和3没有大于1的公因数？"
 });
 // #378: exact native core division positions, after source/replay gates.
+const REMAINING_LEGACY_CORE_REFLECTIONS=Object.freeze({
+  "decimalsum:0": "先估3.45＋2.78，再求精确结果。为什么估计只能帮助判断数量级？怎样用6.23减去其中一个加数核对另一个？",
+  "decimalsum:1": "3.45与2.78相加时，百分位的5和8合成几个十分之一、还剩几个百分之一？十分位又怎样向个位进位？",
+  "decimalsum:2": "3.4中的4表示4个十分之一。为什么它要和2.78中的7对齐，而不是8？把3.4写成3.40，数量变了吗？",
+  "decimalsum:3": "5.03减2.67时，十分位没有可拆的十分之一。怎样先把1个一换成10个十分之一，再换出10个百分之一？",
+  "decimalsum:4": "把4.9写成4.90，为什么数量不变？4.90与4.11相差多少？为什么小数写得长不一定更大？",
+  "evenhalves:1": "把16颗平均分成2份，每份8颗。怎样用8＋8或2×8核对原来的16颗？为什么没有剩下的一颗？",
+  "storylarger:0": "从35元先花12元，再得到5元。为什么第二步从23元开始，而不是从35元重新开始？怎样核对最后的28元？",
+  "storylarger:1": "两周的12450个与8372个瓶子先按本轮选定的间隔估计。估计与精确合计20822个各有什么用途？为什么落在估计范围内不等于精确正确？",
+  "storylarger:2": "第一周后还差12550个，第二周又收集8372个。为什么继续收集会使剩余差额变小？怎样用已收集的20822个与4178个核对25000个目标？",
+  "storylarger:3": "从31550元花掉10750元，先估还剩多少。为什么要估计两数之差而不是相加？怎样用精确余款加回支出核对原预算？",
+  "storylarger:4": "41000元依次支付18650元、收到9200元、支付10750元。怎样逐项区分收入与支出，并用最后的20800元倒着核对每一步？",
+  "sharesmallpart:0": "把原整体的1/3再平均分给4人。为什么每人的量是原整体的1/12，而不是1/4？怎样把4人的量合回1/3？",
+  "sharesmallpart:1": "在你填写的故事里，1/6表示哪个整体的一小份，3表示什么？如果再把这一小份平均分为3份，每份相对于最初整体是多少？",
+  "sharesmallpart:2": "原整体的1/4平均分给2人，每人是原整体的几分之几？怎样用每人的1/8乘回2，检查得到原来的1/4？",
+  "fractiondividewords:0": "半千克巧克力平均分给3个人，整条表示1千克。为什么每人得到1/6千克，而不是1/3千克？怎样用3份合回半千克？",
+  "fractiondividewords:2": "在你填写的故事里，原整体是什么，1/4表示什么，2表示什么？怎样说明每人得到原整体的1/8，并使用故事中相应的单位？",
+  "mixedexchange:0": "2又3/5与1又4/5合起来时，7个五分之一可以合成几个整份，还剩几个五分之一？为什么合拢前后总量不变？",
+  "mixedexchange:1": "5又3/4拿走3又1/4，为什么整份和四分之一可以分别相减？剩下的2个四分之一怎样写成最简分数？",
+  "mixedexchange:2": "4又2/6拿走1又5/6，小份不够时怎样把1个整体换成6个六分之一？为什么换开前后的总量不变？怎样用剩余量加回拿走的量核对？",
+  "budgetchoices:0": "预算是60澳元，至少选两样商品。怎样根据你实际选的商品核对总价不超过预算？为什么用60元减去总价就得到余款，换一件商品可能怎样改变余款？",
+  "bigproduct:0": "2463×37的两行分别表示7份与30份。为什么第二行是2463×30而不是2463×3？怎样用两行部分积的和核对最后结果？",
+  "bigproduct:1": "4762×28的个位8与十位2分别代表8份与20份。为什么第二行要按十位排列？怎样用38096与95240相加核对总积？",
+  "negativecontext:1": "温度从−4℃升高7度，先升高4度到0℃，还要升高多少度？为什么终点3℃不是一共升高3度？"
+});
+const remainingLegacyCoreReflection=(context,fallback)=>{
+  const key=context?.sessionId+':'+context?.index;
+  return Object.hasOwn(REMAINING_LEGACY_CORE_REFLECTIONS,key)?REMAINING_LEGACY_CORE_REFLECTIONS[key]:fallback;
+};
+
 const DIVISION_CORE_REFLECTIONS=Object.freeze({
   "divide16:0": "3648÷16从千位开始，3个千分不到1份时怎样换成百？最后余数为0说明什么？怎样用228乘回除数核对总量？",
   "divide16:1": "商240的个位为什么要留下0？最后余数为0时，怎样用240乘回除数核对4080？",
@@ -975,7 +1005,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(attempts.length>1)detail.push('此前提交原样保留，这里只描述与当前完整模型一致的最新提交。');
     if(record.support)detail.push('你看过提示或比较反馈。');
     return{title:'这次作品中的思考线索',observation:`当前作品的十换一、逐列进位与 ${c.rows.length} 行部分积相符，各行的位值和当前结果也对应。`,
-      connection:c.rows.length>1?'把十个这一位的单位换成一个相邻高位的单位时，数量为什么不变？第二行乘的是几份一，还是几份十？':'把十个这一位的单位换成一个相邻高位的单位时，数量为什么不变？',detail,method:null};
+      connection:remainingLegacyCoreReflection(context,c.rows.length>1?'把十个这一位的单位换成一个相邻高位的单位时，数量为什么不变？第二行乘的是几份一，还是几份十？':'把十个这一位的单位换成一个相邻高位的单位时，数量为什么不变？'),detail,method:null};
   }
   if(task?.type==='x-m31-cubes'){
     const source=cubeFractionBinding(task,context);if(!source)return null;
@@ -1045,7 +1075,7 @@ export function thinkingFeedback(task,model,record,context={}){
       detail.push(`本次提交的“${answer.label}”是“${displayed}”，与这次记录及题目中的数量关系相符；输入修改的具体时序没有单独记录。`);
     }
     return {title:'这次作品中的思考线索',observation,
-      connection:proof.kind==='coins'?'如果换一组面值或枚数，怎样说明合计仍相同，或者已经改变？':'如果拿出或换进一件商品，哪些金额会改变？怎样根据当前选择说明？',detail,method:null};
+      connection:remainingLegacyCoreReflection(context,proof.kind==='coins'?'如果换一组面值或枚数，怎样说明合计仍相同，或者已经改变？':'如果拿出或换进一件商品，哪些金额会改变？怎样根据当前选择说明？'),detail,method:null};
   }
   if(task?.type==='x-orderlab'){
     const source=orderBinding(task,context);if(!source)return null;
@@ -1077,7 +1107,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(record.support)detail.push('曾查看可选提示。');
     return {title:'这次作品中的思考线索',
       observation:'你实际保留了'+steps.length+'段有向跳跃，从'+p.start+'走到'+p.end+'，方向和长度与原题相符。',
-      connection:source.question,detail,method:null};
+      connection:remainingLegacyCoreReflection(context,source.question),detail,method:null};
   }
   if(task?.type==='x-a30-grid'){
     const tile=unitTileAreaBinding(task,context);
@@ -1789,7 +1819,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.story.required)detail.push('你填写的故事原文仍保留；这里没有判断故事语义、作者或解释是否充分。');
     return {title:'这次作品中的思考线索',
       observation:`整条表示 1${unit}，原来要分的是 ${name(proof.originalQuantity)}${unit}。当前的 ${proof.totalPieces} 个小块全部分给了 ${proof.people} 人，每人 ${proof.recipients[0].count} 块；每小块是 ${name(proof.pieceValue)}${unit}，每人得到 ${name(proof.result)}${unit}。你本次提交的答案“${proof.answer.raw}”与各人的量等值；逆算“${proof.inverse.raw}”把每人的量乘回人数，回到原来的 ${name(proof.originalQuantity)}${unit}。`,
-      connection:'如果再把每小块切细，块数和每块大小会怎样一起变化？为什么每人的量乘回人数应回到原来要分的那一小份？',
+      connection:remainingLegacyCoreReflection(context,'如果再把每小块切细，块数和每块大小会怎样一起变化？为什么每人的量乘回人数应回到原来要分的那一小份？'),
       detail,method:null};
   }
   if(task?.type==='x-mixedtrade'){
@@ -1817,7 +1847,7 @@ export function thinkingFeedback(task,model,record,context={}){
       `从 ${name(proof.operandA)} 出发，记录实际拿走 ${b.takenW} 个整体和 ${b.takenP} 个小份，共 ${name(proof.removedQuantity)}。`;
     return {title:'这次作品中的思考线索',
       observation:`${operation}每个小份是 1/${proof.denominator}。当前剩下 ${b.w} 个整体、${b.p} 个小份，总量为 ${name(proof.result)}。本次填写的整体“${proof.whole.raw}”、零头“${proof.part.raw}”和总量“${proof.answer.raw}”分别与当前图一致。`,
-      connection:proof.operation==='+'?'先全部换成小份，与先把够一整个的小份合起来，有什么相同和不同？怎样核对换单位前后的总量不变？':'先全部换成小份，与只在小份不够时换开一个整体，有什么相同和不同？怎样核对留下的量与拿走的量仍合成原来的量？',
+      connection:remainingLegacyCoreReflection(context,proof.operation==='+'?'先全部换成小份，与先把够一整个的小份合起来，有什么相同和不同？怎样核对换单位前后的总量不变？':'先全部换成小份，与只在小份不够时换开一个整体，有什么相同和不同？怎样核对留下的量与拿走的量仍合成原来的量？'),
       detail,method:null};
   }
   if(task?.type==='x-fracdecompose'){
@@ -2086,7 +2116,7 @@ export function thinkingFeedback(task,model,record,context={}){
       `给出的 ${proof.display.claim} 不在这个估计范围内；本次提交的“不可能”与这个范围相符。`);
     return {title:'这次作品中的思考线索',
       observation:`你最后成功锁定的间隔是 ${proof.display.unit}，把 ${proof.display.values[0]}、${proof.display.values[1]} 分别取为 ${proof.display.rounded[0]}、${proof.display.rounded[1]}，留下估计 ${proof.display.rounded[0]} ${proof.operation==='+'?'+':'−'} ${proof.display.rounded[1]} = ${proof.display.estimate}。当前填写的精确结果是 ${proof.display.answer}；估计记录和精算结果已分别核对。`,
-      connection:'如果把间隔换细一些，估计范围会怎样变化？一个数落在范围内，为什么还需要精算？',
+      connection:remainingLegacyCoreReflection(context,'如果把间隔换细一些，估计范围会怎样变化？一个数落在范围内，为什么还需要精算？'),
       detail,method:null};
   }
   if(task?.type==='x-storyledger'){
@@ -2105,7 +2135,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(source.role==='smaller-comparison')detail.push('这里用已知较大的数量减去两者的差，求较小数量；提交的减法不表示实际拿走了物品。');
     if(source.role==='remaining-goal')detail.push('这里追踪距离目标还差多少；继续收集会减小这个差额，没有把它当成已收集数量在减少。');
     detail.push('你选择的“在心里想”“画一画或写下来”或“借助计算工具”只作为自己的方法记录保留，这里没有验证实际心算、书写或工具使用过程。');
-    return {title:'这次作品中的思考线索',observation,detail,connection:source.role==='remaining-goal'?'如果再收集一些，剩余差额怎样变？怎样用目标和已收集量检查它？':'如果漏掉中间一件事，后面的起点会怎样变化？你可以怎样检查每一步的数量关系？',method:null};
+    return {title:'这次作品中的思考线索',observation,detail,connection:remainingLegacyCoreReflection(context,source.role==='remaining-goal'?'如果再收集一些，剩余差额怎样变？怎样用目标和已收集量检查它？':'如果漏掉中间一件事，后面的起点会怎样变化？你可以怎样检查每一步的数量关系？'),method:null};
   }
   if(task?.type==='x-joinstory'){
     const source=joinStoryBinding(task,context);if(!source)return null;
@@ -2241,7 +2271,7 @@ export function thinkingFeedback(task,model,record,context={}){
     const role=proof.resultRole==='total'?'全部物品的总量':proof.resultRole==='each'?'每份的数量':'份数';
     return {title:'这次作品中的思考线索',
       observation:proof.total===0?`你实际建立了 ${proof.groups} 份空容器，每份0个，合计0个。填写的 ${proof.result} 表示${role}；容器数量、等量关系和算式已分别核对。`:`你${proof.mode==='build'?'实际建立并放入物品':'实际分放原有的物品'}，最后有 ${proof.groups} 份，每份 ${proof.each} 个${proof.remainder?`，桌上剩下 ${proof.remainder} 个`:''}，合计 ${proof.total} 个。每个物品只在一个位置，分放时没有漏算或重复计算。填写的 ${proof.result} 表示${role}；分放、等量关系和算式已分别核对。`,
-      connection:proof.mode==='build'?'如果份数不变、每份多一个，总量会怎样改变？每份都是0时又怎样？':'同一个总量，已知份数与已知每份数量时，答案分别在说什么？试着用实际物品说明。',
+      connection:remainingLegacyCoreReflection(context,proof.mode==='build'?'如果份数不变、每份多一个，总量会怎样改变？每份都是0时又怎样？':'同一个总量，已知份数与已知每份数量时，答案分别在说什么？试着用实际物品说明。'),
       detail,method:null};
   }
   if(task?.type==='x-fracorder'){
@@ -2316,7 +2346,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(task.written)detail.push('对应数位上写下的数字与最后各列留下的数量相符。');
     return {title:'这次作品中的思考线索',
       observation:`你实际向高位合并 ${proof.up} 次、向低位拆开 ${proof.down} 次：${examples.join('；')}${proof.exchanges.length>3?'；其余交换也已逐条核对':''}。每次交换前后数量守恒。${proof.operation==='-'?`从 ${proof.display.values[0]} 中实际拿走 ${proof.display.removed}，`:`合并的数量是 ${proof.display.values.join(' + ')}，`}最后各列与填写的结果 ${proof.display.total} 相符。`,
-      connection:'如果改变交换或拿走的先后顺序，哪些条件仍要满足？试着说明为什么十个小单位和一个相邻的大单位表示同一个量。',
+      connection:remainingLegacyCoreReflection(context,'如果改变交换或拿走的先后顺序，哪些条件仍要满足？试着说明为什么十个小单位和一个相邻的大单位表示同一个量。'),
       detail,method:null};
   }
   const groupedSource=task?.type==='x-unitwalk'?groupwalkBinding(task,context):null;
