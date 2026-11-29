@@ -87,7 +87,13 @@ test('#282 source feedback exists only for latest truly checked original model',
   assert.ok(guide?.question);
   assert.ok(feedback?.observation?.includes('同乘'));
   assert.equal(feedback.method,null);
-  assert.ok(feedback.detail.some(s=>s.includes('没有记录独立证明')));
+  if(id==='pctIdeas37'||id==='recipeScale37'){
+   assert.ok(feedback.detail.some(s=>s.includes('没有评定对应角、独立证明')));
+   assert.ok(feedback.detail.every(s=>!s.includes('对应角不变只按原选择题核对')));
+  }else{
+   assert.ok(feedback.detail.some(s=>s.includes('对应角不变只按原选择题核对')));
+   assert.ok(feedback.detail.some(s=>s.includes('没有记录独立证明')));
+  }
   const edited=structuredClone(model);edited.value='999';
   assert.equal(thinkingFeedback(task,edited,record,{sessionId:id,index}),null);
   assert.equal(thinkingFeedback(task,model,{attempts:[]},{sessionId:id,index}),null);

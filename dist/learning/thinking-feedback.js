@@ -504,6 +504,44 @@ const measurementCoreReflection=(context,fallback)=>{
   return Object.hasOwn(MEASUREMENT_CORE_REFLECTIONS,key)?MEASUREMENT_CORE_REFLECTIONS[key]:fallback;
 };
 
+// Exact native reflections for the admitted stage-3 ratio and proportion positions.
+const RATIO_CORE_REFLECTIONS=Object.freeze({
+  "pctIdeas37:0": "从红2、蓝3变成红4、蓝6，两种颜色都乘了2。为什么红4、蓝5不能保持原来的配比？",
+  "ratioProblem37:0": "蓝珠从5变成15，是原来的几倍？要保持红蓝3:5，红珠也要怎样变化？",
+  "ratioProblem37:1": "每2个苹果对应5个橙子。20个橙子可以分成几组5个？苹果需要几组2个？",
+  "ratioProblem37:2": "红1、蓝4同时乘3，和同时加2，为什么只有前一种保持原来的配比？",
+  "rateWords37:0": "2袋有6颗，每袋有几颗？袋数变成4时，为什么总颗数也要翻倍？",
+  "rateWords37:1": "工作量相同、每人速度相同时，人数从2变成4，天数为什么要从12变成6？两次的人数乘天数相等吗？",
+  "ratioNotation37:0": "红蓝3:2时，全部是5份。为什么红占全部的3/5，而红与蓝的比是3:2？",
+  "proportion37:0": "2支笔6元，4支笔12元。每支价格保持多少？为什么4支10元不能保持同一单价？",
+  "proportion37:1": "2人12天、4人6天、8人3天，哪一个乘积一直不变？在题目的效率条件下，这个乘积表示什么？",
+  "ratioLink37:0": "红2份、蓝5份。把蓝色作比较对象时分母是5，把全部作整体时分母为什么是7？",
+  "ratioLink37:1": "从横向2、纵向6到横向3、纵向9，纵向都是横向的几倍？如果横向是4，纵向应是多少？",
+  "recipeScale37:0": "4人用200克面粉，每人对应多少克？人数变成6时，怎样保持每人对应的面粉量不变？",
+  "recipeScale37:1": "3千克12元，每千克多少钱？单价不变时，5千克的总价怎样得到？",
+  "ratioShare37:0": "40颗按3:5分，为什么先除以3+5而不是只除以3或5？甲乙分别拿几份？",
+  "ratioShare37:1": "把小乔的数量看成1份，小安有3份，小丁为什么有6份？30颗要平均分成多少小份？",
+  "ratioShare37:2": "甲乙按2:3分，甲拿2份，全部有5份。为什么甲占全部的2/5而不是2/3？",
+  "ratioDivide37:0": "60元按2:3分，一小份是多少元？怎样用甲乙的金额之和核对没有多分或少分？",
+  "ratioDivide37:1": "10颗和14颗都可以按每2颗一小份来数。为什么两数同时除以2得到5:7，配比却不变？",
+  "ratioDivide37:2": "按1:2:3分180颗，全部共有几份？为什么丙拿到的90颗是总量的一半？",
+  "pctIdeas37:2": "原长2、宽1都乘2后，两条边各是多少？为什么两条对应边必须乘同一个倍数，而不是各加2？",
+  "recipeScale37:2": "长4、宽2同时缩成一半后，分别是多少？为什么只把其中一条边缩成一半不能保持原来的形状？",
+  "scaleMap37:0": "图上1厘米对应实际50厘米。求实际墙长要乘50，求图上门宽为什么要先统一单位再除以50？",
+  "scaleMap37:1": "同一面实际4.5米的墙，从1:50图换到1:100图，为什么图上墙长变成原来的一半，而实际长度不变？",
+  "scaleMap37:2": "1:25000的地图上6.5厘米对应实际多少厘米？为什么换成千米还要除以100000？",
+  "proportion37:2": "4支笔6元，先求一支的价格，再求10支的价格。为什么不能把6元直接乘10？",
+  "ratioLink37:2": "y是x的3倍。把x=4代进去，为什么得到12？如果输入变成5，输出怎样变？",
+  "rateWords37:2": "120英里用了2小时，平均每小时走60英里。为什么结果的单位是英里/小时，而不是英里？",
+  "proportionGraph37:2": "3千克6元，每千克2元。单价不变时，5千克为什么是10元，0千克为什么是0元？",
+  "proportion37:3": "每千克2元，横轴每增加1千克，纵轴就增加2元。为什么这些点在同一直线上，而且经过原点？",
+  "proportionGraph37:0": "比较图上的（1，2）、（2，4）和（4，8），每组价格除以千克数都是多少？为什么（0，0）也符合价格等于千克数的2倍？"
+});
+const ratioCoreReflection=(context,fallback)=>{
+  const key=context.sessionId+':'+context.index;
+  return Object.hasOwn(RATIO_CORE_REFLECTIONS,key)?RATIO_CORE_REFLECTIONS[key]:fallback;
+};
+
 export function thinkingFeedback(task,model,record,context={}){
   // The grid observation describes only the current checked representation.
   // It stays outside the strict source-bound adapters and emits no MP label.
@@ -965,7 +1003,7 @@ export function thinkingFeedback(task,model,record,context={}){
     detail.push('这不是自主发现函数、独立证明过原点、自由解释、迁移或长期掌握的测量。');
     return {title:'这次作品中的思考线索',
       observation:'本次真实放下的五个点与题给正比例数表一致；相邻每增加1千克，总价增加2元，已通过独立整数核对。',
-      connection:source.question,detail,method:null};
+      connection:ratioCoreReflection(context,source.question),detail,method:null};
   }
   if(task?.type==='x-r37-pair'){
     const source=ratioPairBinding(task,context);if(!source)return null;
@@ -988,7 +1026,7 @@ export function thinkingFeedback(task,model,record,context={}){
     detail.push('没有记录你是否自己想到倍数或乘积方法，也不评定自由解释、实际计量或长期掌握。');
     return{title:'这次作品中的思考线索',
       observation:`实际摆出、选择并保存的数量关系，最后对应${relation}；已经按本题给定数值独立核算。`,
-      connection:source.question,detail,method:null};
+      connection:ratioCoreReflection(context,source.question),detail,method:null};
   }
   if(task?.type==='x-r37-share'){
     const source=ratioShareBinding(task,context);if(!source)return null;
@@ -1007,7 +1045,7 @@ export function thinkingFeedback(task,model,record,context={}){
     detail.push('这里没有自动检查自由解释、独立策略、现实分物活动或长期掌握。');
     return{title:'这次作品中的思考线索',
       observation:'这次实际分配 '+c.totalSlots+' 个等份，份数符合 '+c.parts.join(':')+'；'+c.amounts.join(' + ')+' = '+c.total+' '+unit+'，当前提交已按给定总量独立核算。',
-      connection:source.question,detail,method:null};
+      connection:ratioCoreReflection(context,source.question),detail,method:null};
   }
   if(task?.type==='x-r37-steps'){
     const estimateSource=estimateStepsBinding(task,context);
@@ -1046,7 +1084,7 @@ export function thinkingFeedback(task,model,record,context={}){
       if(record.support)detail.push('曾查看提示或比较反馈。');
       return {title:'这次作品中的思考线索',
         observation:'实际完成三个单位率步骤（包括最后的单位或零输入选择），原生操作与独立计算一致。',
-        connection:rateSource.question,detail,method:null};
+        connection:ratioCoreReflection(context,rateSource.question),detail,method:null};
     }
     const source=ratioStepsBinding(task,context);
     if(!source){
@@ -1072,7 +1110,7 @@ export function thinkingFeedback(task,model,record,context={}){
           detail.push('不自动评价自主策略、一般比例证明、单位解释或长期理解。');
           return {title:'这次作品中的思考线索',
             observation:'真实完成 '+p.completedSteps+' 个正比例数量步骤；原生记录与独立数学合同一致。',
-            connection:proportionalSource.question,detail,method:null};
+            connection:ratioCoreReflection(context,proportionalSource.question),detail,method:null};
         }
         const conversionSource=unitConversionsBinding(task,context);
         if(conversionSource){
@@ -1180,9 +1218,9 @@ export function thinkingFeedback(task,model,record,context={}){
     if(record.support)detail.push('曾打开过提示或比较反馈。');
     detail.push('没有自动评定自主构思、实地测量、自由解释或长期掌握。');
     return {title:'这次作品中的思考线索',
-      observation:'实际完成 '+c.completedSteps+' 个步骤，逐步用相同单位与面积倍数平方核算；'+
+      observation:'实际完成 '+c.completedSteps+' 个步骤，'+(context.sessionId==='scaleMap37'?'按比例尺与长度单位换算核算；':'逐步用相同单位与面积倍数平方核算；')+
        (c.wrongStepIndices.length?'先前的错误与纠正仍保留。':'本次记录未发现错误步骤。'),
-      connection:source.question,detail,method:null};
+      connection:ratioCoreReflection(context,source.question),detail,method:null};
   }
   if(task?.type==='x-r37-shape'){
     const source=ratioShapeBinding(task,context);if(!source)return null;
@@ -1197,8 +1235,8 @@ export function thinkingFeedback(task,model,record,context={}){
     if(c.wrongSaveIndices.length)detail.push('以前有保存错误边长、后来真实纠正的操作，历史仍保留；未提交的编辑不冒称已经检查的错误答案。');
     if(attempts.length>1)detail.push('以前的检查快照仍保留；这里仅对应最新一次真实检查的完整作品。');
     if(record.support)detail.push('曾打开提示或比较反馈。');
-    detail.push('对应角不变只按原选择题核对；没有记录独立证明、实际测量、自由解释或长期掌握。');
-    return {title:'这次作品中的思考线索',observation:'实际保存了 '+c.records.length+' 次长宽缩放；最后长 '+c.lastWidth+'、宽 '+c.lastHeight+'，两条边同乘 '+c.lastFactor+'，面积由 '+c.originalArea+' 变为 '+c.scaledArea+'，即 '+c.areaFactor+' 倍。',connection:source.question,detail,method:null};
+    detail.push(Object.hasOwn(RATIO_CORE_REFLECTIONS,context.sessionId+':'+context.index)?'原题核对边长缩放及相应填写，没有评定对应角、独立证明、实际测量、自由解释或长期掌握。':'对应角不变只按原选择题核对；没有记录独立证明、实际测量、自由解释或长期掌握。');
+    return {title:'这次作品中的思考线索',observation:'实际保存了 '+c.records.length+' 次长宽缩放；最后长 '+c.lastWidth+'、宽 '+c.lastHeight+'，两条边同乘 '+c.lastFactor+'，面积由 '+c.originalArea+' 变为 '+c.scaledArea+'，即 '+c.areaFactor+' 倍。',connection:ratioCoreReflection(context,source.question),detail,method:null};
   }
   if(task?.type==='x-t32-units'){
     const identity=timeIdentityCardsBinding(task,context);

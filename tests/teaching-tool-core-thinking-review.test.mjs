@@ -174,6 +174,56 @@ test('#378 core thinking review uses exact source admissions and rejects missing
   assert.equal(review.feedback?.connection,measurementReflections[key],'source-specific reflection '+key);
   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
  }
+ // Review the exact admitted ratio/proportion native positions; use the same
+ // replay-based fixtures and unchanged source/record gates as the full review.
+ const ratioReflections={
+  "pctIdeas37:0": "从红2、蓝3变成红4、蓝6，两种颜色都乘了2。为什么红4、蓝5不能保持原来的配比？",
+  "ratioProblem37:0": "蓝珠从5变成15，是原来的几倍？要保持红蓝3:5，红珠也要怎样变化？",
+  "ratioProblem37:1": "每2个苹果对应5个橙子。20个橙子可以分成几组5个？苹果需要几组2个？",
+  "ratioProblem37:2": "红1、蓝4同时乘3，和同时加2，为什么只有前一种保持原来的配比？",
+  "rateWords37:0": "2袋有6颗，每袋有几颗？袋数变成4时，为什么总颗数也要翻倍？",
+  "rateWords37:1": "工作量相同、每人速度相同时，人数从2变成4，天数为什么要从12变成6？两次的人数乘天数相等吗？",
+  "ratioNotation37:0": "红蓝3:2时，全部是5份。为什么红占全部的3/5，而红与蓝的比是3:2？",
+  "proportion37:0": "2支笔6元，4支笔12元。每支价格保持多少？为什么4支10元不能保持同一单价？",
+  "proportion37:1": "2人12天、4人6天、8人3天，哪一个乘积一直不变？在题目的效率条件下，这个乘积表示什么？",
+  "ratioLink37:0": "红2份、蓝5份。把蓝色作比较对象时分母是5，把全部作整体时分母为什么是7？",
+  "ratioLink37:1": "从横向2、纵向6到横向3、纵向9，纵向都是横向的几倍？如果横向是4，纵向应是多少？",
+  "recipeScale37:0": "4人用200克面粉，每人对应多少克？人数变成6时，怎样保持每人对应的面粉量不变？",
+  "recipeScale37:1": "3千克12元，每千克多少钱？单价不变时，5千克的总价怎样得到？",
+  "ratioShare37:0": "40颗按3:5分，为什么先除以3+5而不是只除以3或5？甲乙分别拿几份？",
+  "ratioShare37:1": "把小乔的数量看成1份，小安有3份，小丁为什么有6份？30颗要平均分成多少小份？",
+  "ratioShare37:2": "甲乙按2:3分，甲拿2份，全部有5份。为什么甲占全部的2/5而不是2/3？",
+  "ratioDivide37:0": "60元按2:3分，一小份是多少元？怎样用甲乙的金额之和核对没有多分或少分？",
+  "ratioDivide37:1": "10颗和14颗都可以按每2颗一小份来数。为什么两数同时除以2得到5:7，配比却不变？",
+  "ratioDivide37:2": "按1:2:3分180颗，全部共有几份？为什么丙拿到的90颗是总量的一半？",
+  "pctIdeas37:2": "原长2、宽1都乘2后，两条边各是多少？为什么两条对应边必须乘同一个倍数，而不是各加2？",
+  "recipeScale37:2": "长4、宽2同时缩成一半后，分别是多少？为什么只把其中一条边缩成一半不能保持原来的形状？",
+  "scaleMap37:0": "图上1厘米对应实际50厘米。求实际墙长要乘50，求图上门宽为什么要先统一单位再除以50？",
+  "scaleMap37:1": "同一面实际4.5米的墙，从1:50图换到1:100图，为什么图上墙长变成原来的一半，而实际长度不变？",
+  "scaleMap37:2": "1:25000的地图上6.5厘米对应实际多少厘米？为什么换成千米还要除以100000？",
+  "proportion37:2": "4支笔6元，先求一支的价格，再求10支的价格。为什么不能把6元直接乘10？",
+  "ratioLink37:2": "y是x的3倍。把x=4代进去，为什么得到12？如果输入变成5，输出怎样变？",
+  "rateWords37:2": "120英里用了2小时，平均每小时走60英里。为什么结果的单位是英里/小时，而不是英里？",
+  "proportionGraph37:2": "3千克6元，每千克2元。单价不变时，5千克为什么是10元，0千克为什么是0元？",
+  "proportion37:3": "每千克2元，横轴每增加1千克，纵轴就增加2元。为什么这些点在同一直线上，而且经过原点？",
+  "proportionGraph37:0": "比较图上的（1，2）、（2，4）和（4，8），每组价格除以千克数都是多少？为什么（0，0）也符合价格等于千克数的2倍？"
+};
+ const ratioKeys=Object.keys(ratioReflections);
+ assert.equal(ratioKeys.length,30);
+ for(const key of ratioKeys){
+  const review=positiveReview.find(r=>r.key==='native:'+key);
+  assert.ok(review&&review.category==='legacy'&&review.gatesPassed,'reviewed source '+key);
+  assert.equal(review.feedback?.connection,ratioReflections[key],'source-specific reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  if(key.startsWith('scaleMap37:')){
+   assert.match(review.feedback.observation,/比例尺与长度单位换算/);
+   assert.doesNotMatch(review.feedback.observation,/面积/);
+  }
+  if(key==='pctIdeas37:2'||key==='recipeScale37:2'){
+   assert.ok(review.feedback.detail.some(line=>line.includes('没有评定对应角')),'no unsupported angle assessment '+key);
+   assert.ok(review.feedback.detail.every(line=>!line.includes('对应角不变只按原选择题核对')),'no nonexistent angle question '+key);
+  }
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};

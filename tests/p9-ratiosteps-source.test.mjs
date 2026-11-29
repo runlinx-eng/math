@@ -29,7 +29,13 @@ test('#284 exact source manifest and independent replay for five original native
   assert.ok(thinkingGuide(task,context)?.question);
   const record={support:false,attempts:[{value:structuredClone(model)}]};
   const feedback=thinkingFeedback(task,model,record,context);
-  assert.ok(feedback?.observation.includes('平方'));
+  assert.ok(feedback?.observation);
+  if(sessionId==='scaleMap37'){
+   assert.match(feedback.observation,/比例尺与长度单位换算/);
+   assert.doesNotMatch(feedback.observation,/面积|平方/);
+  }else{
+   assert.match(feedback.observation,/面积倍数平方/);
+  }
   assert.equal(feedback.method,null);
   assert.ok(feedback.detail.some(s=>s.includes('没有自动评定自主构思')));
   assert.equal(thinkingFeedback(task,model,{attempts:[]},context),null);
