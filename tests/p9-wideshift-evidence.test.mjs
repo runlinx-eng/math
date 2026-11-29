@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -54,7 +55,7 @@ function exact(t,m,p){
 
 test('all 26 literal native positions and 21 associated tasks have fixed complete source and task hashes',()=>{
  assert.equal(cases.length,26);assert.equal(new Set(cases.map(c=>c.nodeId)).size,10);assert.equal(associated.length,21);
- for(const[p,h]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+p,import.meta.url))),h,p);
+ for(const[p,h]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+p,import.meta.url))),currentReviewedViewHash(p,h),p);
  const found=[],raw=[];
  for(const id of Object.keys(LESSONS))sessionTasks(id).forEach((t,index)=>{
   if(t.type==='x-wideshift'&&t.mode!=='add')raw.push(id+':'+index);

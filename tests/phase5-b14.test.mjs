@@ -34,3 +34,20 @@ test('B14 child rules execute different outputs; bad order or predicates cannot 
 test('B14 spreadsheet formula must use previous cell, and only common multiples are highlighted',()=>{const t=TASKS.factorcode[2],m=example(t);assert.deepEqual(m.board.values,[6,12,18,24,30,36,42,48,54,60]);assert.deepEqual(m.board.selected,[1,3,5,7,9]);m.formula='=6+6';assert.equal(inspect(t,m).correct,false);act(t,m,'b14-sheet');assert.ok(m.issue);m.formula='=6+A1';act(t,m,'b14-sheet');for(const value of[1,3,5,7,9])act(t,m,'b14-select',{value});assert.ok(inspect(t,m).correct);});
 test('B14 forged steps and malformed history cannot bypass replay',()=>{for(const t of[TASKS.shortproduct[0],TASKS.shortdivide[0],TASKS.factorlab[2],TASKS.primeforest[1],TASKS.factorcode[3]]){const m=example(t);m.history=[];assert.equal(valid(t,m),false);}const t=TASKS.shortproduct[0],m=example(t);m.history[0].data.fields.estimate={};assert.equal(valid(t,m),false);});
 test('B14 numeric parser and controls escape child text; visuals never replace focused text fields',()=>{assert.equal(number('1e3'),null);assert.equal(number(''),null);const t=TASKS.primeforest[0],m=example(t);m.expression='<img src=x onerror=evil>';assert.doesNotMatch(visual(t,m),/data-xfield/);assert.match(controls(t,m),/&lt;img/);assert.doesNotMatch(controls(t,m),/<img/);});
+
+test('15 stage-3 factor search and forest positions record only accepted operations and learner selections',()=>{
+ const targets=[['factorlab',[1,2,3,4,5]],['primetest',[0,1,2]],['factoruse',[0,1,2]],['primeforest',[0,1,2,3]]];let count=0;
+ for(const [id,indices] of targets)for(const i of indices){
+  const t=TASKS[id][i],m=initial(t),key=id+':'+i;
+  const show=()=>{const before=structuredClone(m),s=visual(t,m);assert.deepEqual(m,before,key);
+   if(t.type==='x-numbersearch'){assert.match(s,/data-b14-search-record/);for(const [j,n] of t.ns.entries())assert.ok(s.includes(n+'：'+(['multiples','squares'].includes(t.mode)?'已接 '+m.board.lists[j].length+' 块':'已实际核对 '+m.board.tests[j].length+' / ')),key);}
+   else{assert.match(s,/data-b14-tree-record/);for(const [j,n] of t.ns.entries())assert.ok(s.includes(n+' · 当前末端：'+leaves(m.board).filter(x=>x.root===j).map(x=>x.value).join(' × ')),key);}
+   return s;
+  };
+  show();if(t.type==='x-numbersearch'){if(t.mode==='multiples'){m.answer='-1';act(t,m,'b14-list',{side:0});assert.equal(m.board.lists[0].length,0);}else{m.candidate='0';m.remainder='0';act(t,m,'b14-test',{side:0});assert.equal(m.board.tests[0].length,0);}show();}
+  else{act(t,m,'b14-leaf',{index:0});m.left='1';m.right=String(t.ns[0]);act(t,m,'b14-split');assert.equal(m.board.nodes.length,t.ns.length);show();}
+  const solved=initial(t);for(const step of solveSteps(t)){if(step.field){solved[step.field]=step.value;field(t,solved,step.field);}else act(t,solved,step.action,step.data||{});const html=visual(t,solved);assert.match(html,t.type==='x-numbersearch'?/data-b14-search-record/:/data-b14-tree-record/);}
+  assert.ok(valid(t,JSON.parse(JSON.stringify(solved)))&&inspect(t,solved).correct,key);act(t,solved,'b14-reset');assert.match(visual(t,solved),t.type==='x-numbersearch'?/data-b14-search-record/:/data-b14-tree-record/);count++;
+ }
+ assert.equal(count,15);
+});

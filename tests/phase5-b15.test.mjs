@@ -32,3 +32,16 @@ test('B15 correct arithmetic cannot conceal a wrong story operation with coincid
 test('B15 three-step story needs meaningful intermediate quantities and supports valid alternative plans',()=>{const t=TASKS.storyoperations[0],m=example(t);assert.equal(m.answer,'13');assert.ok(inspect(t,m).correct);const alternate={...t,plans:[t.plans[1]],equations:[t.equations[1]]},p=example(alternate);assert.ok(inspect(t,p).correct);const wrong=initial(t);replay(t,wrong,solveSteps(t).map(s=>s.field==='meaning'?{...s,value:'left'}:s));assert.equal(inspect(t,wrong).correct,false);});
 test('B15 independent story branches can be processed in either order; undo retains previous trace',()=>{const t=TASKS.storyoperations[1],m=example(t);assert.equal(m.answer,'18');const history=m.history.length;act(t,m,'b15-back');assert.equal(m.history.length,history+1);assert.equal(m.board.groups.length,2);assert.equal(inspect(t,m).correct,false);});
 test('B15 forged board and malicious history cannot bypass replay; all child text is escaped',()=>{for(const t of[TASKS.bracketlab[0],TASKS.structurebridge[1],TASKS.decimaldivide[0],TASKS.calculatormeaning[1],TASKS.storyoperations[0]]){const m=example(t);m.history=[];assert.equal(valid(t,m),false);}const t=TASKS.expressions[0],m=initial(t);m.expression='<img src=x onerror=x>';assert.match(controls(t,m),/&lt;img/);assert.doesNotMatch(controls(t,m),/<img/);assert.doesNotMatch(visual(t,m),/data-xfield/);});
+
+test('six stage-3 estimate positions distinguish rejected attempts, saved estimate and unverified result',()=>{
+ const targets=[...TASKS.estimatecheck.slice(0,3),...TASKS.decimalestimate];assert.equal(targets.length,6);
+ for(const t of targets){
+  assert.equal(t.type,'x-estimatepad');const m=initial(t);
+  const render=()=>{const before=structuredClone(m),s=visual(t,m);assert.deepEqual(m,before);return s;};
+  assert.doesNotMatch(render(),/data-b15-estimate-record/);
+  m.left='0';m.right='0';m.estimate='0';act(t,m,'b15-estimate');assert.equal(m.board.estimate,null);
+  assert.match(render(),/还没有留下有效估计/);
+  const solved=initial(t);for(const step of solveSteps(t)){if(step.field){solved[step.field]=step.value;field(t,solved,step.field);}else act(t,solved,step.action,step.data||{});const before=structuredClone(solved),s=visual(t,solved);assert.deepEqual(solved,before);if(solved.board.estimate)assert.match(s,/不等于精确结果/);}
+  assert.ok(valid(t,JSON.parse(JSON.stringify(solved)))&&inspect(t,solved).correct);act(t,solved,'b15-reset');assert.equal(solved.board.estimate,null);
+ }
+});

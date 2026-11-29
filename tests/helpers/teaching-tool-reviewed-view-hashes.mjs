@@ -7,9 +7,11 @@ const changes=new Map([
   // #378: B30 area pieces and B23 symmetry/circle display-only revisions; historical fixture pins retained.
   ["dist/learning/phase5/b30-view.js",["09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","d00ace32456f5ffa05cd84a9c042aebfc585825eb3a255cb940bd28338772295"]],
   ["dist/learning/phase5/b23-view.js",["aeb8697a51bbd6354e5512d61ff34af9ad5eed3ed8a00176522b0bd199306f5f","8b26ae5c0f8dde4cf7f88d2b20246d5d27e29cd749f6412ae774844237bca928"]],
+  ["dist/learning/phase5/b08-view.js",["b3afbe830e8eed6c56ca728e59bef0ffdf7c6ce35dd22e045d91e8320c55318a","691c773b2f5e7b01ac46177b93b3b9b38f99354a825aa3a9688d1cc6ae9e5d78"]],
+  ["dist/learning/phase5/b15-view.js",["faa0b7a58440e91423adef782bc40170812f80726521b935a3289a75251a306e","c4d77374481bebde90410414fb213f0ab8ed003a52806a2d518cfa8df97a667c"]],
   [
     "dist/learning/phase5/b14-view.js",
-    ["964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "d185ecb0261618ea54249d61a87a985cb2c33f87d7983bca06842c2804b2c3d6"]
+    ["964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "25ee779e90ec7a5212f75cd6321a817e12a1e4b8ea2bb3df8f0a56a61d7e000f"]
   ],
   [
     "dist/learning/phase5/b16-view.js",
