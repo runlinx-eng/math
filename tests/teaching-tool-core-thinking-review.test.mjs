@@ -415,6 +415,65 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    }
   }
  }
+ // B18/B37: distinguish the reference whole, the amount taken and the
+ // resulting quantity. These are diagnostic replay fixtures, not student work.
+ const fractionPartsReflections={
+  "fractionOf37:0": "2小时换成120分钟后，为什么分母是120而不是2？怎样把45/120化成3/8，且所比较的两段时间都没变？",
+  "fractionOf37:1": "这里把6厘米作为比较的整体。15厘米是它的几倍？为什么15/6化成5/2后大于1，换成比较6厘米占15厘米又会怎样？",
+  "fractionOf37:2": "24颗是整个，18颗是部分。为什么先写18/24，再把分子和分母同时除以6得到3/4？这两种写法表示的数量关系变了吗？"
+ };
+ const fractionPartsObservations={
+  "fractionOf37:0": "先将2小时换为120分钟，再将45/120写成最简分数3/8",
+  "fractionOf37:1": "先把15/6写成最简分数5/2，再选择结果大于1",
+  "fractionOf37:2": "先记录部分与整体的18/24，再化为最简分数3/4"
+ };
+ const scaleChainReflections={
+  "portionoperator:0": "把200颗平均分成4份，每份多少颗？取3份时，为什么取出的量就是本轮结果？怎样用每份的量核对150颗？",
+  "portionoperator:1": "20%等于1/5和0.2。把60颗看作整个，为什么取1份五分之一就够了？为什么取出的量就是本轮结果，而不是60减去12？",
+  "portionoperator:2": "45元先减去9元得到36元，再以36元为整体算10%的3.6元，最后平分39.6元。为什么每次都要用上一轮的结果作为新整体，而不是一直用45元？",
+  "portionoperator:3": "150%等于3/2。以200颗为一个整体，每半份有多少颗？为什么可以取更多份，超过一个整体而整体的大小仍不变？",
+  "pctNames37:1": "60个的20%是五等份中的一份。20%、0.2和1/5怎样表示同一个倍数？为什么取出的量就是本轮结果12个？",
+  "pctNames37:3": "40元的25%是减少的量，不是折后的价格。怎样从40元减去这一份求剩下的量？为什么折后是原价的75%？",
+  "pctFraction37:2": "200颗的150%是一整个再加半个。为什么需要取更多份，但每个整体的大小仍是200颗？150%是原量的几倍？",
+  "pctFraction37:3": "100元增加20%，20元是增加的量。为什么还要加上原来的100元才能得到最后的量？最后的金额是原来的百分之几？",
+  "pctFraction37:4": "100元的10%是减少的量。怎样从100元拿走10元得到剩下的量？为什么结果是原来的90%而不是10%？"
+ };
+ const scaleChainObservations={
+  "portionoperator:0": ["以 200颗 为整体","每份 50颗","取出 150颗","把取出的量作为本轮结果，得到 150颗"],
+  "portionoperator:1": ["以 60颗 为整体","每份 12颗","把取出的量作为本轮结果，得到 12颗"],
+  "portionoperator:2": ["第 1 轮以 45.00元 为整体","取出 9.00元","留下 36.00元","第 2 轮以 36.00元 为整体","取出 3.60元","得到 39.60元","第 3 轮以 39.60元 为整体","得到 19.80元"],
+  "portionoperator:3": ["以 200颗 为整体","工具显示多个同样大的整体","每份 100颗","取出 300颗"],
+  "pctNames37:1": ["以 60个 为整体","把取出的量作为本轮结果，得到 12个"],
+  "pctNames37:3": ["以 40.00元 为整体","取出 10.00元","留下 30.00元"],
+  "pctFraction37:2": ["以 200颗 为整体","工具显示多个同样大的整体","取出 300颗"],
+  "pctFraction37:3": ["以 100.00元 为整体","取出 20.00元","把这部分加回本轮整体，得到 120.00元"],
+  "pctFraction37:4": ["以 100.00元 为整体","取出 10.00元","从本轮整体减去这部分，留下 90.00元"]
+ };
+ for(const [adapter,expected,count] of [['fractionparts',fractionPartsReflections,3],['scalechain',scaleChainReflections,9]]){
+  assert.equal(Object.keys(expected).length,count);
+  const reviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter===adapter);
+  assert.deepEqual(reviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(expected).sort());
+  for(const [key,reflection] of Object.entries(expected)){
+   const review=reviews.find(r=>r.key==='native:'+key);
+   assert.ok(review?.gatesPassed,'reviewed part/whole or scale source '+key);
+   assert.equal(review.feedback?.connection,reflection,'source-specific part/whole or scale reflection '+key);
+   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+   if(adapter==='fractionparts'){
+    assert.ok(review.feedback.observation.includes(fractionPartsObservations[key]),'original two step results '+key);
+    assert.ok(review.feedback.detail.some(line=>line.includes('不证明学生独立发明算法或理解了数学解释')),'supplied cards are not independent reasoning '+key);
+    assert.ok(review.feedback.detail.some(line=>line.includes('没有自动核验学生自主策略、口头推理、实地测量或长期掌握')),'no mastery claim '+key);
+   }else{
+    let previous=-1;
+    for(const expectedText of scaleChainObservations[key]){
+     const at=review.feedback.observation.indexOf(expectedText,previous+1);
+     assert.ok(at>previous,'ordered whole/amount/result '+key+' '+expectedText);
+     previous=at;
+    }
+    assert.ok(review.feedback.detail.some(line=>line.includes('框和等分格由工具显示')&&line.includes('不判断独立作图、建模或长期掌握')),'tool diagram is not independent construction '+key);
+    if(key==='portionoperator:2')assert.ok(review.feedback.detail.some(line=>line.includes('后一轮使用前一轮留下的结果作为新整体，不能直接沿用最初的整体')),'new whole for each round');
+   }
+  }
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
