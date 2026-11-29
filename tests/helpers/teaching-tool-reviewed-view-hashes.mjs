@@ -5,7 +5,7 @@
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
   // #378: B30 area pieces and B23 symmetry/circle display-only revisions; historical fixture pins retained.
-  ["dist/learning/phase5/b30-view.js",["09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","d00ace32456f5ffa05cd84a9c042aebfc585825eb3a255cb940bd28338772295"]],
+  ["dist/learning/phase5/b30-view.js",["09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","c690f839cf1f7a6b2ffed69baed56d5bf56cec74dc125f9032783d877b6550c1"]],
   ["dist/learning/phase5/b23-view.js",["aeb8697a51bbd6354e5512d61ff34af9ad5eed3ed8a00176522b0bd199306f5f","8b26ae5c0f8dde4cf7f88d2b20246d5d27e29cd749f6412ae774844237bca928"]],
   ["dist/learning/phase5/b08-view.js",["b3afbe830e8eed6c56ca728e59bef0ffdf7c6ce35dd22e045d91e8320c55318a","691c773b2f5e7b01ac46177b93b3b9b38f99354a825aa3a9688d1cc6ae9e5d78"]],
   ["dist/learning/phase5/b15-view.js",["faa0b7a58440e91423adef782bc40170812f80726521b935a3289a75251a306e","c4d77374481bebde90410414fb213f0ab8ed003a52806a2d518cfa8df97a667c"]],
