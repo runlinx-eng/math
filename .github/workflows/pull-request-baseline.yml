@@ -422,6 +422,7 @@ jobs:
             tests/teaching-tool-dot-records.test.mjs
             tests/teaching-tool-investigation-records.test.mjs
             tests/teaching-tool-core-coverage.test.mjs
+            tests/teaching-tool-core-overall-audit.test.mjs
             tests/teaching-tool-r37-records.test.mjs
             tests/teaching-tool-fdp-order-records.test.mjs
             tests/teaching-tool-coordinate-records.test.mjs
@@ -497,6 +498,15 @@ jobs:
           name: learning-evidence-audit-${{ github.run_attempt }}
           path: verification/current-learning-evidence-audit/
           if-no-files-found: warn
+
+      - name: Preserve core teaching-tool static review table
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: teaching-tool-core-overall-review-${{ github.run_attempt }}
+          path: verification/teaching-tool-core-overall-review/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Check deployment script syntax
         run: bash -n scripts/deploy-vps.sh scripts/rollback-vps.sh
