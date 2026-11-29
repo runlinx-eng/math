@@ -660,5 +660,5 @@ test('reflection connects the completed fraction model to the exact story, estim
   assert.equal(JSON.stringify({m,saved}),before);
  }
  const t=taskFor(spec('countsmallgroups',0)),m=M.example(t);
- assert.match(thinkingFeedback(t,m,{attempts:[{value:clone(m)}]},context(spec('countsmallgroups',0))).connection,/不足一组的余量/);
+ assert.match(thinkingFeedback(t,m,{attempts:[{value:clone(m)}]},context(spec('countsmallgroups',0))).connection,/4升果汁.*1\/5升.*没有余量.*乘回.*4升/);
 });

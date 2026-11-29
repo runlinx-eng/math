@@ -305,6 +305,47 @@ test('#378 core thinking review uses exact source admissions and rejects missing
   assert.equal(review.feedback?.connection,reflection,'source-specific fraction ordering reflection '+key);
   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
  }
+ // Fraction arithmetic: two separate legacy evidence families and exact native keys.
+ const fractionCaseReflections={
+  "mixedexchange:3": "2又3/5和1又4/5分别是多少个五分之一？为什么把整份也换成五分之一后，可以直接接起来，再把结果写回整份和零头？",
+  "relatedparts:0": "1/3切成两个1/6时，原来的量为什么不变？再接上1/6，合起来的小份怎样合并成更简单的名字？",
+  "relatedparts:1": "3/4中有几个1/8？拿走一个1/8以后，为什么剩下的小份仍然是八分之一？",
+  "relatedparts:2": "2/5换成十分之一后有几份？再接上3/10，为什么只需要把相同小份的个数相加？",
+  "relatedparts:3": "如果把1/2和3/8都换成八分之一，各是几份？换成十六分之一也能算，为什么得到的总量不变？",
+  "unlikeparts:0": "2/3和5/4都换成十二分之一时，各是几份？怎样用同样大的小份算出精确的和，再核对本轮估计的范围？",
+  "unlikeparts:1": "3又1/4与1又3/5都换成二十分之一，各是多少份？为什么整份和零头都要参加换算？取走后怎样写回整份和零头？",
+  "unlikeparts:2": "5/6和1/4都换成十二分之一，各有几份？为什么只减去第二个量的份数，剩下的小份大小不变？",
+  "productfractions:0": "2/3中的4/5怎样对应你选出的两组行列？若每格是1/15，怎样用交集格数核对乘积？为什么它比2/3小？",
+  "productfractions:1": "拿4倍的2/3时，为什么不能只取一个整体以内的小格？每3个三分之一合成1，四份2/3能合成几个整份、还剩几个小份？",
+  "productfractions:2": "3/4乘2/3得到6个十二分之一。怎样把这些小份成组合并成更简单的分数名字？为什么合并不改变交集的面积？",
+  "fractionrecipe:0": "每份配方的用量是2又1/3杯，要做1又1/2份；每份的用量和份数怎样对应图的两边？为什么是一份的用量加上它的一半，而不是另外加半杯？图表示共需多少杯？",
+  "fractionrecipe:1": "每份配方的用量是3/4杯，要做1又1/2份。每份的用量与份数各对应图中的哪个方向？为什么结果大于3/4杯？怎样用交集核对需要多少杯？",
+  "fractionrecipe:2": "在你填写的故事里，2/3和3/4这两个量各表示什么？交集怎样表示前一个量的3/4？结果应该用故事中的什么单位来说明？",
+  "countsmallgroups:0": "4升果汁每杯装1/5升，一个完整的1升可以装几杯？为什么4升能正好装满所有杯子、没有余量？怎样用杯数乘回每杯的量检查4升？",
+  "countsmallgroups:1": "在你填写的分装故事里，6表示总量还是份数？1/4表示什么？一个整体可以装几份，怎样用份数乘每份的量核对总量6？",
+  "countsmallgroups:2": "3个整体每组装1/2，一个整体能装几组？为什么组的大小不到1时，3除以1/2会比3大？怎样用组数乘回每组的量检查？",
+  "fractiondividewords:1": "2杯葡萄干按1/3杯一份分装，已经知道每份的大小，要求的是份数。如果改成平均分给3个人，所求的量与单位会怎样不同？",
+  "fractionsanity:0": "2/5和1/3合起来为什么一定比其中任何一个都大？若用十五分之一，怎样算出精确的和，再判断它在一半与1之间的哪个位置？",
+  "fractionsanity:1": "把分子和分母分别相加得到3/7，它比1/2还小，为什么不可能是2/5与1/2的和？怎样用共同小份算出精确结果，并核对本轮估计？",
+  "fractionsanity:3": "5/12和1/6都用十二分之一表示，精确结果是多少？它是否落在本轮估计的范围内？为什么范围不包含结果时也要如实核对，而不是修改原来的估计？",
+  "fractionquotient:0": "总量2/3比一组4/5小，为什么商不到1？把每组的量变成1时，两边要同乘一个数；怎样选这个数，并用图中的组数核对商没有改变？",
+  "fractionquotient:1": "总量3/4每组1/2，余下1/4相对一组是几分之几？把每组的量变成1，两边为什么要同乘一个数？怎样用整组和零头核对商没有改变？",
+  "fractionquotient:2": "总量5/6、每组2/3，余下的小份相对一组占多少？把每组的量变成1时，两边同乘一个数，怎样用放组和乘回的关系核对商没有改变？"
+ };
+ const fractionOperationsReflections={
+  "mixedrename:2": "6个五分之一与4个五分之一接起来，为什么只加小份的个数？每5个五分之一合成一个整体，10个能合成几个整体，还剩几个小份？"
+ };
+ for(const [adapter,expected,count] of [['fractioncase',fractionCaseReflections,24],['fraction-operations',fractionOperationsReflections,1]]){
+  assert.equal(Object.keys(expected).length,count);
+  const reviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter===adapter);
+  assert.deepEqual(reviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(expected).sort());
+  for(const [key,reflection] of Object.entries(expected)){
+   const review=reviews.find(r=>r.key==='native:'+key);
+   assert.ok(review?.gatesPassed,'reviewed fraction arithmetic source '+key);
+   assert.equal(review.feedback?.connection,reflection,'source-specific fraction arithmetic reflection '+key);
+   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  }
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
