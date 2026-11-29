@@ -9,7 +9,7 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext,STANDARD_DESKTOP_VIEWPORT}=require('./helpers/standard-desktop-viewport.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/teaching-tool-production');
 const base='http://127.0.0.1:43827/';
-const checks=[],errors=[],observations=[],remote=[];
+const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[];
 const check=(v,label)=>{assert.ok(v,label);checks.push(label)};
 const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(value,null,2)+'\n');
@@ -29,7 +29,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  assert.equal(candidates.counts.similarVariantLeads,30);
  assert.equal(candidates.review.length,37);
  assert.equal(new Set(candidates.review.map(r=>r.key)).size,37);
- const models=new Map(await Promise.all([14,15,16,17,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
+ const models=new Map(await Promise.all([14,15,16,17,20,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
  const types=new Map([['x-unitwalk',16],['x-fracrename',17],['x-p22-order',22],['x-g27-net',27],['x-r37-share',37]]);
  // Potential shared-view impact: scope and usage are kept separate from seven explicitly tested positions.
  const affected=[...inv.native,...inv.practice,...inv.bridges].filter(r=>types.has(r.type));
@@ -76,8 +76,36 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
   assert.ok(M.inspect(task,restored).correct,label+' original grader accepts replay');
   return {...row,candidate:candidateKeys.has(row.key),steps:steps.length,initialRender:true,allReplayStatesRendered:true,originalGrade:true,serializedModelValid:true,realBrowserControls:false};
  }
+ const timeplotRows=[...inv.native,...inv.practice,...inv.bridges].filter(r=>r.type==='x-timeplot');
+ const timeplotMain=timeplotRows.filter(r=>r.kind==='native'&&r.scope==='stage3-main');
+ assert.deepEqual(timeplotMain.map(r=>r.key).sort(),['native:linequestions:0','native:linequestions:1','native:linequestions:2','native:timebuilder:0','native:timebuilder:1','native:timebuilder:2']);
+ const timeplotV=await import('../dist/learning/phase5/b20-view.js'),timeplotM=models.get(20);
  let browser;
  try{
+  // Review all registrations of this chart mechanism, without admitting extension/bridge/practice to migration.
+  for(const row of timeplotRows){
+   const t=row.kind==='native'?TASKS[row.sessionId][row.index]:row.kind==='practice'?PRACTICE[row.sessionId]:BRIDGES[row.sessionId].tasks[row.index];
+   assert.equal(t.type,'x-timeplot',row.key);
+   const m=timeplotM.initial(t),original=JSON.stringify(t);
+   const render=()=>{const before=structuredClone(m),html=timeplotV.render(t,m);assert.match(html,/class="b20-graph"/,row.key);assert.deepEqual(m,before,row.key);assert.equal(JSON.stringify(t),original,row.key);return html};
+   assert.ok(timeplotM.valid(t,m),row.key+' initial replay');
+   const initial=render();
+   if(t.build)assert.ok(!initial.includes('<polyline '),row.key+' no premature line');
+   for(const step of timeplotM.solveSteps(t)){
+    if(step.field){const [k,i]=step.field.split('.');if(i===undefined)m[k]=step.value;else m[k][+i]=step.value;timeplotM.field(t,m,step.field);}
+    else timeplotM.act(t,m,step.action,step.data);
+    render();
+   }
+   assert.deepEqual(m,timeplotM.example(t),row.key+' original replay');
+   const restored=JSON.parse(JSON.stringify(m));
+   assert.ok(timeplotM.valid(t,restored)&&timeplotM.inspect(t,restored).correct,row.key+' original grader');
+   const html=render();
+   if(t.kind==='category'){assert.ok(!html.includes('<polyline '),row.key+' category is not time');assert.equal((html.match(/<rect /g)||[]).length,t.points.length,row.key+' separate bars');}
+   else assert.ok(html.includes('<polyline '),row.key+' time line');
+   timeplotContracts.push({...row,build:!!t.build,kindOfData:t.kind,changeScale:!!t.changeScale,period:!!t.period,originalGrade:true,realBrowserControls:false});
+  }
+  assert.equal(timeplotContracts.length,timeplotRows.length);
+  console.log('TEACHING_TOOL_TIMEPLOT_CONTRACT '+JSON.stringify({checkoutSha:sha,total:timeplotRows.length,native:timeplotRows.filter(r=>r.kind==='native').length,main:timeplotMain.length,bridge:timeplotRows.filter(r=>r.kind==='bridge').length,practice:timeplotRows.filter(r=>r.kind==='practice').length}));
   for(const row of affected){
    try{sharedContracts.push(sweepSharedView(row));}
    catch(error){throw Error('Shared-view contract failed '+row.key,{cause:error});}
@@ -223,6 +251,91 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     observations.push({label,id,index,key:row.key,nodeId:row.nodeId,reference:!!row.previewId,type:row.type,attempts:correct.cases[index].attempts,model:correct.models[index],next:await page.evaluate(()=>mathLesson.snapshot())});
     console.log('TEACHING_TOOL_CASE '+label+' passed');
    }
+   // All six main-scope time-plot positions: actual graph, wrong Check, repair, saved replay and Next.
+   for(const row of timeplotMain){
+    const id=row.sessionId,index=row.index,t=TASKS[id][index],M=timeplotM,label=width+'x'+height+'-timeplot-'+id+'-'+index;
+    const finalPosition=index===TASKS[id].length-1,startIndex=finalPosition?0:index;
+    await page.evaluate(async({id,index})=>{
+     const [{KEY,fresh},{freshLesson},{ensureB39Ready}]=await Promise.all([import('./exploration-core.js'),import('./learning/state.js'),import('./learning/phase4/async-batches.js')]);
+     await ensureB39Ready();const state=fresh(),lesson=freshLesson(id);lesson.index=index;lesson.view='task';state.lessons[id]=lesson;localStorage.setItem(KEY,JSON.stringify(state));
+    },{id,index:startIndex});
+    await page.goto(base+'learn.html#'+id);await page.reload();await wait({sessionId:id,index:startIndex});
+    for(let earlier=startIndex;earlier<index;earlier++){
+     const prior=TASKS[id][earlier];assert.equal(prior.type,'x-timeplot',label+' prerequisite type');
+     await steps(M.solveSteps(prior));await submit();
+     const attempts=(await saved(id)).cases[earlier].attempts;
+     check(attempts.length===1&&M.inspect(prior,attempts[0].value).correct,label+' prerequisite '+earlier);
+     await next();await wait({sessionId:id,index:earlier+1});
+    }
+    const empty=await saved(id);check(!(empty.cases[index]?.attempts||[]).length,label+' no injected attempts');
+    const graph=page.locator('svg.b20-graph');
+    assert.equal(await graph.count(),1,label+' graph');
+    const coordinates=()=>graph.locator('circle').evaluateAll(es=>es.map(e=>[Number(e.getAttribute('cx')),Number(e.getAttribute('cy'))]));
+    const geometry=async(scale,points=t.points)=>{
+     const actual=await coordinates(),ymax=t.changeScale?t.yDomain[1]*scale/t.yTicks[0]:t.yDomain[1];
+     assert.equal(actual.length,points.length,label+' exactly one marker per record');
+     for(const [i,[x,y]] of points.entries()){
+      const X=62+(x-t.xDomain[0])/(t.xDomain[1]-t.xDomain[0])*560,Y=258-(y-t.yDomain[0])/(ymax-t.yDomain[0])*212;
+      assert.ok(Math.abs(actual[i][0]-X)<1e-6&&Math.abs(actual[i][1]-Y)<1e-6,label+' real time/vertical scale '+i);
+     }
+     const polyline=graph.locator('polyline');assert.equal(await polyline.count(),1,label+' connected');
+     const connected=(await polyline.getAttribute('points')).trim().split(/\s+/).map(p=>p.split(',').map(Number));
+     assert.deepEqual(connected,actual.slice().sort((a,b)=>a[0]-b[0]),label+' line joins actual markers in time order');
+    };
+    const shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
+    await shot('initial');
+    const ss=M.solveSteps(t);
+    if(t.build){
+     check((await coordinates()).length===0&&await graph.locator('polyline').count()===0,label+' no answer plotted initially');
+     check(await page.locator('[data-x="b20-connect"]').count()===0,label+' no premature connect control');
+     const badY=t.points[0][1]+(t.points[0][1]<t.yDomain[1]?1:-1);
+     const firstY=ss.findIndex(s=>s.field==='y');
+     assert.ok(firstY>=0,label+' original point step');
+     for(const [i,s] of ss.entries()){
+      await steps([i===firstY?{...s,value:String(badY)}:s]);
+      if(s.action==='b20-point'&&i===firstY+1)check((await coordinates()).length===1&&await graph.locator('polyline').count()===0,label+' first placed point remains unconnected');
+     }
+     await geometry(t.yTicks[0],[[t.points[0][0],badY],...t.points.slice(1)]);
+    }else{
+     await geometry(t.yTicks[0]);
+     const before=await coordinates();await steps(ss);
+     if(t.changeScale){
+      await geometry(t.yTicks[1]);const after=await coordinates();
+      assert.deepEqual(after.map(p=>p[0]),before.map(p=>p[0]),label+' time scale unchanged');
+      check(after.some((p,i)=>p[1]!==before[i][1]),label+' vertical scale changes only appearance');
+     }
+     const answer=ss.find(s=>s.field==='answers.0');
+     assert.ok(answer&&Number.isFinite(Number(answer.value)),label+' numeric read answer');
+     await field('answers.0',String(Number(answer.value)+1));
+    }
+    await submit();
+    const wrong=await saved(id),wrongAttempts=wrong.cases[index].attempts;
+    check(wrongAttempts.length===1&&!M.inspect(t,wrongAttempts[0].value).correct,label+' real wrong Check retained');
+    check((await page.evaluate(()=>mathLesson.snapshot())).index===index,label+' wrong Check stays on task');
+    await shot('wrong');
+    if(t.build){
+     await action('b20-row',{index:0});await field('x',t.points[0][0]);await field('y',t.points[0][1]);await action('b20-point');
+     check(await graph.locator('polyline').count()===0,label+' editing invalidates old line');
+     await action('b20-connect');
+    }else await field('answers.0',ss.find(s=>s.field==='answers.0').value);
+    await geometry(t.changeScale?t.yTicks[1]:t.yTicks[0]);
+    await submit();const corrected=await saved(id),attempts=corrected.cases[index].attempts;
+    check(attempts.length===2&&M.inspect(t,attempts[1].value).correct,label+' corrected original grade');
+    assert.deepEqual(attempts[0],wrongAttempts[0],label+' wrong attempt preserved');
+    assert.ok(M.valid(t,corrected.models[index]),label+' valid original event replay');
+    assert.deepEqual(corrected.models[index].board.points,t.points,label+' original records preserved');
+    await shot('correct');await page.reload();await wait(row);
+    const restored=await saved(id);assert.deepEqual(restored.cases[index].attempts,attempts,label+' attempts survive reload');
+    assert.deepEqual(restored.models[index],corrected.models[index],label+' model survives reload');
+    await geometry(t.changeScale?t.yTicks[1]:t.yTicks[0]);
+    if(finalPosition)check((await page.evaluate(()=>mathLesson.snapshot())).summary.completed,label+' real prerequisite completion');
+    await next();
+    const expected={id,index:finalPosition?index:index+1,view:finalPosition?'summary':'task'};
+    await page.waitForFunction(({id,index,view})=>{const s=window.mathLesson?.snapshot();return s?.id===id&&s.index===index&&s.view===view;},expected);
+    timeplotObservations.push({...row,build:!!t.build,period:!!t.period,changeScale:!!t.changeScale,attempts,model:corrected.models[index],next:await page.evaluate(()=>mathLesson.snapshot()),realBrowserControls:true});
+    console.log('TEACHING_TOOL_TIMEPLOT_CASE '+label+' passed');
+   }
+   assert.deepEqual(timeplotObservations.map(r=>r.key).sort(),timeplotMain.map(r=>r.key).sort());
    await ctx.close();
   }
   assert.equal(observations.length,37);assert.equal(observations.filter(o=>o.reference).length,7);
@@ -232,7 +345,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  }catch(e){errors.push(String(e.stack||e));throw e}
  finally{
   json('shared-view-contract.json',{checkoutSha:sha,expectedCounts:scopeCounts,observations:sharedContracts,complete:sharedContracts.length===affected.length,limits:'Original model replay, server-side view rendering and serialization only. Not actual bridge/practice browser acceptance, not migration approval.'});
-  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,childTrial:false,manualVerified:false,seededCorrectWork:false});
+  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,childTrial:false,manualVerified:false,seededCorrectWork:false});
   if(browser)await browser.close();
  }
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});
