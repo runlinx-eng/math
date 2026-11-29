@@ -133,6 +133,228 @@ const ready=async(page,version,count)=>{
  await page.waitForFunction(({version,count})=>{const loading=document.querySelector('#loading');if(loading&&!loading.hidden&&loading.querySelector('h1'))throw Error('Map startup failed: '+loading.innerText);const s=window.mathSpace?.snapshot();return s?.networkVersion===version&&s?.visibleNodes.length===count&&document.querySelector('#space-app')?.classList.contains('ready');},{version,count},{timeout:45000});
  return page.evaluate(()=>window.mathSpace.snapshot());
 };
+async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbench,learnerState,foreground,ready,url,atlas,assertPointFocus}) {
+  // Read only the actual live Chromium scene. No test hooks in production,
+  // patched renderer, simulated state, fabricated storage, or DOM mutations.
+  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
+  const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const cdp=await ctx.newCDPSession(page);
+  const readRings=async(keys)=>{
+    const objectGroup='v54-tier-read';
+    try {
+      const prototype=await cdp.send('Runtime.evaluate',{expression:"import(new URL('./spatial-scene.js',location.href).href).then(m=>m.SpatialScene.prototype)",awaitPromise:true,objectGroup});
+      assert.ok(prototype.result.objectId&&!prototype.exceptionDetails,'read actual SpatialScene prototype');
+      const objects=await cdp.send('Runtime.queryObjects',{prototypeObjectId:prototype.result.objectId,objectGroup});
+      const reply=await cdp.send('Runtime.callFunctionOn',{
+        objectId:objects.objects.objectId,
+        functionDeclaration:function(keys){
+          const live=this.filter(s=>s.cylinderMap&&s.canvas===document.querySelector('#space-canvas>canvas'));
+          if(live.length!==1)throw Error('Expected one live V54 scene, got '+live.length);
+          const s=live[0];
+          const inspect=(mesh,i)=>{
+            const a=mesh.instanceMatrix.array.subarray(i*16,i*16+16);
+            return {radius:Math.hypot(a[0],a[1],a[2]),position:[a[12],a[13],a[14]],geometry:mesh.geometry.type,opacity:mesh.material.opacity,renderOrder:mesh.renderOrder,visible:mesh.visible&&mesh.parent===s.scene};
+          };
+          return {keys:keys.map(key=>{
+            const i=s.nodeList.findIndex(o=>o.key===key);
+            if(i<0)throw Error('Unknown node '+key);
+            const el=document.querySelector('.space-label.node[data-key="'+key+'"]');
+            return {key,tier:s.states[i].tier||1,label:el?.dataset.progress,aria:el?.getAttribute('aria-label'),position:s.nodeList[i].position,core:inspect(s.progressMesh,i),secondary:inspect(s.evidenceMesh,i)};
+          }),tiers:[...new Set(s.states.map(x=>x.tier||1))].sort(),halo:s.halo.visible?{position:s.halo.position.toArray(),renderOrder:s.halo.renderOrder}:null};
+        }.toString(),arguments:[{value:keys}],returnByValue:true
+      });
+      assert.ok(!reply.exceptionDetails,JSON.stringify(reply.exceptionDetails));
+      return reply.result.value;
+    }finally{await cdp.send('Runtime.releaseObjectGroup',{objectGroup});}
+  };
+  const expectedText={1:'未学习',2:'学习中',3:'核心完成'};
+  const partialKey='node:mt_WcfaSfVT33',coreKey='node:'+topic;
+  assert.notEqual(partialKey,coreKey);
+  const expected=new Map([[partialKey,2],[coreKey,3]]);
+  const state=async()=>JSON.parse(await learnerState());
+  const openLesson=async(key,id,index)=>{
+    await page.locator('[data-action="nav-explore"]').click();
+    await page.locator('[data-action="search"]:visible').first().click();
+    await page.locator('#search-input').fill(key.slice(5));
+    await page.locator('#search-results [data-key="'+key+'"]').click();
+    await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,key);
+    await page.locator('#focus-card [data-action="open"][data-id="'+key.slice(5)+'"]:visible').click();
+    await page.waitForFunction(({id,index})=>{
+      const s=document.querySelector('#journey-frame')?.contentWindow?.mathLesson?.snapshot?.();
+      return s?.id===id&&s.index===index&&s.view==='task';
+    },{id,index},{timeout:60000});
+    await foreground('learn');
+  };
+  const closeLesson=async()=>{
+    await page.locator('#journey-surface>header [data-action="menu"]').click();
+    await page.locator('#menu-popover [data-action="close-journey"]').click();
+    await page.waitForFunction(()=>!mathSpace.snapshot().journeyOpen&&document.querySelector('#journey-frame').contentWindow.location.href==='about:blank');
+  };
+  const tier=async(key,level)=>{
+    await page.waitForFunction(({key,level})=>document.querySelector('.space-label.node[data-key="'+key+'"]')?.dataset.progress==='tier-'+level&&mathSpace.completionMarker(key)===(level===3),{key,level},{timeout:30000});
+    await paint();
+  };
+  const readAndAssert=async(keys,haloKey)=>{
+    const actual=await readRings(keys);
+    assert.ok(actual.tiers.every(n=>n>=1&&n<=3),'no fourth tier in real renderer');
+    for(const o of actual.keys){
+      const n=expected.get(o.key);
+      assert.equal(o.tier,n);assert.equal(o.label,'tier-'+n);assert.ok(o.aria?.endsWith('，'+expectedText[n]),o.aria);
+      assert.equal(o.core.radius>0,n===3);assert.equal(o.secondary.radius>0,n>=2);
+      for(const ring of [o.core,o.secondary]){
+        assert.equal(ring.geometry,'TorusGeometry');assert.ok(ring.visible&&ring.opacity>0);
+        if(ring.radius>0)assert.ok(ring.position.every((v,i)=>Math.abs(v-o.position[i])<.001),'progress ring remains centered on source point');
+      }
+      assert.ok(o.secondary.opacity<o.core.opacity,'working ring has weaker paint than completion');
+      if(n===3)assert.ok(o.secondary.radius>o.core.radius,'core completion has separate inner and outer rings');
+    }
+    if(haloKey){
+      assert.ok(actual.halo);const position=(await snap()).positions.find(o=>o.key===haloKey).position;
+      assert.deepEqual(actual.halo.position,position);
+      assert.ok(actual.keys.every(o=>actual.halo.renderOrder>o.core.renderOrder&&actual.halo.renderOrder>o.secondary.renderOrder),'focus is a separate overlay');
+    }else assert.equal(actual.halo,null);
+    return actual;
+  };
+  try{
+    // The existing joint scenario has already performed real wrong and
+    // correct checks on equivalent[0]. Complete the two remaining originals.
+    await tier(coreKey,2);
+    await openLesson(coreKey,'equivalent',1);
+    for(const [index,value] of [[1,'4'],[2,'6']]){
+      await workbench.locator('input[data-field="mark"]').fill(value);
+      await workbench.locator('#actions [data-do="check"]').click();
+      await page.waitForFunction(()=>document.querySelector('#journey-frame').contentDocument?.querySelector('#scene')?.dataset.stage==='passed');
+      if(index===1){
+        await tier(coreKey,2);
+        await workbench.locator('#actions [data-do="next"]').click();
+        await page.waitForFunction(()=>document.querySelector('#journey-frame').contentWindow.mathLesson.snapshot().index===2);
+      }
+    }
+    await tier(coreKey,3);
+    const full=(await state()).lessons.equivalent;
+    assert.equal(Object.keys(full.cases).filter(k=>full.cases[k].attempts?.length).length,3);
+    assert.deepEqual([0,1,2].map(i=>full.cases[i].attempts.length),[2,1,1]);
+    await closeLesson();
+    // Separate real source node: the original B06 duplicate-count error.
+    // No completed lesson is manufactured just to exercise the star map.
+    await tier(partialKey,1);
+    await openLesson(partialKey,'countonce',0);
+    await tier(partialKey,1);
+    for(const index of [0,1,2,2,3,4,5,6])await workbench.locator('[data-x="count-tap"][data-index="'+index+'"]').click();
+    await workbench.locator('[data-xfield="total"]').fill('7');
+    await workbench.locator('#actions [data-do="check"]').click();
+    await page.waitForFunction(()=>document.querySelector('#journey-frame').contentDocument?.querySelector('#scene')?.dataset.stage==='revise');
+    await tier(partialKey,2);
+    const partial=(await state()).lessons.countonce;
+    assert.equal(partial.cases[0].attempts.length,1);
+    assert.equal(partial.cases[1]?.attempts?.length||0,0);
+    await closeLesson();
+    await page.locator('[data-action="nav-explore"]').click();
+    await page.locator('.tool-rail [data-action="front"]').click();
+    await page.waitForFunction(()=>!mathSpace.snapshot().selected&&!mathSpace.motion().tween);
+    await page.mouse.move(8,8);
+    await page.waitForFunction(()=>!mathSpace.hoverPreview().key&&!mathSpace.cylinder().presentation.focusHalo);
+    await paint();
+    // The actual projected points must be in the same unobscured viewport.
+    // Pick a genuine untouched source node, preferably the previously viewed
+    // prerequisite, without treating a visit as an attempt.
+    const candidate=async()=>page.evaluate(({partialKey,coreKey,beforeKey})=>{
+      const canvas=document.querySelector('#space-canvas>canvas'),r=canvas.getBoundingClientRect();
+      const visible=new Set(mathSpace.snapshot().visibleNodes);
+      const projected=key=>{
+        const p=mathSpace.project(key);
+        if(!p?.visible||!visible.has(key))return null;
+        const x=p.x+r.left,y=p.y+r.top;
+        if(x<20||y<20||x>innerWidth-20||y>innerHeight-20)return null;
+        const hit=document.elementFromPoint(x,y);
+        if(hit!==canvas&&hit?.closest('.space-label')?.dataset.key!==key)return null;
+        return {key,x,y};
+      };
+      const a=projected(partialKey),b=projected(coreKey);
+      if(!a||!b||Math.hypot(a.x-b.x,a.y-b.y)<24)return null;
+      const unseen=[...document.querySelectorAll('.space-label.node[data-progress="tier-1"]')].filter(el=>el.getAttribute('aria-label')?.endsWith('，未学习')).map(el=>el.dataset.key);
+      const c=[beforeKey,...unseen].filter(key=>unseen.includes(key)).map(projected).find(p=>p&&[a,b].every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=24));
+      return c?[a,b,c]:null;
+    },{partialKey,coreKey,beforeKey});
+    let points=await candidate();
+    if(!points){
+      await page.locator('[data-action="network-view"][data-view="top"]').click();
+      await page.waitForFunction(()=>mathSpace.snapshot().networkView==='map'&&!mathSpace.motion().tween);
+      await paint();points=await candidate();
+    }
+    assert.ok(points,'three real projected stars must share one unobscured screen');
+    const unseenKey=points[2].key;
+    assert.ok(atlas.nodes.some(n=>'node:'+n.id===unseenKey));
+    expected.set(unseenKey,1);
+    const keys=[unseenKey,partialKey,coreKey],recordBefore=await learnerState(),poseBefore=await snap();
+    const overview=await readAndAssert(keys,null);
+    await page.screenshot({path:path.join(dir,'v54-three-node-tiers-overview.png')});
+    for(const p of points)await page.screenshot({path:path.join(dir,'v54-three-node-tier-'+expected.get(p.key)+'.png'),clip:{x:Math.round(p.x)-18,y:Math.round(p.y)-18,width:36,height:36}});
+    // Use actual pointer hit targets, not dispatchEvent or direct selection.
+    const hover=async p=>{
+      await page.mouse.move(p.x,p.y);
+      await page.waitForFunction(key=>mathSpace.hoverPreview().key===key,p.key,{timeout:10000});
+      await paint();
+    };
+    const otherHover=[];
+    for(const p of [points[1],points[2]]){
+      await hover(p);
+      await assertPointFocus(page,p.key);
+      assert.equal((await snap()).selected,null);
+      otherHover.push(await readAndAssert(keys,p.key));
+      assert.equal(await learnerState(),recordBefore,'hover cannot write State-v2 for any tier');
+      await page.screenshot({path:path.join(dir,'v54-three-node-tier-'+expected.get(p.key)+'-hover.png')});
+      await page.mouse.move(8,8);
+      await page.waitForFunction(()=>!mathSpace.hoverPreview().key&&!mathSpace.cylinder().presentation.focusHalo);
+    }
+    await hover(points[0]);
+    assert.equal((await snap()).selected,null);
+    await assertPointFocus(page,partialKey);
+    const hovered=await readAndAssert(keys,partialKey);
+    assert.equal(await learnerState(),recordBefore,'hover does not write State-v2');
+    await page.screenshot({path:path.join(dir,'v54-three-node-tiers-hover.png')});
+    await page.mouse.click(points[0].x,points[0].y);
+    await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,partialKey);
+    await paint();
+    const locked=await readAndAssert(keys,partialKey);
+    await page.screenshot({path:path.join(dir,'v54-three-node-tiers-selected.png')});
+    // The locked view deliberately suppresses ordinary map-hover previews.
+    const lockedTarget=await page.evaluate(points=>{
+      const canvas=document.querySelector('#space-canvas>canvas');
+      return points.find(p=>{const hit=document.elementFromPoint(p.x,p.y);return hit===canvas||hit?.closest('.space-label')?.dataset.key===p.key;})||null;
+    },[points[1],points[2]]);
+    assert.ok(lockedTarget,'a different real point remains reachable while locked');
+    await page.mouse.move(lockedTarget.x,lockedTarget.y);
+    await paint();
+    assert.equal((await snap()).selected,partialKey);
+    assert.equal(await page.evaluate(()=>mathSpace.hoverPreview().key),null);
+    const lockedHover=await readAndAssert(keys,partialKey);
+    const afterSelection=await state(),beforeSelection=JSON.parse(recordBefore);
+    assert.deepEqual(afterSelection.lessons,beforeSelection.lessons);
+    assert.deepEqual(afterSelection.activities,beforeSelection.activities);
+    assert.deepEqual((await snap()).positions,poseBefore.positions);
+    const afterPose=await snap();
+    assert.deepEqual([afterPose.position,afterPose.target,afterPose.cameraZoom],[poseBefore.position,poseBefore.target,poseBefore.cameraZoom]);
+    await page.locator('#focus-card [data-action="deselect"]').click();
+    await page.waitForFunction(()=>!mathSpace.snapshot().selected);
+    await page.mouse.move(8,8);
+    await page.waitForFunction(()=>!mathSpace.hoverPreview().key&&!mathSpace.cylinder().presentation.focusHalo);
+    await paint();
+    const deselected=await readAndAssert(keys,null);
+    const saved=await state();
+    await page.waitForFunction(()=>{const view=JSON.parse(localStorage.getItem('math-explorer-network-cylinder-view-v1')||'null');return view?.selected===null&&!view.journeyOpen;});
+    await page.reload();await ready(page,54,587);
+    for(const [key,n] of expected)await tier(key,n);
+    await page.mouse.move(8,8);
+    await page.waitForFunction(()=>!mathSpace.snapshot().selected&&!mathSpace.hoverPreview().key&&!mathSpace.cylinder().presentation.focusHalo);
+    const restored=await readAndAssert(keys,null);
+    assert.deepEqual((await state()).lessons,saved.lessons);
+    assert.deepEqual((await state()).activities,saved.activities);
+    assert.deepEqual((await snap()).positions,poseBefore.positions);
+    await page.screenshot({path:path.join(dir,'v54-three-node-tiers-restored.png')});
+    return {points,overview,otherHover,hovered,locked,lockedTarget,lockedHover,deselected,restored,realAttempts:{equivalent:[0,1,2].map(i=>full.cases[i].attempts.length),countonce:[partial.cases[0].attempts.length,partial.cases[1]?.attempts?.length||0]},manualVerified:false,seededState:false};
+  }finally{await cdp.detach();}
+}
 (async()=>{
  fs.mkdirSync(dir,{recursive:true});const results=[];
  const browser=await chromium.launch({headless:true,...(process.env.MATH_BROWSER_EXECUTABLE?{executablePath:process.env.MATH_BROWSER_EXECUTABLE}:{}),args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--disable-crash-reporter']});
@@ -635,6 +857,7 @@ const ready=async(page,version,count)=>{
          assert.equal(await learnerState(),backTo54);
          assert.deepEqual((await page.evaluate(()=>window.mathSpace.snapshot())).positions,before.positions);
          row.joint={session,sourcePrerequisite:beforeId,wrongAndCorrectAttempts:2,nextOrdinal:2,pauseRestored:true,offline:true,sameWorkInV53:true,sourcePositionsUnchanged:true};
+         row.nodeTierPresentation=await verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbench,learnerState,foreground,ready,url,atlas,assertPointFocus});
          // Keep every automated interaction in the approved desktop content box.
          assert.deepEqual(page.viewportSize(),STANDARD_DESKTOP_VIEWPORT);
        }
