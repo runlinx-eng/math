@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import fixture from './fixtures/p9-money-cases.cjs';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import browserPlan from './p9-money-adapter-browser.cjs';
 import * as M from '../dist/learning/phase5/b33-model.js';
 import * as V from '../dist/learning/phase5/b33-view.js';
@@ -50,7 +51,7 @@ function submit(record,want){const before=copy(record.cases[record.index]?.attem
 function retry(record,t){const old=copy(record.cases);record.view='task';record.models[record.index]=M.initial(t);assert.deepEqual(record.cases,old);probes.sharedRetryHandlerReconstructions++;return record.models[record.index];}
 
 test('fixed source fingerprints cover 28 native/12 nodes,20 associated and10 old practice positions',()=>{
- for(const[p,h]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+p,import.meta.url))),h,p);
+ for(const[p,h]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+p,import.meta.url))),currentReviewedViewHash(p,h),p);
  assert.equal(fixture.cases.length,28);assert.equal(new Set(fixture.cases.map(c=>c.nodeId)).size,12);
  assert.equal(fixture.associated.length,20);assert.equal(fixture.practice.length,10);
  for(const c of [...fixture.cases,...fixture.associated,...fixture.practice]){const t=at(c.id,c.index);assert.equal(hash(t),c.taskHash);assert.equal(t.currency,c.currency);assert.equal(t.estimate,undefined);}

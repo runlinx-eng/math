@@ -26,7 +26,22 @@ function order(t,b){const min=Math.min(...t.values),max=Math.max(...t.values),px
  b.chosen.forEach(i=>{const xx=x+(t.values[i]-min)*px;s+=`<circle cx="${xx}" cy="130" r="10" fill="#d58b69"/><text x="${xx}" y="95" text-anchor="middle">${t.values[i]}</text>`;});return svg(s,'将数按从小到大的次序放在数轴上',200);
 }
 function clockScene(t,b){const elapsed=sum(b.moves),now=clock(t.start+elapsed);return svg(`<circle cx="200" cy="135" r="85" fill="#f8f3df" stroke="#729481" stroke-width="5"/><text x="200" y="145" text-anchor="middle" font-size="30">${now}</text><text x="340" y="105">从 ${clock(t.start)} 出发</text><text x="340" y="145">已经走了 ${elapsed} 分钟</text><text x="340" y="185">${b.moves.map(n=>'＋'+n+'分').join('　')||'选择一段时间向前走'}</text>`,'从出发时刻沿时间前进，每60分钟进一小时');}
-export function visual(t,m){const b=m.board;return `<div class="m29-world">${t.type==='x-m29-tape'?tape(t,b,m):t.type==='x-m29-combine'?combine(t,b):t.type==='x-m29-share'?share(t,b):t.type==='x-m29-interval'?interval(t,b):t.type==='x-m29-order'?order(t,b):clockScene(t,b)}</div>`;}
+// Read only the retained, accepted operations, never an unsubmitted input or the target result.
+function operationRecord(t,b){
+ let record=[];
+ if(t.type==='x-m29-share')record=b.moves.map(v=>'第 '+(v.index+1)+' 份放入 '+v.amount+' g');
+ if(t.type==='x-m29-combine')record=b.chosen.map(i=>t.names[i]+' '+fmt(t.parts[i]/(t.scale||1))+' '+t.unit);
+ if(t.type==='x-m29-order')record=b.chosen.map(i=>String(t.values[i]));
+ if(t.type==='x-m29-clock'||t.type==='x-m29-interval'){
+  const isClock=t.type==='x-m29-clock',dir=isClock?1:Math.sign(t.end-t.start),label=v=>isClock?clock(v):String(v)+' '+t.unit;
+  let pos=t.start;
+  record=b.moves.map(v=>{const from=pos;pos+=dir*v;return label(from)+' → '+label(pos)+'（走 '+v+' '+(isClock?'分钟':t.unit)+'）';});
+ }
+ if(!record.length)return '';
+ const title=t.type==='x-m29-order'?'自己选出的顺序':t.type==='x-m29-combine'?'自己放入的段':t.type==='x-m29-share'?'实际分配': '实际移动';
+ return '<div class="m29-caption" data-m29-operation-record><p>'+title+' · '+record.length+' 次（不是检查结果）</p><p>'+esc(record.slice(-5).join('；'))+'</p></div>';
+}
+export function visual(t,m){const b=m.board;return `<div class="m29-world">${t.type==='x-m29-tape'?tape(t,b,m):t.type==='x-m29-combine'?combine(t,b):t.type==='x-m29-share'?share(t,b):t.type==='x-m29-interval'?interval(t,b):t.type==='x-m29-order'?order(t,b):clockScene(t,b)}${operationRecord(t,b)}</div>`;}
 export function controls(t,m){const b=m.board;let s='<div class="m29-controls">';
  if(t.type==='x-m29-tape')s+=`<label class="m29-field">移动分界（${esc(t.unit)}）<input type="range" min="0" max="${t.whole}" step="1" data-xfield="cut" value="${esc(m.cut||'0')}"><span><b data-xvalue="cut">${esc(m.cut||'0')}</b> ${esc(t.unit)}</span></label>`+btn('cut','放下分界')+field('equation','用 □ 写算式',m.equation,'例如 45−18=□')+field('answer','未知的长度',m.answer)+select('unit','单位',m.unit,[t.unit,'m','g','mL'].filter((x,i,a)=>a.indexOf(x)===i));
  if(t.type==='x-m29-combine')s+=`<div class="m29-buttons">${t.parts.map((v,i)=>btn('choose',`${t.names[i]} ${fmt(v/(t.scale||1))} ${t.unit}`,i,b.chosen.includes(i))).join('')}</div>`+btn('undo','拿回上一段')+field('answer',t.mode==='difference'?'相差多少':'合起来多少',m.answer)+select('unit','单位',m.unit,[t.unit,'cm','g','mL','kg','m'].filter((x,i,a)=>a.indexOf(x)===i));

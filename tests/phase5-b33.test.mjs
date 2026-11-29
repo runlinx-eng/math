@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {LESSONS,TASKS,ROUTES,BRIDGES} from '../dist/learning/phase5/b33.js';
+import {TASKS as R37} from '../dist/learning/phase5/b37.js';
 import * as M from '../dist/learning/phase5/b33-model.js';import * as V from '../dist/learning/phase5/b33-view.js';
 import {exampleModel,inspect as oldInspect} from '../dist/learning/tasks.js';import {LESSONS as oldLessons} from '../dist/learning/catalog.js';
 const a=(t,m,name,index)=>M.act(t,m,'m33-'+name,index===undefined?{}:{index});
@@ -23,3 +24,29 @@ test('close estimate is not treated as an exact change amount',()=>{const t=TASK
 test('models allow a child to select bar, line or equation for the same length',()=>{const t=TASKS.modmoney[0];for(const style of ['bar','line','equation']){const m=M.initial(t);a(t,m,'method',style);f(t,m,'answers.0',27);assert.equal(M.inspect(t,m).correct,true);assert.equal(m.board.method,style);}});
 test('GST is applied to tax-exclusive price and never automatically twice',()=>{const t=TASKS.discounts[1],m=M.example(t);assert.equal(m.board.last.result,4950);assert.equal(M.inspect(t,m).correct,true);f(t,m,'answers.2','again');assert.equal(M.inspect(t,m).correct,false);});
 test('changed board cannot be forged without replayable actions',()=>{const t=TASKS.coincombo[0],m=M.initial(t);m.board.saved.push({counts:[1,0,0,0,0,0,0],total:50});assert.equal(M.valid(t,m),false);});
+
+test('#378 eight native money and percentage positions retain actual estimates and selections without certifying them',()=>{
+ const cases=['roughmoney:0','roughmoney:1','roughmoney:2','budgetchoices:0','budgetchoices:1','budgetchoices:2','budgetchoices:3','pctCalculate37:1'];
+ for(const key of cases){
+  const [id,index]=key.split(':'),t=(id==='pctCalculate37'?R37:TASKS)[id][Number(index)],m=M.initial(t),tag=/data-m33-operation-record/;
+  assert.ok(M.TYPES.has(t.type),key);assert.doesNotMatch(V.visual(t,m),tag,key);
+  for(const step of M.solveSteps(t)){
+   if(step.field)f(t,m,step.field,step.value);else M.act(t,m,step.action,step.data);
+   const raw=JSON.stringify(m);V.visual(t,m);assert.equal(JSON.stringify(m),raw);assert.ok(M.valid(t,m),key);
+  }
+  assert.ok(M.inspect(t,m).correct,key);
+  const html=V.visual(t,m);assert.match(html,tag,key);assert.equal(V.visual(t,JSON.parse(JSON.stringify(m))),html,key);
+  if(['x-m33-calc','x-m33-sheet'].includes(t.type)){
+   assert.match(html,/显示的是计算器结果/);f(t,m,'formula','1/0');
+   assert.match(V.visual(t,m),/尚未重新计算/);assert.equal(M.inspect(t,m).correct,false);
+   a(t,m,'run');assert.match(V.visual(t,m),/这次没有得到计算结果/);assert.equal(M.inspect(t,m).correct,false);
+  }
+  if(t.type==='x-m33-cart'){a(t,m,'clear');assert.doesNotMatch(V.visual(t,m),/当前已选/);}
+  if(t.type==='x-m33-sort'){a(t,m,'clear');assert.doesNotMatch(V.visual(t,m),/已放入/);}
+  if(t.type==='x-m33-compare'){
+   assert.match(html,/先前的猜想/);assert.match(html,/现在自己选择/);
+   a(t,m,'pick',t.want==='left'?'right':'left');assert.match(V.visual(t,m),/不是检查结果/);assert.equal(M.inspect(t,m).correct,false);
+  }
+  assert.doesNotMatch(V.visual(t,M.initial(t)),tag,key+' fresh reset');
+ }
+});

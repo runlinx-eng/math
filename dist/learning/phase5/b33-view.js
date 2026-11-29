@@ -8,9 +8,29 @@ function coins(t,b){const values=b.counts.map((n,i)=>n?`<button type="button" cl
 function sort(t,b){return `<div class="m33-heading">${esc(t.sceneLabel||'选一类，再放入卡片')}</div><div class="m33-sort">${t.groups.map(g=>`<section><strong>${esc(g.label)}</strong><div class="m33-stage">${b.placed.map((p,i)=>p===g.id?coin(t.cards[i]):'').join('')||'<span class="m33-empty">还没有</span>'}</div></section>`).join('')}</div>`;}
 function cart(t,b){const total=b.selected.reduce((s,i)=>s+t.items[i].cents,0);if(!b.revealed)return `<div class="m33-heading">${esc(t.intro||'先猜一猜')}</div><div class="m33-stage">${t.items.map(x=>`<div class="m33-item">${esc(x.name)}<strong>${esc(money(x.cents,t.currency))}</strong></div>`).join('')}</div>`;return `<div class="m33-heading">${esc(t.sceneLabel||'放进选择篮')}</div><div class="m33-stage">${b.selected.map(i=>`<div class="m33-item">${esc(t.items[i].name)}<strong>${esc(money(t.items[i].cents,t.currency))}</strong></div>`).join('')||'<span class="m33-empty">还没有选</span>'}</div><div class="m33-total">合计 ${esc(money(total,t.currency))}${t.budget?`　·　预算 ${esc(money(t.budget,t.currency))}${total<=t.budget?`　·　余下 ${esc(money(t.budget-total,t.currency))}`:'　·　超过预算'}`:''}</div>`;}
 function compare(t,b){const bars=t.items.map((x,i)=>{const width=b.revealed?Math.max(10,Math.round(250*x.value/Math.max(...t.items.map(y=>y.value)))):0;return `<div class="m33-comparison"><span>${esc(x.label)}</span><div class="m33-bar"><i style="width:${width}px"></i></div>${b.revealed?`<strong>${esc(x.detail)}</strong>`:''}</div>`;}).join('');return `<div class="m33-heading">${esc(t.sceneLabel||'把两边放在同一把尺上')}</div><div class="m33-compare">${bars}</div>${b.revealed&&t.note?`<p>${esc(t.note)}</p>`:''}`;}
-function calculator(t,b,m){const refs=Object.entries(t.refs||{});return `<div class="m33-heading">${t.type==='x-m33-sheet'?'小表格':'计算台'}</div><div class="m33-table">${refs.map(([k,v])=>`<div><b>${esc(k)}</b><span>${esc(t.labels?.[k]||'价格')}</span><strong>${esc(money(v,t.currency))}</strong></div>`).join('')||`<p>${esc(t.intro||'先估一估，再把算式放进来。')}</p>`}</div><div class="m33-display">${b.last&&b.last.formula!==m.formula?'算式已改变，请重新计算':b.last?.result===null||!b.last?'还没有计算':esc(money(b.last.result,t.currency))}</div>`;}
+function calculator(t,b,m){const refs=Object.entries(t.refs||{});return `<div class="m33-heading">${t.type==='x-m33-sheet'?'小表格':'计算台'}</div><div class="m33-table">${refs.map(([k,v])=>`<div><b>${esc(k)}</b><span>${esc(t.labels?.[k]||'价格')}</span><strong>${esc(money(v,t.currency))}</strong></div>`).join('')||`<p>${esc(t.intro||'先估一估，再把算式放进来。')}</p>`}</div><div class="m33-display">${b.last&&b.last.formula!==m.formula?'算式已改变，请重新计算':!b.last?'还没有计算':b.last.result===null?'这次没有得到计算结果':esc(money(b.last.result,t.currency))}</div>`;}
 function model(t,b){if(!b.method)return '<div class="m33-stage">先选一种你想用的表示。</div>';if(b.method==='bar')return `<div class="m33-heading">整段 ${t.whole} ${esc(t.unit)}</div><div class="m33-modelbar"><span style="width:${100*t.known/t.whole}%">剪掉 ${t.known}</span><span>剩下 ?</span></div>`;if(b.method==='line')return `<div class="m33-stage m33-equation">${t.whole} ${esc(t.unit)}　— 剪掉 ${t.known} →　?</div>`;return `<div class="m33-stage m33-equation">${t.whole} − ${t.known} = ? ${esc(t.unit)}</div>`;}
-export function visual(t,m){const b=m.board;let body=t.type==='x-m33-coins'?coins(t,b):t.type==='x-m33-sort'?sort(t,b):t.type==='x-m33-cart'?cart(t,b):t.type==='x-m33-compare'?compare(t,b):t.type==='x-m33-model'?model(t,b):calculator(t,b,m);return `<div class="m33-world">${body}</div>`;}
+// A saved estimate, a selected answer and a calculator display are not task correctness.
+function operationRecord(t,b,m){
+ const rows=[];
+ if(['x-m33-cart','x-m33-calc','x-m33-sheet'].includes(t.type)&&b.estimate!==null)rows.push('已留下的估计：'+b.estimate+'（不是精确结果）');
+ if(t.type==='x-m33-cart'&&b.revealed&&b.selected.length)rows.push('当前已选 '+b.selected.length+' 样；篮子合计随选择变化。');
+ if(t.type==='x-m33-sort'){
+  if(b.group!==null)rows.push('当前选择的类别：'+(t.groups.find(g=>g.id===b.group)?.label||''));
+  if(b.placed.some(v=>v!==null))rows.push('已放入 '+b.placed.filter(v=>v!==null).length+' / '+t.cards.length+' 张（还需核对分类）');
+ }
+ if(t.type==='x-m33-compare'){
+  const label=v=>v==='equal'?'一样':v==='left'?t.items[0].label:t.items[1].label;
+  if(b.guess!==null)rows.push('先前的猜想：'+label(b.guess));
+  if(b.choice!==null)rows.push('现在自己选择：'+label(b.choice)+'（不是检查结果）');
+ }
+ if(['x-m33-calc','x-m33-sheet'].includes(t.type)&&b.last){
+  rows.push('最近提交的算式：'+b.last.formula);
+  rows.push(b.last.formula!==m.formula?'当前算式已修改，尚未重新计算。':b.last.result===null?'这次计算没有得到结果。':'显示的是计算器结果，还要核对算式与题意。');
+ }
+ return rows.length?'<div class="m33-saved" data-m33-operation-record>'+rows.map(row=>'<p>'+esc(row)+'</p>').join('')+'</div>':'';
+}
+export function visual(t,m){const b=m.board;let body=t.type==='x-m33-coins'?coins(t,b):t.type==='x-m33-sort'?sort(t,b):t.type==='x-m33-cart'?cart(t,b):t.type==='x-m33-compare'?compare(t,b):t.type==='x-m33-model'?model(t,b):calculator(t,b,m);return `<div class="m33-world">${body}${operationRecord(t,b,m)}</div>`;}
 export function controls(t,m){const b=m.board;let s='<div class="m33-controls">';
  if(t.type==='x-m33-coins'){
   s+=`<p>点钱放入；点桌面上的钱可拿回一枚。</p><div class="m33-denoms">${t.denoms.map((d,i)=>!t.visibleIndices||t.visibleIndices.includes(i)?`<button type="button" class="m33-coin-button" data-x="m33-add" data-index="${i}" aria-label="放入一枚${esc(d.label)}">${coin(d)}</button>`:'').join('')}</div><div class="m33-buttons">${btn('save','记下这次摆法')}${btn('clear','重新摆')}</div>`;

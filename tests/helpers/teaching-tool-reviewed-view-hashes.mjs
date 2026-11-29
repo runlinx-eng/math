@@ -51,7 +51,9 @@ const changes=new Map([
       "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
       "2e02545ab8bb3b49e33db893c80cac868b9c38735007a9c1be248e6bed0e7e08"
     ]
-  ]
+  ],
+  // #378: retained estimates, selected categories and calculator display only.
+  ["dist/learning/phase5/b33-view.js",["9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TASKS,LESSONS,BRIDGES} from '../dist/learning/phase5/b29.js';
 import {initial,act,field,inspect,valid,example,equationMatches,solveSteps} from '../dist/learning/phase5/b29-model.js';
-import {controls} from '../dist/learning/phase5/b29-view.js';
+import {controls,visual} from '../dist/learning/phase5/b29-view.js';
 import {sourceBridge} from '../dist/learning/bridges.js';
 import atlas from '../dist/data/atlas.json' with {type:'json'};
 const put=(t,m,k,v)=>{m[k]=String(v);field(t,m,k);},go=(t,m,a,data={})=>act(t,m,'m29-'+a,data);
@@ -22,3 +22,27 @@ test('negative ordering accepts the correct sequence and keeps first error',()=>
 test('clock uses 60-minute hours, keeps the start and rejects over-travel',()=>{const t=TASKS.practicalmeasure[2],m=initial(t);put(t,m,'jump',106);go(t,m,'move');assert.equal(m.board.moves.length,0);put(t,m,'jump',40);go(t,m,'move');put(t,m,'jump',65);go(t,m,'move');put(t,m,'answer','10:65');assert.equal(inspect(t,m).correct,false);put(t,m,'answer','11:05');assert.ok(inspect(t,m).correct);assert.equal(m.board.first.move,'106');});
 test('clock input example does not reveal the current problem answer',()=>{const t=TASKS.practicalmeasure[2];assert.ok(!controls(t,initial(t)).includes('11:05'));});
 test('tampering with saved board cannot masquerade as performed work',()=>{const t=TASKS.practicalmeasure[1],m=example(t);m.board.moves[0].amount++;assert.equal(valid(t,m),false);assert.equal(inspect(t,m).correct,false);});
+
+test('#378 nine native measurement and temperature positions show only retained operations',()=>{
+ const keys=['practicalmeasure:1','practicalmeasure:2','practicalmeasure:3','practicalmeasure:4','temperaturechange:0','temperaturechange:1','temperaturechange:2','temperaturechange:3','temperaturechange:4'];
+ for(const key of keys){
+  const [id,index]=key.split(':'),t=TASKS[id][Number(index)],m=initial(t),tag=/data-m29-operation-record/;
+  assert.doesNotMatch(visual(t,m),tag,key);
+  if(t.type==='x-m29-share'){put(t,m,'amount',t.total+1);go(t,m,'give',{index:0});}
+  else if(['x-m29-clock','x-m29-interval'].includes(t.type)){put(t,m,'jump',0);go(t,m,'move');}
+  else{go(t,m,'choose',{index:0});assert.match(visual(t,m),tag,key);go(t,m,'undo');}
+  assert.doesNotMatch(visual(t,m),tag,key+' no retained operation');
+  for(const step of solveSteps(t)){
+   if(step.field)put(t,m,step.field,step.value);else act(t,m,step.action,step.data);
+   const raw=JSON.stringify(m),html=visual(t,m);assert.equal(JSON.stringify(m),raw);
+   const n=(m.board.moves||m.board.chosen).length;
+   if(n){assert.match(html,tag,key);assert.ok(html.includes(n+' 次（不是检查结果）'),key);}
+   else assert.doesNotMatch(html,tag,key);
+   assert.ok(valid(t,m),key);
+  }
+  assert.ok(inspect(t,m).correct,key);
+  assert.equal(visual(t,JSON.parse(JSON.stringify(m))),visual(t,m),key);
+  go(t,m,'undo');assert.equal(inspect(t,m).correct,false,key);
+  go(t,m,'clear');assert.doesNotMatch(visual(t,m),tag,key);assert.ok(valid(t,m),key);
+ }
+});
