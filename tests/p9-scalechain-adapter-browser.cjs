@@ -65,7 +65,8 @@ async function main(){
  const {scaleChainBinding,replayScaleChainEvidence}=await import('../dist/learning/scalechain-evidence.js');
  const taskFor=spec=>sessionTasks(spec.id)[spec.index],ctx=spec=>({sessionId:spec.id,index:spec.index});
  for(const spec of [...cases,...bridges])assert.equal(hash(taskFor(spec)),spec.taskHash);
- for(const [file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),expected);
+ const {currentReviewedViewHash}=await import('./helpers/teaching-tool-reviewed-view-hashes.mjs');
+ for(const [file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),currentReviewedViewHash(file,expected));
  for(const spec of practices)assert.equal(scaleChainBinding(spec.task,ctx(spec)),null);
  fs.writeFileSync(path.join(out,'sources.json'),JSON.stringify({provenance,cases,bridges,practices},null,2));
  const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
@@ -202,6 +203,18 @@ async function main(){
     assert.equal(await page.locator('[data-x="b18-cut"]').count(),stage?1:0);
     for(const key of fields){const visible=!!stage&&(key==='denom'||b.denom>0&&(key!=='decimal'||stage.decimalRequired));
      assert.equal(await page.locator(`[data-xfield="${key}"]`).count(),visible?1:0,label+' source field window '+key);}
+    const saved=page.locator('#extra-visual [data-b18-scale-record]');
+    assert.equal(await saved.count(),b.records.length);
+    for(const [index,rec]of b.records.entries()){
+     const want=oracle.expectedStages[index],row=saved.nth(index),words=await row.innerText();
+     assert.equal(await row.getAttribute('data-b18-scale-record'),String(index));
+     ok(words.includes('平均分 '+rec.denom+' 份')&&words.includes('已取 '+rec.selected.length+' 份'),label+' confirmed row reflects actual denominator and selected count');
+     ok(words.includes(display(want.before,oracle.unit))&&words.includes(display(want.amount,oracle.unit))&&words.includes(display(want.result,oracle.unit)),label+' confirmed row retains independent before/amount/result');
+     if(want.mode==='off'||want.mode==='add')ok(words.includes(display(want.before,oracle.unit)+(want.mode==='off'?' − ':' ＋ ')+display(want.amount,oracle.unit)+' = '+display(want.result,oracle.unit)),label+' correct confirmed change equation');
+    }
+    const selection=page.locator('#extra-visual [data-b18-scale-selection]');
+    assert.equal(await selection.count(),stage&&b.denom?1:0);
+    if(stage&&b.denom)ok((await selection.innerText()).includes('每个整体分成 '+b.denom+' 份，已取 '+b.selected.length+' 个小份'),label+' visible selection follows actual pieces before commit');
     if(stage){
      assert.deepEqual(b.current,stage.before);const words=await page.locator('#extra-visual .b18-big').innerText();
      ok(words.includes(display(stage.before,oracle.unit)),label+' actual current-whole display uses the independent exact quantity');
