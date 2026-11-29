@@ -87,7 +87,20 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
    const t=row.kind==='native'?TASKS[row.sessionId][row.index]:row.kind==='practice'?PRACTICE[row.sessionId]:BRIDGES[row.sessionId].tasks[row.index];
    assert.equal(t.type,'x-timeplot',row.key);
    const m=timeplotM.initial(t),original=JSON.stringify(t);
-   const render=()=>{const before=structuredClone(m),html=timeplotV.render(t,m);assert.match(html,/class="b20-graph"/,row.key);assert.deepEqual(m,before,row.key);assert.equal(JSON.stringify(t),original,row.key);return html};
+   const render=()=>{
+    const before=structuredClone(m),html=timeplotV.render(t,m);
+    assert.match(html,/class="b20-graph"/,row.key);
+    if(t.kind==='time'){
+     const expected=[];for(let x=t.xDomain[0];x<=t.xDomain[1]+1e-9;x+=t.xTicks?.[0]||1)expected.push(x);
+     assert.deepEqual([...html.matchAll(/data-time-grid="([^"]+)"/g)].map(v=>Number(v[1])),expected,row.key+' time ticks use real domain');
+     if(t.build){
+      const n=m.board.points.filter(Boolean).length,progress='已落点 '+n+'/'+t.points.length+(n===t.points.length?(m.board.connected?' · 已连线':' · 待连线'):'');
+      assert.ok(html.includes('data-time-progress>'+progress+'</small>'),row.key+' progress follows actual board');
+      assert.ok(html.indexOf('data-time-record')<html.indexOf('class="b20-graph"'),row.key+' current record next to chart');
+     }else assert.doesNotMatch(html,/data-time-progress|data-time-record/,row.key+' read-only plot has no placement status');
+    }else assert.doesNotMatch(html,/data-time-grid|data-time-progress|data-time-record/,row.key+' independent category chart unchanged');
+    assert.deepEqual(m,before,row.key);assert.equal(JSON.stringify(t),original,row.key);return html;
+   };
    assert.ok(timeplotM.valid(t,m),row.key+' initial replay');
    const initial=render();
    if(t.build)assert.ok(!initial.includes('<polyline '),row.key+' no premature line');
@@ -271,6 +284,15 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     const graph=page.locator('svg.b20-graph');
     assert.equal(await graph.count(),1,label+' graph');
     const coordinates=()=>graph.locator('circle').evaluateAll(es=>es.map(e=>[Number(e.getAttribute('cx')),Number(e.getAttribute('cy'))]));
+    const progress=async(n,connected=false)=>{
+     const el=page.locator('[data-time-progress]');
+     if(!t.build){assert.equal(await el.count(),0,label+' no placement state in read task');return;}
+     const expected='已落点 '+n+'/'+t.points.length+(n===t.points.length?(connected?' · 已连线':' · 待连线'):'');
+     assert.equal(await el.textContent(),expected,label+' real placement status');
+    };
+    const grid=await graph.locator('[data-time-grid]').evaluateAll(es=>es.map(e=>[Number(e.getAttribute('data-time-grid')),Number(e.getAttribute('x1')),Number(e.getAttribute('x2'))]));
+    const expectedGrid=[];for(let x=t.xDomain[0];x<=t.xDomain[1]+1e-9;x+=t.xTicks?.[0]||1){const X=62+(x-t.xDomain[0])/(t.xDomain[1]-t.xDomain[0])*560;expectedGrid.push([x,X,X]);}
+    assert.deepEqual(grid,expectedGrid,label+' vertical guides use actual time spacing');
     const geometry=async(scale,points=t.points)=>{
      const actual=await coordinates(),ymax=t.changeScale?t.yDomain[1]*scale/t.yTicks[0]:t.yDomain[1];
      assert.equal(actual.length,points.length,label+' exactly one marker per record');
@@ -283,7 +305,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
      assert.deepEqual(connected,actual.slice().sort((a,b)=>a[0]-b[0]),label+' line joins actual markers in time order');
     };
     const shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
-    await shot('initial');
+    await shot('initial');await progress(0);
     const ss=M.solveSteps(t);
     if(t.build){
      check((await coordinates()).length===0&&await graph.locator('polyline').count()===0,label+' no answer plotted initially');
@@ -293,7 +315,8 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
      assert.ok(firstY>=0,label+' original point step');
      for(const [i,s] of ss.entries()){
       await steps([i===firstY?{...s,value:String(badY)}:s]);
-      if(s.action==='b20-point'&&i===firstY+1)check((await coordinates()).length===1&&await graph.locator('polyline').count()===0,label+' first placed point remains unconnected');
+      if(s.action==='b20-point'&&i===firstY+1){check((await coordinates()).length===1&&await graph.locator('polyline').count()===0,label+' first placed point remains unconnected');await progress(1);}
+      if(s.action==='b20-connect')await progress(t.points.length,true);
      }
      await geometry(t.yTicks[0],[[t.points[0][0],badY],...t.points.slice(1)]);
     }else{
@@ -316,7 +339,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     if(t.build){
      await action('b20-row',{index:0});await field('x',t.points[0][0]);await field('y',t.points[0][1]);await action('b20-point');
      check(await graph.locator('polyline').count()===0,label+' editing invalidates old line');
-     await action('b20-connect');
+     await progress(t.points.length,false);await action('b20-connect');await progress(t.points.length,true);
     }else await field('answers.0',ss.find(s=>s.field==='answers.0').value);
     await geometry(t.changeScale?t.yTicks[1]:t.yTicks[0]);
     await submit();const corrected=await saved(id),attempts=corrected.cases[index].attempts;
@@ -327,7 +350,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     await shot('correct');await page.reload();await wait(row);
     const restored=await saved(id);assert.deepEqual(restored.cases[index].attempts,attempts,label+' attempts survive reload');
     assert.deepEqual(restored.models[index],corrected.models[index],label+' model survives reload');
-    await geometry(t.changeScale?t.yTicks[1]:t.yTicks[0]);
+    await geometry(t.changeScale?t.yTicks[1]:t.yTicks[0]);await progress(t.points.length,true);
     if(finalPosition)check((await page.evaluate(()=>mathLesson.snapshot())).summary.completed,label+' real prerequisite completion');
     await next();
     const expected={id,index:finalPosition?index:index+1,view:finalPosition?'summary':'task'};
