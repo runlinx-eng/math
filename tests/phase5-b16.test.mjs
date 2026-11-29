@@ -38,3 +38,27 @@ test('B16 prior routes A G H remain reachable under exactly three fraction direc
 test('B16 supported screens, finite cases and saved explanations never claim general proof or physical assessment',()=>{for(const ts of Object.values(TASKS))for(const t of ts.filter(t=>TYPES.has(t.type))){const e=inspect(t,example(t)).evidence;assert.equal(e.generalMasteryAssessed,false);assert.equal(e.physicalActionAssessed,false);assert.equal(e.openExplanationAssessed,false);}});
 
 test('B16 reading a prepartitioned shape requires naming a unit fraction, not only choosing equal',()=>{const t=TASKS.areaparts[2],m=initial(t);m.choice='yes';a(t,m,'judge');assert.equal(m.board.judgments.length,0);m.answer='1/5';a(t,m,'judge');assert.equal(m.board.judgments.length,0);m.answer='1/6';a(t,m,'judge');assert.equal(m.board.judgments.length,1);});
+
+import {TASKS as B35_TASKS} from '../dist/learning/phase5/b35.js';
+import {TASKS as B37_TASKS} from '../dist/learning/phase5/b37.js';
+test('#378 ten core fraction grouping, sharing, algebra and coordinate tasks retain actual work',()=>{
+ const cases=[...TASKS.nonunitamount,...TASKS.sharewholes,B35_TASKS.twostep35[0],B35_TASKS.twostep35[2],B37_TASKS.proportion37[3],B37_TASKS.proportionGraph37[0]];assert.equal(cases.length,10);
+ for(const t of cases){
+  const m=initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b16-construction-record/);assert.match(h,/不是整题检查结果/);return h;};check();
+  if(t.type==='x-algebrabar'){m.count='1';m.fixed=String(t.total+1);a(t,m,'algebra');assert.match(check(),/超过总量/);assert.doesNotMatch(check(),/width:-/);assert.equal(inspect(t,m).correct,false);}
+  for(const step of solveSteps(t)){
+   if(step.field){m[step.field]=step.value;field(t,m,step.field);}else act(t,m,step.action,step.data);
+   const h=check(),b=m.board;
+   if(t.type==='x-portiongroups')assert.ok(h.includes('还未分组 '+b.groups.filter(g=>g===-1).length+' 颗'));
+   if(t.type==='x-wholeshare'&&b.cut)assert.ok(h.includes('还有 '+b.groups.filter(g=>g===-1).length+' 片未分'));
+   if(t.type==='x-graphpoints')assert.ok(h.includes('图上实际放置 '+b.points.length+' 个点'));
+   if(t.type==='x-algebrabar'&&b.built)assert.ok(h.includes('实际摆出 '+b.count+' 个相同未知份'));
+  }
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m)))&&inspect(t,m).correct,t.prompt);
+  if(t.type==='x-portiongroups'){a(t,m,'take',{index:m.board.taken[0]});check();assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-wholeshare'){const index=0,person=(m.board.groups[index]+1)%t.people;a(t,m,'person',{index:person});a(t,m,'share-piece',{index});check();assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-graphpoints'){const [x,y]=t.data[0];m.x=String(x);m.y=String(y===0?1:0);a(t,m,'plot');check();assert.equal(m.board.points.length,t.data.length);assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-algebrabar'){m.count=String(t.count+1);field(t,m,'count');assert.match(check(),/图上仍是上次摆出的关系/);assert.equal(inspect(t,m).correct,false);}
+  a(t,m,'reset');check();assert.ok(valid(t,m));assert.equal(inspect(t,m).correct,false);
+ }
+});
