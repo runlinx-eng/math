@@ -65,7 +65,8 @@ async function main(){
  const {scaleChainBinding,replayScaleChainEvidence}=await import('../dist/learning/scalechain-evidence.js');
  const taskFor=spec=>sessionTasks(spec.id)[spec.index],ctx=spec=>({sessionId:spec.id,index:spec.index});
  for(const spec of [...cases,...bridges])assert.equal(hash(taskFor(spec)),spec.taskHash);
- for(const [file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),expected);
+ const {currentReviewedViewHash}=await import('./helpers/teaching-tool-reviewed-view-hashes.mjs');
+ for(const [file,expected]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(path.join(root,file))),currentReviewedViewHash(file,expected));
  for(const spec of practices)assert.equal(scaleChainBinding(spec.task,ctx(spec)),null);
  fs.writeFileSync(path.join(out,'sources.json'),JSON.stringify({provenance,cases,bridges,practices},null,2));
  const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
