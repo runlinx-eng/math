@@ -1,5 +1,6 @@
 import {key,boundaryRuns,perimeter} from './b30-geometry.js';
 import {gridCells} from './b30-model.js';
+import {number} from './b20-model.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const colors=['#8fc4aa','#eac38f','#a9bfd8','#d7aebd','#c4ce9a','#e3b19e'];
 const btn=(act,label,index,pressed=false)=>`<button type="button" data-x="a30-${act}"${index===undefined?'':` data-index="${esc(index)}"`} aria-pressed="${!!pressed}">${esc(label)}</button>`;
@@ -29,10 +30,50 @@ function pieceSvg(t,b){const view=t.view||[-1,-1,18,12],vx=view[0],vy=view[1],sc
  for(const l of t.labels||[]){const p=map([[l.x,l.y]])[0];s+=`<text x="${p[0]}" y="${p[1]}">${esc(l.text)}</text>`;}
  const phase=t.transform?(b.transformed?(t.after.length>t.before.length?'已复制拼合：仍计算原来的一块':'已移拼：仍计算原来的整块'):'原图：还未移拼'):(t.mode==='subtract'?'外框减去选出的外部部分':'分块相加：每块只算一次');
  return `<p class="a30-caption" data-a30-piece-phase>${esc(phase)}</p>`+svg(s,'按同一尺度显示图形和可选部分',300);}
+// Read the construction actually present, rather than the task's solution.
+function constructionRecord(t,m){
+ const b=m.board,rows=[];
+ if(t.type==='x-a30-grid'){
+  if(t.mode==='edge')rows.push('当前已选 '+b.edges.length+' 段外边：'+(b.edges.map(i=>'第 '+(i+1)+' 段').join('、')||'还未选择')+'。');
+  if(['partition','design'].includes(t.mode)){
+   rows.push('当前放下 '+b.rects.length+' 块长方形；每块只按现在放置的位置记录。');
+   b.rects.forEach((r,i)=>{const xs=r.cells.map(c=>c[0]),ys=r.cells.map(c=>c[1]);rows.push('第 '+(i+1)+' 块：'+(Math.max(...xs)-Math.min(...xs)+1)+' × '+(Math.max(...ys)-Math.min(...ys)+1)+' 格。');});
+   if(b.corners.length)rows.push('正在选 '+b.corners.length+' 个对角；还没有放下新的一块。');
+   if(t.mode==='design'&&b.rects.length)rows.push('沿合成图形的外边检查长度，不要把两块的接缝重复算进去。');
+  }
+ }
+ if(t.type==='x-a30-compare'){
+  if(!b.rectangles)rows.push('还没有摆出两块长方形。');
+  else{const a=b.rectangles;rows.push('当前图上：第一块 '+a[0]+' × '+a[1]+'；第二块 '+a[2]+' × '+a[3]+'。');
+   if(['w1','h1','w2','h2'].some((k,i)=>number(m[k])!==a[i]))rows.push('尺寸输入已改变；图上仍是上次摆出的两块，请重新摆出。');}
+ }
+ if(t.type==='x-a30-circle'){
+  rows.push(b.unrolled?'已展开圆周的比较图。':'还没有展开圆周的比较图。');
+  if(t.kind==='stadium'){
+   const names=['中间长方形','左半圆','右半圆'],edges=['上直边','下直边','两段圆弧','内部接缝'];
+   rows.push('实际选中的面积部分：'+(b.pieces.map(i=>names[i]).join('、')||'无')+'。');
+   rows.push('实际选中的边：'+(b.edges.map(i=>edges[i]).join('、')||'无')+'。');
+  }
+ }
+ if(t.type==='x-a30-solid'){
+  rows.push(b.turned?'已记录转动观察操作。':'尚未记录转动观察操作。');
+  if(t.canSplit)rows.push(b.split?'当前分开观察。':'当前接合在一起。');
+  if(t.requiredFaces?.length){
+   rows.push('当前选择 '+b.selected.length+' 个面。');
+   b.selected.forEach(i=>rows.push(t.faces[i].name+'：'+(m.faceValues[i]===''?'尚未填写面积':'填写面积 '+m.faceValues[i]+'（未核对）')));
+  }
+  if(t.volumeRequired)rows.push('一层底面的面积与垂直长度决定体积；填写的量仍需核对。');
+ }
+ return rows.length?'<div class="a30-caption" data-a30-construction-record>'+rows.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p>以上为当前操作或填写记录，不是检查结果。</p></div>':'';
+}
 function circle(t,b){const r=58,x=200,y=115;let s='';if(t.kind==='circle'){
   s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#b8d6c2" stroke="#60866f" stroke-width="3"/><line x1="${x-r}" y1="${y}" x2="${x+r}" y2="${y}" stroke="#c57352" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="#526e5d"/><text x="${x+8}" y="${y-8}">${t.given==='diameter'?'直径 '+(2*t.radius):'半径 '+t.radius} ${esc(t.unit)}</text><text x="${x-r}" y="${y+90}">直径横穿圆心</text>`;
   if(b.unrolled)s+=`<line x1="70" y1="250" x2="${70+Math.PI*2*r}" y2="250" stroke="#c57352" stroke-width="5"/><line x1="70" y1="276" x2="${70+2*r}" y2="276" stroke="#6c997b" stroke-width="5"/><text x="70" y="235">圆周拉直（上）与直径（下），比例约 3.14</text>`;
- }else{const px=35,R=t.radius*px,L=t.rectLength*px,X=170,Y=60;s+=`<path d="M${X} ${Y} a${R} ${R} 0 0 0 0 ${2*R} Z" fill="${b.pieces.includes(1)?colors[1]:'#e8eee4'}" stroke="#62856f" stroke-width="2" data-x="a30-piece" data-index="1" role="button" tabindex="0" aria-label="左半圆"/><rect x="${X}" y="${Y}" width="${L}" height="${2*R}" fill="${b.pieces.includes(0)?colors[0]:'#e8eee4'}" stroke="#62856f" stroke-width="2" data-x="a30-piece" data-index="0" role="button" tabindex="0" aria-label="中间长方形"/><path d="M${X+L} ${Y} a${R} ${R} 0 0 1 0 ${2*R} Z" fill="${b.pieces.includes(2)?colors[2]:'#e8eee4'}" stroke="#62856f" stroke-width="2" data-x="a30-piece" data-index="2" role="button" tabindex="0" aria-label="右半圆"/><text x="${X}" y="${Y+2*R+25}">长 ${t.rectLength} ${esc(t.unit)}；两端半径 ${t.radius} ${esc(t.unit)}</text>`;if(b.unrolled)s+=`<text x="80" y="290">两段半圆弧合成一个圆周；中间接缝不是外边。</text>`;
+ }else{const px=35,R=t.radius*px,L=t.rectLength*px,X=170,Y=60;s+=`<path d="M${X} ${Y} a${R} ${R} 0 0 0 0 ${2*R} Z" fill="${b.pieces.includes(1)?colors[1]:'#e8eee4'}" stroke="#62856f" stroke-width="2" data-x="a30-piece" data-index="1" role="button" tabindex="0" aria-label="左半圆"/><rect x="${X}" y="${Y}" width="${L}" height="${2*R}" fill="${b.pieces.includes(0)?colors[0]:'#e8eee4'}" stroke="#62856f" stroke-width="2" data-x="a30-piece" data-index="0" role="button" tabindex="0" aria-label="中间长方形"/><path d="M${X+L} ${Y} a${R} ${R} 0 0 1 0 ${2*R} Z" fill="${b.pieces.includes(2)?colors[2]:'#e8eee4'}" stroke="#62856f" stroke-width="2" data-x="a30-piece" data-index="2" role="button" tabindex="0" aria-label="右半圆"/><text x="${X}" y="${Y+2*R+25}">长 ${t.rectLength} ${esc(t.unit)}；两端半径 ${t.radius} ${esc(t.unit)}</text>`;const stroke=(d,i)=>b.edges.includes(i)?'<path data-a30-marked-edge="'+i+'" d="'+d+'" fill="none" stroke="'+(i===3?'#aa5970':'#ce7e55')+'" stroke-width="5" '+(i===3?'stroke-dasharray="7 4" ':'')+'pointer-events="none"/>':'';
+  s+=stroke('M'+X+' '+Y+' H'+(X+L),0)+stroke('M'+X+' '+(Y+2*R)+' H'+(X+L),1);
+  s+=stroke('M'+X+' '+Y+' a'+R+' '+R+' 0 0 0 0 '+(2*R)+' M'+(X+L)+' '+Y+' a'+R+' '+R+' 0 0 1 0 '+(2*R),2);
+  s+=stroke('M'+X+' '+Y+' v'+(2*R)+' M'+(X+L)+' '+Y+' v'+(2*R),3);
+  if(b.unrolled)s+=`<text x="80" y="290">两段半圆弧合成一个圆周；中间接缝不是外边。</text>`;
  }return svg(s,'圆或由长方形与半圆组成的图形',320);}
 function net(t,b){if(!t.net)return '';const shapes=t.net,all=shapes.flatMap(x=>x.points),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),minx=Math.min(...xs),miny=Math.min(...ys),scale=Math.min(610/(Math.max(...xs)-minx),260/(Math.max(...ys)-miny)),map=points=>points.map(([x,y])=>[55+(x-minx)*scale,25+(y-miny)*scale]);let s='';for(const shape of shapes){const pts=map(shape.points),f=t.faces[shape.index];s+=`<polygon points="${pointList(pts)}" fill="${b.selected.includes(shape.index)?colors[shape.index%colors.length]:'#e9eee4'}" stroke="#638574" stroke-width="2" data-x="a30-face" data-index="${shape.index}" role="button" tabindex="0" aria-label="选择${esc(f.name)}"/>`;const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;s+=`<text x="${cx}" y="${cy}" text-anchor="middle" pointer-events="none">${esc(f.name)}</text>`;}return `<p class="a30-caption">展开图：点选要计算的面</p>`+svg(s,'与立体对应的展开图，选择要计算的面');}
 export function visual(t,m){const b=m.board;const body=t.type==='x-a30-grid'?grid(t,b):t.type==='x-a30-outline'?outline(t,b):t.type==='x-a30-compare'?compare(t,b):t.type==='x-a30-pieces'?pieceSvg(t,b):t.type==='x-a30-circle'?circle(t,b):net(t,b);return `<div class="a30-world">${body}</div>`;}
@@ -67,6 +108,6 @@ export function controls(t,m){const b=m.board;let s='<div class="a30-controls">'
  }
  for(const [i,q]of (t.questions||[]).entries())s+=q.options?select('answers.'+i,q.label,m.answers[i],q.options):field('answers.'+i,q.label,m.answers[i]);
  if(m.issue)s+=`<p class="a30-issue" role="status">${esc(m.issue)}</p>`;
- return s+`<details><summary>留下自己的想法（可选）</summary>${field('prose','我的解释或新问题',m.prose)}<small>原话会保存，暂不自动判断。</small></details></div>`;
+ return s+constructionRecord(t,m)+`<details><summary>留下自己的想法（可选）</summary>${field('prose','我的解释或新问题',m.prose)}<small>原话会保存，暂不自动判断。</small></details></div>`;
 }
 export const render=(t,m)=>t.type==='x-a30-solid'?`<div class="a30-spatial ${t.net?'':'solo'}"><div class="cube-world a30-solid-world" id="extra-world"></div>${t.net?`<div id="extra-visual">${visual(t,m)}</div>`:''}</div><div id="extra-controls">${controls(t,m)}</div>`:`<div id="extra-visual">${visual(t,m)}</div><div id="extra-controls">${controls(t,m)}</div>`;
