@@ -375,6 +375,46 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
   }
  }
+ // Existing source-specific transform and portion-group reflections were
+ // checked against the B24/B16 task definitions. Pin their exact core scope
+ // and preserve the distinction between tool output and independent work.
+ const transformReflections={
+  "pointmove:0":"点A向右3格时，为什么横坐标加3而纵坐标不变？如果改成向左3格呢？",
+  "pointmove:1":"三角形每个点都向右4格、向上2格。怎样从三个对应点检查它们遵循同一移动规则？",
+  "pointmove:2":"向右3格、向上2格，怎样分别计算新横坐标与新纵坐标？如果只向上走，哪个坐标不变？",
+  "gridmotion:0":"整个三角形平移后，为什么对应边长不变？用各点相同的移动方向和距离说明。",
+  "gridmotion:1":"沿竖轴反射时，为什么横坐标变号而纵坐标不变？对应点到竖轴的距离怎样比较？",
+  "gridmotion:2":"绕原点逆时针转90°时，各点离原点的距离怎样变化？改成顺时针转90°，终点会一样吗？",
+  "flipandmove:0":"沿竖轴翻过去后，A的横坐标和纵坐标分别怎样变化？为什么对应边长不变？",
+  "flipandmove:1":"如果每个顶点都加上相同的横向3格和竖向2格，为什么图形不会被拉长或缩短？",
+  "flipandmove:2":"沿横轴反射后，位置与朝向怎样变化？为什么对应边长和对应角仍相等？",
+  "axisrules:0":"向右3格、向下2格，为什么横坐标加3而纵坐标减2？向左和向上又怎样写？",
+  "axisrules:1":"以横轴为镜子，为什么纵坐标变号而横坐标不变？如果一个点就在横轴上呢？",
+  "axisrules:2":"以竖轴为镜子，为什么横坐标变号而纵坐标不变？如果一个点就在竖轴上呢？"
+ };
+ const portionGroupReflections={
+  "nonunitamount:0":"20÷5求出的4表示什么？为什么还要把3个这样的份接起来，才是20的3/5？",
+  "nonunitamount:1":"18÷3×2中的3和2分别对应图上的什么？怎样用每份6颗解释最后的12颗？",
+  "nonunitamount:2":"24÷8只找到了哪一份？3份八分之一为什么是3×3颗，而不是3颗？"
+ };
+ for(const [adapter,expected,count] of [['transform',transformReflections,12],['portiongroups',portionGroupReflections,3]]){
+  assert.equal(Object.keys(expected).length,count);
+  const reviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter===adapter);
+  assert.deepEqual(reviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(expected).sort());
+  for(const [key,reflection] of Object.entries(expected)){
+   const review=reviews.find(r=>r.key==='native:'+key);
+   assert.ok(review?.gatesPassed,'reviewed transform/portion source '+key);
+   assert.equal(review.feedback?.connection,reflection,'source-specific transform/portion reflection '+key);
+   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+   if(adapter==='transform'){
+    assert.match(review.feedback.observation,/工具每次都从原图计算/);
+    assert.ok(review.feedback.detail.some(line=>line.includes('没有自动评价自由解释、独立作图、独立量取或长期掌握')),'tool output is not independent construction '+key);
+   }else{
+    assert.ok(review.feedback.detail.some(line=>line.includes('没有自动评价自由解释、独立计算步骤或长期掌握')),'grouping is not independent calculation '+key);
+    assert.ok(review.feedback.detail.some(line=>line.includes('不能只把未选中的物品当作整体')),'preserve the whole '+key);
+   }
+  }
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
