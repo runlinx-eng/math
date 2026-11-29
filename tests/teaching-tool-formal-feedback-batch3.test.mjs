@@ -1,5 +1,6 @@
 // #378 batch3: diagnostic submissions, not historical learner evidence.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
 import * as rectangles from '../dist/learning/phase5/b13-model.js';
@@ -41,3 +42,5 @@ test('#378 batch3 exact 14 distinct formal positions',()=>{
  assert.equal(new Set(specs.map(([id,i])=>id+':'+i)).size,14);
  for(const [sessionId,index] of specs)assert.ok(ISSUE341_FORMAL_MANIFEST.tasks.some(r=>r.sessionId===sessionId&&r.index===index));
 });
+
+test('#378 batch 3 exact cross-batch ledger membership',()=>assertBatchCoverage(3,specs.map(([id,index])=>id+':'+index)));
