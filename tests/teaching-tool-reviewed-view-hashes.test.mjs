@@ -15,8 +15,8 @@ test('#378 current reviewed view pins are exact and limited to known historical 
     "7781da0fe9047f0a6324b6d7035c3edcec43d82a3b8829a1af628a4e6c5919ef",
     "16984ee5f41a22497fe58772ad1bd3751ff94411191e8616176f0c6a0af997ec"
   ],
-  ["dist/learning/phase5/b18-view.js","65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","5ff458bcd45b354334f8776bc683ca928eba03e23d8940489b4832d154ee3f9b"],
-  ["dist/learning/phase5/b14-view.js", "964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "25ee779e90ec7a5212f75cd6321a817e12a1e4b8ea2bb3df8f0a56a61d7e000f"],
+  ["dist/learning/phase5/b18-view.js","65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","4242328fdfe77e54660452f159a2bc7bae5a7cfc8424d3206a1919e31948b91f"],
+  ["dist/learning/phase5/b14-view.js", "964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "30150453427fad435424500e2ddfd5e274a387a7490a00c17a80f94146abd940"],
   [
     "dist/learning/phase5/b16-view.js",
     "2f319e0c77dcbd612cbbb71e21b728fad5e9dc7c257cbd94a6808c7ec4f459e7",
@@ -34,7 +34,8 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ],
   ["dist/learning/phase5/b33-view.js","9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"],
   ["dist/learning/phase5/b29-view.js","9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"],
-  ["dist/learning/phase5/b11-view.js","76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"]
+  ["dist/learning/phase5/b11-view.js","76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"],
+  ["dist/learning/phase5/b07-view.js","09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
