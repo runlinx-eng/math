@@ -66,3 +66,26 @@ test('#378 four parity rules distinguish initial prediction and actual join from
   act(t,m,'b14-reset');assert.match(visual(t,m),/还没有把两边合起来观察/);assert.equal(inspect(t,m).correct,false);
  }
 });
+
+import {TASKS as B15_TASKS} from '../dist/learning/phase5/b15.js';
+test('#378 eleven core integer product, factor and area positions expose retained calculation states and stale inputs',()=>{
+ const cases=[...TASKS.bigproduct,...TASKS.factorcode,TASKS.factoruse[3],TASKS.factoruse[4],TASKS.primetest[3],B15_TASKS.decimalproduct[2]];
+ assert.equal(cases.length,11);
+ for(const t of cases){
+  const m=initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b14-calculation-record/);assert.match(h,/不是整题检查结果/);return h;};
+  check();
+  for(const step of solveSteps(t)){
+   if(step.field)set(t,m,step.field,step.value);else act(t,m,step.action,step.data);
+   const h=check(),b=m.board;
+   if(t.type==='x-multable'){assert.ok(h.includes('已留下 '+b.rows.length+' 行'));if(b.pending)assert.match(h,/还未记入这一位/);}
+   if(t.type==='x-areaproduct'&&b.cuts&&number(m.cutA)===b.cuts[0]&&number(m.cutB)===b.cuts[1])assert.ok(h.includes('已留下 '+b.values.length+' / '+b.parts.length));
+  }
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m)))&&inspect(t,m).correct,t.prompt);
+  if(t.type==='x-factorcode'){act(t,m,'b14-block-undo');assert.match(check(),/尚未重新运行/);assert.equal(inspect(t,m).correct,false);act(t,m,'b14-run');assert.match(check(),/最近一次运行未通过/);}
+  if(t.type==='x-multisheet'){set(t,m,'formula','=A1+999');assert.match(check(),/表格仍是上次生成/);assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-squarepair'){set(t,m,'sideA',1);assert.match(check(),/尚未重新提交/);assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-areaproduct'){set(t,m,'cutA',1);assert.match(check(),/当前分界已修改/);assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-numbersearch'){act(t,m,'b14-select',{value:1});assert.match(check(),/每个数仍需要按质数的定义核对/);assert.equal(inspect(t,m).correct,false);}
+  act(t,m,'b14-reset');check();assert.ok(valid(t,m));assert.equal(inspect(t,m).correct,false);
+ }
+});
