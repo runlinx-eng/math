@@ -112,6 +112,40 @@ function coreSampleObservation({adapter,binding},proof,task){
   if(Number.isSafeInteger(proof.groupPairs)&&Number.isSafeInteger(proof.perGroup))
    return {observation:'这次配对图中，整份两两配成 '+proof.groupPairs+' 组，每组有 '+proof.perGroup+' 对相同位置的珠子，共 '+proof.totalPairs+' 对，没有落单，所以积是'+answer+'。',connection:'为什么一个因数是偶数时，不管另一个因数是奇数还是偶数，积都能两两配对？'};
  }
+ // Third batch: factor search, program output, prime decomposition and products.
+ // Each observation remains restricted to the exact reviewed native position.
+ if(adapter.id==='issue341-B126-p107r'&&id==='factorlab'&&i===0&&proof.pairs?.length){
+  const pairs=proof.pairs.map(([a,b])=>a+' × '+b).join('、');
+  return {observation:'这次保存的长方形有 '+pairs+'，每一种都有 '+task.n+' 颗。旋转后相同的长方形只记一次。',connection:'从较短的一边开始找，什么时候可以确定所有因数对都找齐了？'};
+ }
+ if(adapter.id==='issue341-P105'&&id==='primetest'&&[0,1,2].includes(i)&&proof.factors?.length){
+  const n=proof.value,fs=proof.factors.join('、'),label=({neither:'既不是质数也不是合数',prime:'是质数',composite:'是合数'})[proof.classification];
+  if(label)return {observation:'这次根据试除记录和配对因数，核对出 '+n+' 的不同正因数是 '+fs+'，共 '+proof.factors.length+' 个；'+n+' '+label+'。',connection:['为什么1不能算作质数？','为什么2虽然是偶数，却仍是质数？','哪两个大于1的数相乘得到51？这怎样说明奇数不一定是质数？'][i]};
+ }
+ if(adapter.id==='issue341-P097'&&id==='factoruse'&&i===3&&proof.squares?.length===2){
+  const [a,b]=proof.squares;
+  return {observation:'这次保存的两块正方形面积分别是 '+a.side+' × '+a.side+' = '+a.area+' 格、'+b.side+' × '+b.side+' = '+b.area+' 格，合起来正好 '+proof.target+' 格。',connection:'为什么边长相加不是两块正方形的总面积？'};
+ }
+ if(adapter.id==='issue341-B218-p107p'&&id==='factoruse'&&i===4&&proof.steps?.length===2){
+  return {observation:'这次保存的两次合并是 '+proof.steps.map(s=>s.left+' × '+s.right+' = '+s.value).join('；')+'，结果为 '+proof.answer+'。',connection:'把24拆成两个因子再调整相乘的顺序时，为什么不能把原来的24也乘进去？'};
+ }
+ if(adapter.id==='issue341-P043'&&id==='factorcode'&&[0,2].includes(i)&&proof.values?.length){
+  return {observation:'这次表格按每次增加 '+task.step+' 的规则生成 '+proof.values.join('、')+'。'+(i===2?'其中也能被 '+task.highlight+' 整除的数是 '+proof.commonMultiples.join('、')+'。':''),connection:i===0?'如果继续填下一格，应该怎样引用上一格？':'为什么这些点亮的数既是6的倍数，也是4的倍数？'};
+ }
+ if(adapter.id==='issue341-B218-p105c'&&id==='factorcode'&&[1,3].includes(i)&&proof.output?.length){
+  const factors=proof.mode==='factors';
+  return {observation:'这次运行的规则从1检查到 '+proof.checked+'，'+(factors?'留下余数为0的因数：':'留下恰好有两个不同正因数的质数：')+proof.output.join('、')+'。',connection:factors?'为什么要检查到24本身，而不能提前停止？':'如果把记录条件换成只有一个因数，会留下哪个数？'};
+ }
+ if(adapter.id==='issue341-B218-p105f'&&id==='primeforest'&&[0,1,2,3].includes(i)&&proof.primeFactors?.length){
+  const expr=proof.primeFactors.map((f,j)=>task.ns[j]+' = '+f.join(' × ')).join('；');
+  if(proof.common){
+   const {shared,hcf,lcm}=proof.common;
+   return {observation:'这次拆到质数后的记录：'+expr+'。'+(shared.length?'配对的质数块是 '+shared.join('、')+'。':'没有相同的质数块。')+'最大公因数是 '+hcf+'，最小公倍数是 '+lcm+'。',connection:shared.length?'为什么最大公因数只使用配对的质数块，而最小公倍数还需要未配对的块？':'没有共同的质数块，为什么最大公因数仍然是1？'};
+  }
+  if(proof.firstCut)return {observation:'这次保存了不同的第一次拆法，两次最后得到的质数块相同：'+expr+'。',connection:'第一次拆法不同，为什么最后每种质数出现的次数仍相同？'};
+  return {observation:'这次把数一直拆到质数，核对出的乘法关系是 '+expr+'。',connection:'相同的质数出现多次时，怎样把重复相乘写成幂？'};
+ }
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
