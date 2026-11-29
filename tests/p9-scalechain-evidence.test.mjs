@@ -477,6 +477,37 @@ test('malformed task/model input and a forged terminal issue fail closed without
  assert.equal(M.inspect(t,terminal).correct,true);rejects(t,terminal,'current issue does not match replay');
 });
 
+test('scalechain mother template shows only actual partitions and confirmed quantities through errors, new wholes and reset',()=>{
+ for(const c of cases){
+  const t=task(c),m=M.initial(t),expected=oracle(t),source=clone(t);
+  const observe=()=>{
+   const before=clone(m),html=V.visual(t,m),b=m.board,display=r=>t.unit==='元'&&Number.isSafeInteger(r[0]*100/r[1])?(r[0]/r[1]).toFixed(2):formatted(r);
+   assert.deepEqual(m,before);assert.deepEqual(t,source);
+   const rows=[...html.matchAll(/<p data-b18-scale-record="(\d+)">([^]*?)<\/p>/g)];
+   assert.equal(rows.length,b.records.length,c.id+':'+c.index);
+   for(const [i,row]of rows.entries()){
+    const rec=b.records[i],e=expected[i];assert.equal(Number(row[1]),i);
+    assert.ok(row[2].includes('平均分 '+rec.denom+' 份'));
+    assert.ok(row[2].includes('每份 '+display(fraction(e.before[0],BigInt(e.before[1])*BigInt(rec.denom)))+t.unit));
+    assert.ok(row[2].includes('已取 '+rec.selected.length+' 份（'+display(e.amount)+t.unit+'）'));
+    const op=e.mode==='off'?'−':e.mode==='add'?'＋':null;
+    assert.ok(row[2].includes(op?display(e.before)+' '+op+' '+display(e.amount)+' = '+display(e.result)+' '+t.unit:'取出的量 = '+display(e.result)+' '+t.unit));
+   }
+   if(b.denom){assert.match(html,/data-b18-scale-selection/);assert.ok(html.includes('每个整体分成 '+b.denom+' 份，已取 '+b.selected.length+' 个小份'));}
+   else assert.doesNotMatch(html,/data-b18-scale-selection/);
+   assert.equal(M.valid(t,JSON.parse(JSON.stringify(m))),true);return html;
+  };
+  observe();
+  while(m.board.index<t.stages.length){
+   const i=m.board.index,den=expected[i].ratio[1]*2;prepare(t,m,{denominator:den,reverse:true});observe();
+   const selected=m.board.selected[0];act(t,m,'piece',selected);observe();act(t,m,'piece',selected);observe();
+   fill(t,m,{result:'999'});act(t,m,'commit');assert.equal(m.board.index,i);assert.equal(m.board.records.length,i);observe();
+   fill(t,m);act(t,m,'commit');assert.equal(m.board.index,i+1);observe();
+  }
+  assert.ok(M.inspect(t,m).correct);act(t,m,'reset');assert.equal(m.board.records.length,0);observe();
+ }
+});
+
 test.after(()=>console.log('P9_SCALECHAIN_INDEPENDENT_NODE '+JSON.stringify({...metrics,nativeTasks:cases.length,
  nativeStages:cases.reduce((n,c)=>n+c.expectedStages.length,0),associatedTasks:bridges.length,practicePositions:practices.length,
  actualChromium:false,childLearningAssessed:false})));
