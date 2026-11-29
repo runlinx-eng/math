@@ -250,7 +250,7 @@ async function main(){
     for(const action of ['save','new-groups','reset'])assert.equal(await page.locator(`[data-x="b18-${action}"]`).isEnabled(),true);
     assert.deepEqual(await page.locator('#extra-visual .b18-saved > span').allTextContents(),current.board.saved.map(item=>item.equation));
     const words=await page.locator('#extra-visual').innerText();ok(words.includes('原来的量：'+task.n+'/'+task.d)&&words.includes('每小块都是 1/'+task.d),label+' visible reference and unit stay explicit');
-    assert.equal(await page.locator('.b18-issue').count(),current.issue?1:0);if(current.issue)assert.equal(await page.locator('.b18-issue').innerText(),current.issue);
+    assert.equal(await page.locator('.b18-issue').count(),current.issue?1:0);if(current.issue)assert.equal(await page.locator('.b18-issue').innerText(),current.issue==='交换先后还是同一组拆法。试着改变每组拿几份。'?'这一种拆法已经保存，不必再保存。只交换先后不算新拆法。请看上面的保存进度。':current.issue);
    };
    const verifyDecomposition=(task,entry)=>{
     const parts=partsFor(task,entry.cuts);assert.deepEqual(entry.parts,parts);assert.ok(parts.every(n=>Number.isInteger(n)&&n>0));assert.equal(parts.reduce((a,b)=>a+b,0),task.n);
@@ -312,7 +312,16 @@ async function main(){
     assert.equal(proof.assessmentLimits.method,null);assert.equal(proof.assessmentLimits.recordingLimit,1200);return proof;
    };
    const wordsFor=async proof=>{
-    ok(await hint.isVisible(),label+' saved-form evidence belongs to the latest complete checked snapshot');const words=await hint.innerText(),draft=proof.currentDraft;
+    ok(await hint.isVisible(),label+' saved-form evidence belongs to the latest complete checked snapshot');
+    const disclosure=hint.locator('.thinking-evidence-record'),list=disclosure.locator('ul');
+    ok(await disclosure.count()===1&&!(await disclosure.evaluate(el=>el.open))&&!(await list.isVisible()),label+' detailed evidence starts collapsed');
+    const brief=await hint.innerText();
+    ok(brief.includes('已经保存')&&brief.includes('为什么还是同一种拆法')&&brief.includes('不评价自由解释或长期掌握'),label+' child-facing observation, question and limit stay visible');
+    const beforeDisclosure=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+    await disclosure.locator('summary').click();ok(await list.isVisible(),label+' all detailed evidence is available on demand');
+    const words=await hint.innerText(),draft=proof.currentDraft;
+    await disclosure.locator('summary').click();ok(!(await list.isVisible()),label+' detail closes without hiding the main feedback');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('math-explorer-v2')),beforeDisclosure,label+' disclosure is presentation-only');
     ok(words.includes(`已经保存 ${proof.savedDecompositions.length} 种不同的分组`)&&words.includes('每个小份是 '+name(proof.unitValue))&&words.includes('拼回原来的 '+name(proof.totalQuantity)),label+' feedback uses the verified saved forms, unit and total');
     for(const saved of proof.savedDecompositions)ok(words.includes(saved.equation.raw)&&words.includes(saved.parts.join('、')),label+' every saved equation and group size is explicit');
     if(draft.savedSnapshotMatches)ok(words.includes('当前分组和等式与已有的一种保存记录一致'),label+' matching saved draft is identified');
