@@ -90,6 +90,17 @@ const receipts=[
       "native:unitstories:1",
       "native:unitstories:2"
     ]
+  },
+  {
+    "pr": 415,
+    "run": 46238361553,
+    "job": 141269437662,
+    "checkout": "986291e63aafcaf42082a25b217541ebd48e1aea",
+    "expected": 2,
+    "keys": [
+      "native:ownstudy:0",
+      "native:studyplan:1"
+    ]
   }
 ];
 
@@ -114,10 +125,9 @@ test('stage-3 core template review ledger: exact registered positions and indepe
    seen.set(key,receipt.pr);
   }
  }
- assert.equal(seen.size,66);
+ assert.equal(seen.size,68);
  // In-progress branches are review leads only; never count them as passing.
- const pending=r=>r.type==='x-fractioncase'&&['+','-'].includes(r.op)?413:
-  ['native:ownstudy:0','native:studyplan:1'].includes(r.key)?415:null;
+ const pending=r=>r.type==='x-fractioncase'&&['+','-'].includes(r.op)?413:null;
  const groups=new Map();
  for(const r of core){
   const k=r.type+' | '+r.op+' | '+r.mode;
