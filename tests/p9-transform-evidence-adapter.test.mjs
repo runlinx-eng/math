@@ -337,8 +337,39 @@ test('parameter boundaries and quarter-turn directions are checked using exact c
 test('feedback attributes generated coordinates and readouts to the tool and does not invent single-point geometry',()=>{
  for(const c of cases){
   const task=sessionTasks(c.id)[c.index],model=M.example(task),proof=replayTransformEvidence(task,model);
+  const before=JSON.stringify(model);
   const record={attempts:[{value:structuredClone(model)}]},feedback=thinkingFeedback(task,model,record,c);
   assert.ok(feedback);assert.equal(feedback.method,null);assert.ok(thinkingGuide(task,c));
+  const reflectionMarkers={
+   "pointmove:0":["横坐标加3","纵坐标不变"],
+   "pointmove:1":["向右4格","三个对应点"],
+   "pointmove:2":["新横坐标","只向上"],
+   "gridmotion:0":["对应边长","相同的移动方向"],
+   "gridmotion:1":["横坐标变号","到竖轴的距离"],
+   "gridmotion:2":["逆时针","顺时针"],
+   "flipandmove:0":["横坐标和纵坐标","对应边长"],
+   "flipandmove:1":["横向3格","拉长或缩短"],
+   "flipandmove:2":["沿横轴","对应角"],
+   "geometrylab:0":["移动量相同","对应边"],
+   "geometrylab:1":["镜线两侧","对应角"],
+   "geometrylab:2":["A的位置不变","到A的距离"],
+   "axisrules:0":["横坐标加3","纵坐标减2"],
+   "axisrules:1":["纵坐标变号","就在横轴上"],
+   "axisrules:2":["横坐标变号","就在竖轴上"],
+   "gridchange:0":["坐标交换","y=x上的点"],
+   "gridchange:1":["绕原点","相对于旋转中心"],
+   "gridchange:2":["横坐标减2","纵坐标加3"],
+   "growshape:0":["到中心的距离","对应角"],
+   "growshape:1":["3变成6","同一个放大倍数"],
+   "growshape:2":["到中心的距离","8×10"],
+   "similar37:1":["对应边长","角度变2倍"],
+   "tooladv39:1":["原坐标","检查猜想"]
+  };
+  assert.deepEqual(Object.keys(reflectionMarkers).sort(),cases.map(c=>c.id+':'+c.index).sort());
+  const markers=reflectionMarkers[c.id+':'+c.index];
+  for(const marker of markers)assert.ok(feedback.connection.includes(marker),c.id+':'+c.index+' '+marker);
+  assert.equal(thinkingFeedback(task,model,{attempts:[{value:structuredClone(model)}]},{...c,index:999}),null);
+  assert.equal(JSON.stringify(model),before,'reflection must not alter the saved work');
   assert.ok(feedback.observation.includes('工具每次都从原图计算'));
   assert.ok(feedback.observation.includes(proof.display.operation));
   assert.ok(feedback.observation.includes(proof.display.sourcePoints[0]+' → '+proof.display.imagePoints[0]));
