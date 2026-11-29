@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -137,7 +138,7 @@ test('pinned five native, seven associated and two practice positions preserve c
  assert.equal(cases.length,5);assert.equal(bridges.length,7);assert.equal(practices.length,2);
  assert.equal(new Set(cases.map(c=>c.nodeId)).size,2);assert.equal(fieldKeys.length,22);
  assert.equal(Object.keys(sourceHashes).length,5);
- for(const [path,expected]of Object.entries(sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),expected,path);
+ for(const [path,expected]of Object.entries(sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,expected),path);
  const native=[],associated=[];
  for(const id of Object.keys(LESSONS))sessionTasks(id).forEach((t,index)=>{if(t.type==='x-fracshare')native.push(id+':'+index);});
  for(const id of Object.keys(BRIDGES))sessionTasks(id).forEach((t,index)=>{if(t.type==='x-fracshare')associated.push(id+':'+index);});
