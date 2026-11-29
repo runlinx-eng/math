@@ -564,6 +564,35 @@ const decimalCoreReflection=(context,fallback)=>{
   return Object.hasOwn(DECIMAL_CORE_REFLECTIONS,key)?DECIMAL_CORE_REFLECTIONS[key]:fallback;
 };
 
+// #378: exact stage-3-main fraction names and unit-fraction walks.
+// Specialize only the reflection after the existing source and replay gates.
+const FRACTION_UNIT_CORE_REFLECTIONS=Object.freeze({
+  "recutnames:0": "把每个三分之一再分成2小份，为什么1/3变成2/6？如果分子、分母各加1得到2/4，选出的量还能对齐吗？",
+  "recutnames:1": "把4/8合到1/2时，分子和分母为什么要同时除以相同的数？为什么1/2不能再约分？",
+  "recutnames:2": "从1/4出发，分别怎样细分才能得到2/8和3/12？为什么三个名字在同一个整体上表示同样的量？",
+  "samenames:0": "从2/3得到4/6和6/9，分别把每一份再分成几份？为什么只让分子、分母各加1不能保留原量？",
+  "samenames:1": "看你保存的三个名字，选出一个，说明它的分子和分母怎样由3/5同时改变。怎样用另外一个名字核对原量没有变？",
+  "samenames:2": "把3个十分之一中的每一份再分成10份，得到几个百分之一？为什么3/10、30/100和0.3表示同一个量？",
+  "simplestparts:0": "18和24最大的公因数是多少？一次除以它与先除以2再除以3，为什么都能得到3/4？",
+  "simplestparts:2": "从6/8把每2小份合成1份得到3/4，为什么整体和选中的量不变？上下各加1为什么不是同样的操作？",
+  "tenthtohundred:0": "7个十分之一，每份再分10份，整个变成100份，选中的变成多少份？为什么7/10和70/100一样大？",
+  "tenthtohundred:2": "半张纸的5个十分之一换成百分之一后，为什么选中50份，仍然只占整张纸的一半？",
+  "decimalnames:1": "数轴上从0走3个十分之一到了哪里？为什么3/10与0.3在同一点，而不是0.03？",
+  "mixedrename:0": "11个四分之一中，每4个能合成1。圈出几个完整的1后，还剩几个四分之一？为什么零头仍用四分之一来数？",
+  "mixedrename:1": "3个完整的1各分成5份，共有多少个五分之一？再接2份后，怎样用17/5和3又2/5表示同一个位置？",
+  "unitcopies:0": "5/8是几个1/8相加？为什么分子随小步个数增加，而每一小步仍是八分之一？",
+  "unitcopies:1": "三个三分之一刚好到1，再走一个三分之一到哪里？为什么越过1以后每一步仍是三分之一？",
+  "unitcopies:2": "七个四分之一中，几个小步合成一个1？剩下几步，怎样把七个相同小份写成一个加法和一个带分数？",
+  "wholefractions:1": "4个四分之一为什么刚好到1？分子和分母相同意味着选中的份数与一个整体的总份数有什么关系？",
+  "wholefractions:2": "6个三分之一中每3个合成1，为什么能刚好到2而没有零头？",
+  "wholefractions:3": "8个四分之一和6个三分之一的小步长度不同，为什么两次都到2？分别怎样把小份合成完整的1？",
+  "wholefractions:4": "5个二分之一中，每2个合成1。为什么最后位置是2又1/2，不是整数2或3？"
+});
+const fractionUnitCoreReflection=(context,fallback)=>{
+  const key=context.sessionId+':'+context.index;
+  return Object.hasOwn(FRACTION_UNIT_CORE_REFLECTIONS,key)?FRACTION_UNIT_CORE_REFLECTIONS[key]:fallback;
+};
+
 export function thinkingFeedback(task,model,record,context={}){
   // The grid observation describes only the current checked representation.
   // It stays outside the strict source-bound adapters and emits no MP label.
@@ -2204,7 +2233,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.bounds)detail.push(`你核对了相邻整数 ${proof.bounds[0]} 和 ${proof.bounds[1]}${task.halfBound?'，最后位置在1/2的左边':''}。`);
     return {title:'这次作品中的思考线索',
       observation:`你把0到1分成 ${task.d} 个等长间隔，每一小步是 ${name(proof.unit)}。从0出发，实际前进 ${proof.advances} 次、后退 ${proof.retreats} 次；每一步的位置变化已逐条核对，最后到达 ${name(proof.end)}。`,
-      connection:'如果先多走一小步，再退回一小步，位置会怎样？换一种等分时，同样的步数还表示同一个量吗？',
+      connection:fractionUnitCoreReflection(context,'如果先多走一小步，再退回一小步，位置会怎样？换一种等分时，同样的步数还表示同一个量吗？'),
       detail,method:source.method};
   }
   // A checked representation can be described without claiming the child has
@@ -2241,7 +2270,7 @@ export function thinkingFeedback(task,model,record,context={}){
     else if(proof.decimal)detail.push(`填写的小数 ${proof.decimal} 也与原量相等；只填对小数不能代替上面的分数操作。`);
     return {title:'这次作品中的思考线索',
       observation:`你从 ${name(proof.start)} 出发，实际${actions}：${changes.join('；')}${proof.transformations.length>3?'；其余步骤也已逐条核对':''}。记下的 ${names} 与原分数表示同一个量。`,
-      connection:'比较分数时，这些不同的名字能帮你做什么？试着说明为什么分法变了，整体和选中的量都没有变。',
+      connection:fractionUnitCoreReflection(context,'比较分数时，这些不同的名字能帮你做什么？试着说明为什么分法变了，整体和选中的量都没有变。'),
       detail,method:null};
   }
   const arraySource=arrayBinding(task,context);
