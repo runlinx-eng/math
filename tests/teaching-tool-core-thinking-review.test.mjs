@@ -248,6 +248,39 @@ test('#378 core thinking review uses exact source admissions and rejects missing
   assert.equal(review.feedback?.connection,decimalReflections[key],'source-specific reflection '+key);
   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
  }
+ // Exact core fraction-renaming and unit-walk positions only. The existing
+ // positive and negative gates still check source, latest submission and work.
+ const fractionUnitReflections={
+  "recutnames:0": "把每个三分之一再分成2小份，为什么1/3变成2/6？如果分子、分母各加1得到2/4，选出的量还能对齐吗？",
+  "recutnames:1": "把4/8合到1/2时，分子和分母为什么要同时除以相同的数？为什么1/2不能再约分？",
+  "recutnames:2": "从1/4出发，分别怎样细分才能得到2/8和3/12？为什么三个名字在同一个整体上表示同样的量？",
+  "samenames:0": "从2/3得到4/6和6/9，分别把每一份再分成几份？为什么只让分子、分母各加1不能保留原量？",
+  "samenames:1": "看你保存的三个名字，选出一个，说明它的分子和分母怎样由3/5同时改变。怎样用另外一个名字核对原量没有变？",
+  "samenames:2": "把3个十分之一中的每一份再分成10份，得到几个百分之一？为什么3/10、30/100和0.3表示同一个量？",
+  "simplestparts:0": "18和24最大的公因数是多少？一次除以它与先除以2再除以3，为什么都能得到3/4？",
+  "simplestparts:2": "从6/8把每2小份合成1份得到3/4，为什么整体和选中的量不变？上下各加1为什么不是同样的操作？",
+  "tenthtohundred:0": "7个十分之一，每份再分10份，整个变成100份，选中的变成多少份？为什么7/10和70/100一样大？",
+  "tenthtohundred:2": "半张纸的5个十分之一换成百分之一后，为什么选中50份，仍然只占整张纸的一半？",
+  "decimalnames:1": "数轴上从0走3个十分之一到了哪里？为什么3/10与0.3在同一点，而不是0.03？",
+  "mixedrename:0": "11个四分之一中，每4个能合成1。圈出几个完整的1后，还剩几个四分之一？为什么零头仍用四分之一来数？",
+  "mixedrename:1": "3个完整的1各分成5份，共有多少个五分之一？再接2份后，怎样用17/5和3又2/5表示同一个位置？",
+  "unitcopies:0": "5/8是几个1/8相加？为什么分子随小步个数增加，而每一小步仍是八分之一？",
+  "unitcopies:1": "三个三分之一刚好到1，再走一个三分之一到哪里？为什么越过1以后每一步仍是三分之一？",
+  "unitcopies:2": "七个四分之一中，几个小步合成一个1？剩下几步，怎样把七个相同小份写成一个加法和一个带分数？",
+  "wholefractions:1": "4个四分之一为什么刚好到1？分子和分母相同意味着选中的份数与一个整体的总份数有什么关系？",
+  "wholefractions:2": "6个三分之一中每3个合成1，为什么能刚好到2而没有零头？",
+  "wholefractions:3": "8个四分之一和6个三分之一的小步长度不同，为什么两次都到2？分别怎样把小份合成完整的1？",
+  "wholefractions:4": "5个二分之一中，每2个合成1。为什么最后位置是2又1/2，不是整数2或3？"
+ };
+ assert.equal(Object.keys(fractionUnitReflections).length,20);
+ const fractionUnitReviews=positiveReview.filter(r=>r.category==='legacy'&&['fraction','unitwalk'].includes(r.adapter));
+ assert.deepEqual(fractionUnitReviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(fractionUnitReflections).sort());
+ for(const [key,reflection] of Object.entries(fractionUnitReflections)){
+  const review=fractionUnitReviews.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed,'reviewed fraction/unit source '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific fraction/unit reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
