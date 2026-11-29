@@ -45,3 +45,25 @@ test('B17 three entry directions retain original routes and all 21 fraction rout
  test('B17 exact independent three decimal examples produce expected results',()=>{for(const[t,expected]of[[TASKS.decimalmeasure3[1],'4.000'],[TASKS.fractionfour[13],'1.623'],[TASKS.fractionfour[14],'1.125']]){const m=exampleModel(t);assert.equal(m.answer,expected);assert.ok(inspectTask(t,m).correct);}});
 
 test('B17 common-denominator action visibly redraws the same selected amount into common pieces',()=>{const t=TASKS.fractionbench[0],m=example(t),v=visual(t,m);assert.match(v,/b17-renamed-parts/);assert.equal((v.match(/--den:24/g)||[]).length,2);assert.equal((v.match(/b17-staticpart filled/g)||[]).length,19);});
+
+import {TASKS as B37_TASKS} from '../dist/learning/phase5/b37.js';
+test('#378 eight core fraction, decimal and percentage positions retain actual representation states',()=>{
+ const cases=[TASKS.tenthtohundred[1],TASKS.tenthtohundred[3],TASKS.fdpswitch[0],TASKS.fdpswitch[1],TASKS.fdpswitch[3],TASKS.mixedrename[2],B37_TASKS.pctCalculate37[0],B37_TASKS.pctCalculate37[2]];assert.equal(cases.length,8);
+ for(const t of cases){
+  const m=initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b17-representation-record/);assert.match(h,/不是整题检查结果/);return h;};check();
+  if(t.type==='x-decimalengine'){a(t,m,'digit');assert.equal(m.board.rows.length,0);assert.match(check(),/实际记录 0 行/);}
+  if(t.type==='x-fdprecall'){a(t,m,'recall');assert.equal(m.board.records.length,0);}
+  for(const step of solveSteps(t)){if(step.field){m[step.field]=step.value;field(t,m,step.field);}else act(t,m,step.action,step.data);const h=check(),b=m.board;
+   if(t.type==='x-hundredcombine')assert.ok(h.includes('共占 '+b.cells.filter(x=>x>=0).length+' 个小格'));
+   if(t.type==='x-percentkit')assert.ok(h.includes('合计 '+b.pieces.reduce((n,x)=>n+x,0)+'%'));
+   if(t.type==='x-decimalengine')assert.ok(h.includes('实际记录 '+b.rows.length+' 行'));
+   if(t.type==='x-fdprecall')assert.ok(h.includes('已留下 '+b.records.length+' / '+t.cases.length));
+  }
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m)))&&inspect(t,m).correct,t.prompt);
+  if(t.type==='x-hundredcombine'){const i=m.board.cells.findIndex(x=>x===0);a(t,m,'layer',{index:1});a(t,m,'cell',{index:i});assert.equal(m.board.cells[i],0);a(t,m,'layer',{index:0});a(t,m,'cell',{index:i});check();assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-fracoperations'){a(t,m,'shade',{row:'left',index:m.board.left[0]});assert.match(check(),/尚未完成合并/);assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-percentkit'){a(t,m,'piece',{value:5});check();assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-decimalengine'){assert.match(check(),/最近余数/);m.answer='999';assert.equal(inspect(t,m).correct,false);}
+  a(t,m,'reset');check();assert.ok(valid(t,m));assert.equal(inspect(t,m).correct,false);
+ }
+});

@@ -20,12 +20,12 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   [
     "dist/learning/phase5/b16-view.js",
     "2f319e0c77dcbd612cbbb71e21b728fad5e9dc7c257cbd94a6808c7ec4f459e7",
-    "c6a10177d6b86567a38a2fef5c179aa64c31e197cf0eeae2afbb7feade22252b"
+    "a82f5df0ba669a736ebab4e754c311ed3679dea00cb1b53d35d6ed5c6ae9d480"
   ],
   [
     "dist/learning/phase5/b17-view.js",
     "7ae3320116fc5d75cc4d576794c207d1d1ea54b490f46f406403d21b1e0c5d27",
-    "cd331d225358aa617bddd1490532a56f5fe3a52631d8e129e94d0dcc6f6021e4"
+    "701439acd353ac2cfb224cd3311af5c416a6a36e795f3c855545b28a468ed920"
   ],
   [
     "dist/learning/phase5/b37-view.js",
@@ -35,7 +35,8 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b33-view.js","9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"],
   ["dist/learning/phase5/b29-view.js","9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"],
   ["dist/learning/phase5/b11-view.js","76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"],
-  ["dist/learning/phase5/b07-view.js","09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"]
+  ["dist/learning/phase5/b07-view.js","09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"],
+  ["dist/learning/phase4/b03-view.js","ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
