@@ -142,6 +142,14 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const historicalRealControls=rows.reduce((n,g)=>n+g.historicalRealControls,0),pendingCandidates=rows.reduce((n,g)=>n+g.pendingCandidates,0),remaining=rows.reduce((n,g)=>n+g.remainingKeys.length,0);
  assert.equal(historicalRealControls,seen.size);
  assert.equal(historicalRealControls+pendingCandidates+remaining,core.length);
+ const pendingKeys=core.filter(r=>!seen.has(r.key)&&pending(r)).map(r=>r.key);
+ const remainingKeys=rows.flatMap(r=>r.remainingKeys);
+ const partition=[...seen.keys(),...pendingKeys,...remainingKeys];
+ assert.equal(pendingKeys.length,pendingCandidates);
+ assert.equal(remainingKeys.length,remaining);
+ assert.equal(new Set(partition).size,core.length,'Evidence, pending and review queue must be disjoint');
+ assert.deepEqual([...partition].sort(),[...byKey.keys()].sort(),'Every registered core position belongs to exactly one ledger category');
+ console.log('TEACHING_TOOL_CORE_QUEUE_SUMMARY '+JSON.stringify(rows.filter(r=>r.remainingKeys.length).map(({type,op,mode,remainingKeys})=>({type,op,mode,remaining:remainingKeys.length,firstKeys:remainingKeys.slice(0,3)}))));
  const dotScope=inv.native.filter(r=>r.type==='x-dotdraw'||r.type==='x-graphcompare'&&r.mode==='distributions').map(r=>({key:r.key,scope:r.scope}));
  console.log('TEACHING_TOOL_CORE_LEDGER '+JSON.stringify({counts:inv.counts,core:core.length,historicalRealControls,pendingCandidates,remainingWithoutListedReceiptOrPendingCandidate:remaining,manualVerified:false,receipts:receipts.map(({keys,...r})=>r),dotScope}));
  console.log('TEACHING_TOOL_CORE_REVIEW_QUEUE '+JSON.stringify(rows));
