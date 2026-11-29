@@ -451,6 +451,25 @@ test('source-bound feedback describes the current whole and bounded records, nev
  }
 });
 
+test('scalechain feedback explains multiple reference wholes and the correct operation relationship',()=>{
+ for(const c of cases){
+  const t=task(c);
+  for(const multiplier of [1,2]){
+   const m=finish(t,M.initial(t),i=>({denominator:oracle(t)[i].ratio[1]*multiplier})),p=accepts(t,m),r=record(m);
+   const before=JSON.stringify({t,m,r}),note=thinkingFeedback(t,m,r,context(c));
+   assert.ok(note);assert.equal(note.method,null);
+   assert.equal(note.observation.includes('工具显示多个同样大的整体'),p.stages.some(s=>s.selectedCount>s.denominator));
+   if(p.stages.length>1)assert.match(note.connection,/上一轮的结果作为新整体/);
+   else if(p.stages[0].mode==='off')assert.match(note.connection,/减少的量.*剩下的量/);
+   else if(p.stages[0].mode==='add')assert.match(note.connection,/增加的量.*最后的量/);
+   else if(p.stages[0].selectedCount>p.stages[0].denominator)assert.match(note.connection,/更多份.*整体的大小/);
+   else assert.match(note.connection,/取出的量就是本轮结果/);
+   assert.equal(JSON.stringify({t,m,r}),before);
+   assert.equal(thinkingFeedback(t,m,{attempts:[]},context(c)),null);
+  }
+ }
+});
+
 test('money feedback uses exact cents where possible and keeps finer-than-cent piece values as exact fractions',()=>{
  const c=cAt('portionoperator',2),t=task(c);
  const m=finish(t,M.initial(t),{denominator:30}),feedback=thinkingFeedback(t,m,record(m),context(c));
