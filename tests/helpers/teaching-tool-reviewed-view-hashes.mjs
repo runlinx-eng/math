@@ -30,7 +30,7 @@ const changes=new Map([
   // #378: B18 original-amount strips and submitted count comparison; original evidence sources remain pinned.
   [
     "dist/learning/phase5/b18-view.js",
-    ["65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","4242328fdfe77e54660452f159a2bc7bae5a7cfc8424d3206a1919e31948b91f"]
+    ["65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","bf2485a98bbb0b89dc61b05e097d0614bbfd7198c5a0a16591ad03af967e5c08"]
   ],
   // PR #411: actual operation guide and finite prediction overlay; historical task/control fixtures stay unchanged.
   [
@@ -58,7 +58,7 @@ const changes=new Map([
   ["dist/learning/phase5/b33-view.js",["9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"]],
   ["dist/learning/phase5/b29-view.js",["9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"]],
   ["dist/learning/phase5/b11-view.js",["76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"]],
-  ["dist/learning/phase5/b07-view.js",["09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"]],
+  ["dist/learning/phase5/b07-view.js",["09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","4dbdb7fc00ccac5b8d1e040469a4fe03070fdb851c8f5716bc9b66f422b97e47"]],
   ["dist/learning/phase4/b03-view.js",["ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"]],
   ["dist/learning/phase5/b13-view.js",["1cece24dc00f47b3d54bb1e0405d5f05270e625cd23841872cf38c96c024b6a8","4b6dbc43403d756ff34d8c1a3b90e7acdffe83d8614ca224dc8f4f8350e99164"]],
   ["dist/learning/phase4/b02-view.js",["97b90a33f243c3d6c84908499f88edb3a2c129d484565cfd1ea032f9871d3c27","b8c9043aeac02a7eac43063eb458b3eccda493f36c7354ceba5e5900197d47b4"]],

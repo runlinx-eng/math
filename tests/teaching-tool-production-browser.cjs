@@ -9,7 +9,7 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext,STANDARD_DESKTOP_VIEWPORT}=require('./helpers/standard-desktop-viewport.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/teaching-tool-production');
 const base='http://127.0.0.1:43827/';
-const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[],transformObservations=[],transformContracts=[],investigationObservations=[];
+const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[],transformObservations=[],transformContracts=[],investigationObservations=[],pairStageObservations=[];
 const check=(v,label)=>{assert.ok(v,label);checks.push(label)};
 const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(value,null,2)+'\n');
@@ -491,6 +491,49 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     console.log('TEACHING_TOOL_INVESTIGATION_CASE '+label+' passed');
    }
    assert.equal(investigationObservations.length,2);
+   // Four positions of the actual parity lesson, starting empty. No example
+   // state or earlier attempts are injected; every required count is typed.
+   const pairM=await import('../dist/learning/phase5/b07-model.js');
+   await page.evaluate(async()=>{
+    const [{KEY,fresh},{freshLesson},{ensureB39Ready}]=await Promise.all([import('./exploration-core.js'),import('./learning/state.js'),import('./learning/phase4/async-batches.js')]);
+    await ensureB39Ready();const state=fresh(),lesson=freshLesson('parity');lesson.index=0;lesson.view='task';state.lessons.parity=lesson;localStorage.setItem(KEY,JSON.stringify(state));
+   });
+   await page.goto(base+'learn.html#parity');await page.reload();await wait({sessionId:'parity',index:0});
+   for(const [index,t] of TASKS.parity.entries()){
+    const label=width+'x'+height+'-pair-stage-parity-'+index,shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
+    const countFields=()=>page.locator('[data-xfield^="counts."]').count();
+    const summaryFields=()=>page.locator('[data-b7-pair-stage="summary"]').count();
+    check(!(await saved('parity')).cases[index]?.attempts?.length,label+' empty original attempt history');
+    if(t.equation){assert.equal(await countFields(),0);assert.equal(await summaryFields(),t.n===0?1:0);}
+    await shot('initial');
+    for(let j=0;j+1<t.n;j+=2){
+     await action('pv-pair',{index:j});await action('pv-pair',{index:j+1});
+     if(t.equation){assert.equal(await countFields(),j/2+1);assert.equal(await summaryFields(),j+2===t.n?1:0);await field('counts.'+(j/2),j+2);}
+    }
+    if(t.equation&&t.n){
+     await action('pv-unpair',{index:0});assert.equal(await summaryFields(),0);assert.equal(await countFields(),t.n/2-1);
+     const partial=await saved('parity');await page.reload();await wait({sessionId:'parity',index});
+     assert.deepEqual((await saved('parity')).models[index],partial.models[index]);assert.equal(await summaryFields(),0);
+     await action('pv-pair',{index:0});await action('pv-pair',{index:1});assert.equal(await summaryFields(),1);assert.equal(await countFields(),t.n/2);
+     assert.equal(await page.locator('[data-xfield="counts.'+(t.n/2-1)+'"]').inputValue(),String(t.n));
+    }
+    await field('pairsCount',Math.floor(t.n/2));await field('leftover',t.n%2);await field('kind',t.n%2?'odd':'even');
+    if(t.equation){await field('a',t.n/2);await field('b',t.n/2);}
+    await field('leftover',t.n%2===0?1:0);await submit();
+    const wrong=await saved('parity'),attempt=wrong.cases[index].attempts;
+    check(attempt.length===1&&!pairM.inspect(t,attempt[0].value).correct,label+' wrong work rejected');
+    await shot('wrong');await field('leftover',t.n%2);await submit();
+    const good=await saved('parity'),history=good.cases[index].attempts;
+    check(history.length===2&&pairM.inspect(t,history[1].value).correct,label+' original grading accepts correction');assert.deepEqual(history[0],attempt[0]);
+    await shot('correct');await page.reload();await wait({sessionId:'parity',index});
+    assert.deepEqual((await saved('parity')).models[index],good.models[index]);assert.deepEqual((await saved('parity')).cases[index].attempts,history);
+    const final=index===TASKS.parity.length-1;await next();
+    if(final)await page.waitForFunction(()=>window.mathLesson?.snapshot()?.id==='parity'&&window.mathLesson.snapshot().view==='summary');
+    else await wait({sessionId:'parity',index:index+1});
+    pairStageObservations.push({key:'native:parity:'+index,type:t.type,initialStaged:!!t.equation,realBrowserControls:true,attempts:history,model:good.models[index],next:await page.evaluate(()=>mathLesson.snapshot())});
+    console.log('TEACHING_TOOL_PAIR_STAGE_CASE '+label+' passed');
+   }
+   assert.equal(pairStageObservations.length,4);
    await ctx.close();
   }
   assert.equal(observations.length,37);assert.equal(observations.filter(o=>o.reference).length,7);
@@ -500,7 +543,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  }catch(e){errors.push(String(e.stack||e));throw e}
  finally{
   json('shared-view-contract.json',{checkoutSha:sha,expectedCounts:scopeCounts,observations:sharedContracts,complete:sharedContracts.length===affected.length,limits:'Original model replay, server-side view rendering and serialization only. Not actual bridge/practice browser acceptance, not migration approval.'});
-  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,transformObservations,transformContracts,investigationObservations,childTrial:false,manualVerified:false,seededCorrectWork:false});
+  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,transformObservations,transformContracts,investigationObservations,pairStageObservations,childTrial:false,manualVerified:false,seededCorrectWork:false});
   if(browser)await browser.close();
  }
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});
