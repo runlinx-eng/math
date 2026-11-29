@@ -124,7 +124,23 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
     ok(await page.locator('#check-feedback').getAttribute('data-state')===(correct?'correct':'revise'),label+' '+suffix+' original grader verdict');return{name:suffix,model:beforeModel,attempt,record:after};
    };
    const wordsFor=async proof=>{
-    ok(!!proof&&await hint.isVisible(),label+' strict feedback belongs to the latest successful complete submission');const words=await hint.innerText();
+    ok(!!proof&&await hint.isVisible(),label+' strict feedback belongs to the latest successful complete submission');
+    const currentId=await page.evaluate(()=>mathLesson.snapshot().id);
+    const shouldFold=["mixedexchange","relatedparts","unlikeparts","productfractions","fractionrecipe","countsmallgroups","fractiondividewords","fractionsanity","fractionquotient"].includes(currentId);
+    const detail=hint.locator('.thinking-evidence-record'),list=detail.locator('ul');
+    assert.equal(await detail.count(),shouldFold?1:0,label+' scoped disclosure only for reviewed core sessions');
+    let words;
+    if(shouldFold){
+     ok(!(await detail.evaluate(el=>el.open))&&!(await list.isVisible()),label+' full history is collapsed by default');
+     const brief=await hint.innerText();
+     ok(brief.includes('这里只说明本次作品')&&brief.includes('不评价自由解释或长期掌握'),label+' assessment boundary remains visible');
+     ok(brief.includes('工具')&&brief.includes('提交')||brief.includes('工具')&&brief.includes('填写')||brief.includes('工具')&&brief.includes('当前'),label+' mathematical work observation remains visible');
+     const before=await read();
+     await detail.locator('summary').click();ok(await list.isVisible(),label+' exact history is available after opening');
+     words=await hint.innerText();
+     await detail.locator('summary').click();ok(!(await list.isVisible()),label+' full history can be closed again');
+     assert.deepEqual(await read(),before,label+' disclosure does not alter learner records');
+    }else words=await hint.innerText();
     ok(/提交/.test(words)&&/工具|系统/.test(words),label+' submitted names and tool-generated construction have separate attribution');
     ok(!/你(?:额外|亲手|独立)(?:预测|计算|推导|归一化)/.test(words),label+' automatic predictions and displays are not invented learner operations');
     if(proof.estimate)ok(/范围|区间/.test(words)&&/自动/.test(words),label+' chosen interval and automatic midpoint classification remain distinct');
