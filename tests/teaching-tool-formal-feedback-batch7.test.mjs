@@ -1,5 +1,6 @@
 // #378 batch7: diagnostic submissions, not learner evidence.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
@@ -62,3 +63,5 @@ test('#378 batch7 equation feedback does not invent a prior trial',()=>{
   assert.doesNotMatch(note.observation,/试10|35，比26大/);
  }
 });
+
+test('#378 batch 7 exact cross-batch ledger membership',()=>assertBatchCoverage(7,specs.map(([id,index])=>id+':'+index)));

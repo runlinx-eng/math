@@ -1,6 +1,7 @@
 // #378: post-Check feedback from existing exact source proofs only.
 // Diagnostic current examples, not new learner history or evidence admissions.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
 import * as search from '../dist/learning/phase5/b14-model.js';
@@ -39,3 +40,5 @@ test('#378 batch2 covers exactly 28 distinct manifest positions',()=>{
  assert.equal(specs.length,28);assert.equal(new Set(specs.map(s=>s.id+':'+s.index)).size,28);
  for(const spec of specs)assert.ok(ISSUE341_FORMAL_MANIFEST.tasks.some(r=>r.sessionId===spec.id&&r.index===spec.index));
 });
+
+test('#378 batch 2 exact cross-batch ledger membership',()=>assertBatchCoverage(2,specs.map(s=>s.id+':'+s.index)));

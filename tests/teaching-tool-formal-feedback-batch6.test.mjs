@@ -1,5 +1,6 @@
 // #378 batch6 diagnostic examples, not learner evidence.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
@@ -40,3 +41,5 @@ for(const [sessionId,index,adapter,expected] of specs)test('#378 batch6 '+sessio
 test('#378 batch6 exact 11 distinct formal core positions',()=>{
  assert.equal(specs.length,11);assert.equal(new Set(specs.map(([id,i])=>id+':'+i)).size,11);
 });
+
+test('#378 batch 6 exact cross-batch ledger membership',()=>assertBatchCoverage(6,specs.map(([id,index])=>id+':'+index)));
