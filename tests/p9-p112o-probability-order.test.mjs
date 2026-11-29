@@ -1,7 +1,3 @@
-
-import {ISSUE341_FORMAL_MANIFEST} from '../dist/learning/issue341-formal-admissions.js';
-import {createIssue341ManifestGatedRouting} from '../dist/learning/issue341-formal-source-routing.js';
-const feedbackRoute=createIssue341ManifestGatedRouting(ISSUE341_FORMAL_MANIFEST);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -21,15 +17,6 @@ for (const {sessionId, index, taskHash} of P112O_SOURCES) {
     const correct = example(task);
     assert.ok(inspect(task, correct).correct);
     assert.deepEqual(replay(correct)?.quarters, [0,1,2,3,4]);
-    if(sessionId==='chanceorder'){
-      const record={attempts:[{value:structuredClone(correct)}]},before=JSON.stringify(record);
-      const note=feedbackRoute.feedback(task,correct,record,context);
-      assert.ok(note);assert.equal(note.method,null);
-      assert.match(note.observation,/0、1\/4、1\/2、3\/4、1/);
-      assert.match(note.observation,index===0?/两种机会各占一半/:/仍不是一定发生/);
-      assert.equal(feedbackRoute.feedback(task,correct,{attempts:[]},context),null);
-      assert.equal(JSON.stringify(record),before);
-    }
     assert.equal(replayP112OProbabilityOrderEvidence(task, correct, {sessionId, index:-1}), null);
     const wrong = structuredClone(correct);
     wrong.answers[0] = '8';

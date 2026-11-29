@@ -64,7 +64,7 @@ const changes=new Map([
   ["dist/learning/phase4/b02-view.js",["97b90a33f243c3d6c84908499f88edb3a2c129d484565cfd1ea032f9871d3c27","b8c9043aeac02a7eac43063eb458b3eccda493f36c7354ceba5e5900197d47b4"]],
   ["dist/learning/phase5/b35-view.js",["d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"]],
   ["dist/learning/phase5/b36-view.js",["ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"]],
-  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","ef368d7d88e86d742c677180a7cdd4a5f65ff0b590c133360d0b32729b25a3de"]]
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","c70be0e1d6cb905e7a5306072b31213e793d2cebdf04bdea0b3074b62d999326"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);

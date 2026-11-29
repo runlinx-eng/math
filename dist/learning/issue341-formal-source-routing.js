@@ -49,7 +49,7 @@ function coreSampleObservation({adapter,binding},proof){
   if(i===0)return {observation:'这次记录的 '+p.length+' 个点按时间连接：'+values+'。最后一个点表示 '+last[0]+' 时 '+last[1]+'℃。',connection:'从哪个点到哪个点温度下降？怎样从图上读出变化了多少度？'};
   if(i===1){
    const rate=(c[1]-b[1])/(c[0]-b[0]);
-   return {observation:'这次核对的 '+b[0]+' 时到 '+c[0]+' 时相隔 '+(c[0]-b[0])+' 小时，共升温 '+(c[1]-b[1])+'℃，每小时升温 '+rate+'℃；两次实测之间只能按直线估计。',connection:'为什么比较升温快慢时，不能只比总共升了多少度？'};
+   return {observation:'这次核对的 '+b[0]+' 时到 '+c[0]+' 时相隔 '+(c[0]-b[0])+' 小时，共升温 '+(c[1]-b[1])+'℃，每小时升温 '+rate+'℃；两次记录之间只能按直线估计。',connection:'为什么比较升温快慢时，不能只比总共升了多少度？'};
   }
   if(i===2&&proof.scales.length>=2)return {observation:'这次改变了纵轴刻度，但同一组记录仍然是 '+values+'；'+a[0]+' 时到 '+b[0]+' 时增加 '+(b[1]-a[1])+'℃。',connection:'纵轴刻度改变时，为什么线段看起来更陡或更平，实际温度变化却不变？'};
  }
