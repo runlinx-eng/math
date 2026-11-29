@@ -59,7 +59,9 @@ const changes=new Map([
   ["dist/learning/phase5/b29-view.js",["9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"]],
   ["dist/learning/phase5/b11-view.js",["76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"]],
   ["dist/learning/phase5/b07-view.js",["09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"]],
-  ["dist/learning/phase4/b03-view.js",["ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"]]
+  ["dist/learning/phase4/b03-view.js",["ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"]],
+  // #378: presentation-only additions in the original controller; all widgets and event handlers retained.
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","bfbaf68327b09fbff7c8941110aff57db7a7874619153143dccfebc465db142d"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);
