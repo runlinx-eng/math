@@ -25,7 +25,7 @@ const changes=new Map([
   // #378: B18 original-amount strips and submitted count comparison; original evidence sources remain pinned.
   [
     "dist/learning/phase5/b18-view.js",
-    ["65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","9fb709ba986566251520c03b26cd473e6816f6b97f8da2fa878b2f7b4c770ece"]
+    ["65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","5ff458bcd45b354334f8776bc683ca928eba03e23d8940489b4832d154ee3f9b"]
   ],
   // PR #411: actual operation guide and finite prediction overlay; historical task/control fixtures stay unchanged.
   [

@@ -146,11 +146,19 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
      ok(await page.locator('.b18-area-grid i').count()===cols*rows,label+' area grid preserves the actual form denominators and full units');
      const selected=await page.locator('.b18-area-grid i').evaluateAll(xs=>xs.filter(e=>e.style.backgroundColor==='rgb(201, 141, 85)').length);
      ok(selected===w.columns.length*w.rows.length,label+' actual row-column overlap has the correct number of cells');
+     const selection=page.locator('[data-b18-area-selection]');
+     ok(await selection.count()===1&&await selection.getAttribute('data-columns')===String(w.columns.length)&&await selection.getAttribute('data-rows')===String(w.rows.length),label+' area selection counts describe the actual rows and columns');
     }else if(w.denom){
      for(const row of['left','right'])ok(await page.locator(`[data-x="b18-op-shade"][data-row="${row}"][aria-pressed="true"]`).count()===w[row].length,label+' selected '+row+' pieces match saved identities');
      if(w.combined){ok(await page.locator('.b17-result-parts .filled').count()===(task.op==='+'?w.left.length+w.right.length:w.left.length-w.right.length),label+' combined display is generated from the selected quantities');
       if(['+','-'].includes(task.op)){ok(await page.locator('[data-b18-combined]').count()===1,label+' actual combined comparison');ok(await page.locator('[data-b18-result-piece="removed"]').count()===(task.op==='-'?w.right.length:0),label+' removed amount is shown separately');}}
      if(['+','-'].includes(task.op))ok(await page.locator('[data-b18-selected-counts]').count()===1,label+' live common-unit selection counts');
+     if(task.op==='/'){
+      const selection=page.locator('[data-b18-quotient-selection]'),packed=page.locator('[data-b18-quotient-packed]'),remainder=page.locator('[data-b18-quotient-remainder]');
+      ok(await selection.count()===1&&(await selection.innerText()).includes('原来的量已选 '+w.left.length+' 份，每组的量已选 '+w.right.length+' 份'),label+' quotient selection matches current pieces');
+      ok(await packed.count()===(w.fits||w.rest?1:0)&&await remainder.count()===(w.rest?1:0),label+' quotient packing and remainder follow actual accepted operations');
+      if(w.fits||w.rest)ok((await packed.innerText()).includes('已装 '+w.fits*w.right.length+' 小份，尚余 '+(w.left.length-w.fits*w.right.length)+' 小份'),label+' packing quantities follow accepted whole groups');
+     }
      if(task.op==='/'&&w.rest){const words=await page.locator('.b17-fit').innerText();ok(words.includes('还余 '+(w.left.length-w.fits*w.right.length)+' 小份')&&words.includes('每整组有 '+w.right.length+' 小份'),label+' remainder display keeps both piece counts');}
     }
    };
