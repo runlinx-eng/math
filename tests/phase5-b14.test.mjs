@@ -51,3 +51,18 @@ test('15 stage-3 factor search and forest positions record only accepted operati
  }
  assert.equal(count,15);
 });
+
+test('#378 four parity rules distinguish initial prediction and actual join from correctness',()=>{
+ for(const t of TASKS.parityrules){
+  const m=initial(t);assert.doesNotMatch(visual(t,m),/data-b14-parity-record/);
+  act(t,m,'b14-join');assert.equal(m.board.joined,false);
+  const done=example(t);m.prediction=done.board.first==='odd'?'even':'odd';act(t,m,'b14-predict');
+  assert.match(visual(t,m),/还没有把两边合起来观察/);
+  act(t,m,'b14-join');const raw=JSON.stringify(m),html=visual(t,m);
+  assert.equal(JSON.stringify(m),raw);assert.match(html,/不是最终检查结果/);assert.doesNotMatch(html,/还没有把两边/);
+  if(t.op==='+')assert.ok(html.includes('仍落单 '+((t.a%2+t.b%2)%2)+' 颗'));
+  assert.equal(inspect(t,m).correct,false);
+  m.answer=done.answer;m.reason=done.reason;assert.ok(inspect(t,m).correct);assert.ok(valid(t,JSON.parse(JSON.stringify(m))));
+  act(t,m,'b14-reset');assert.match(visual(t,m),/还没有把两边合起来观察/);assert.equal(inspect(t,m).correct,false);
+ }
+});

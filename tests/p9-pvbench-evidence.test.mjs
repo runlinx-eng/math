@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import fixture from './fixtures/p9-pvbench-cases.cjs';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import {LESSONS} from '../dist/learning/catalog.js';
 import {BRIDGES,sessionMeta,sessionTasks} from '../dist/learning/bridges.js';
 import {ensureB39Ready} from '../dist/learning/phase4/async-batches.js';
@@ -87,7 +88,7 @@ test('eleven reviewed native questions, six source nodes, complete hashes and no
    {...task,start:[0,0,0,0]},{...task,fixed:false}])assert.equal(pvbenchBinding(changed,c),null);
  }
  for(const [file,expected] of Object.entries(fixture.sourceHashes))
-  assert.equal(createHash('sha256').update(fs.readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),expected,file);
+  assert.equal(createHash('sha256').update(fs.readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),currentReviewedViewHash(file,expected),file);
 });
 
 test('all twenty-six nonfixed native tasks and eighteen associated benches remain isolated',()=>{

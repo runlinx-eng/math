@@ -45,3 +45,19 @@ test('B18 normalized numbers alone cannot replace the visual fraction division',
 test('B18 every constructed model replays, rejects forged boards and keeps prior history on reset',()=>{for(const t of Object.values(TASKS).flat().filter(t=>TYPES.has(t.type))){const m=example(t),n=structuredClone(m);n.board.fake=true;assert.equal(valid(t,n),false);const before=m.history.length;a(t,m,'reset');assert.ok(m.history.length>before);assert.ok(valid(t,m),t.prompt);assert.equal(inspect(t,m).correct,false,t.prompt);assert.equal(inspect(t,m).evidence.generalMasteryAssessed,false);}});
 test('B18 malformed histories and executable expressions are rejected without evaluation',()=>{const t=TASKS.splitfraction[0],m=initial(t);m.history=[{a:'unknown',f:{}}];assert.equal(valid(t,m),false);assert.equal(sumEquation('3/8=globalThis.x()+1/8',t,[1,2]),false);assert.equal(inverseEquation('Function("return 1")()*4=1/3',[1,12],[4,1],[1,3]),false);});
 test('B18 money uses familiar exact decimal notation without rounding away nonterminating quantities',()=>{assert.equal(quantity([198,5],'元'),'39.60');assert.equal(quantity([1,3],'元'),'1/3');assert.equal(quantity([99,5],'元'),'19.80');const v=visual(TASKS.portionoperator[2],example(TASKS.portionoperator[2]));assert.match(v,/39.60/);assert.match(v,/19.80/);});
+
+test('#378 eight stage-3 fraction sharing and trade positions show actual board state, not an answer or certification',()=>{
+ const targets=[['sharesmallpart',[0,1,2]],['fractiondividewords',[0,2]],['mixedexchange',[0,1,2]]];
+ for(const [id,indices] of targets)for(const i of indices){
+  const t=TASKS[id][i],m=initial(t),key=id+':'+i,share=t.type==='x-fracshare',tag=share?/data-b18-share-record/:/data-b18-trade-record/;
+  const check=()=>{const raw=JSON.stringify(m),html=visual(t,m),b=m.board;assert.equal(JSON.stringify(m),raw,key);
+   if(share&&b.factor){assert.match(html,tag);assert.ok(html.includes('尚未分出 '+b.owners.filter(x=>x<0).length+' 块'),key);for(let p=0;p<t.people;p++)assert.ok(html.includes('第'+(p+1)+'人 '+b.owners.filter(x=>x===p).length+' 块'),key);}
+   else if(!share&&b.started){assert.match(html,tag);assert.ok(html.includes((b.w*t.d+b.p)+' 个 1/'+t.d+'；已换单位 '+b.trades+' 次'),key);}
+   else assert.doesNotMatch(html,tag,key);return html;};
+  check();for(const step of solveSteps(t)){if(step.field)put(t,m,step.field,step.value);else act(t,m,step.action,step.data);check();}
+  assert.ok(inspect(t,m).correct,key);assert.ok(valid(t,JSON.parse(JSON.stringify(m))),key);
+  if(share){a(t,m,'person',{index:m.board.owners[0]});a(t,m,'give',{index:0});check();assert.equal(inspect(t,m).correct,false);a(t,m,'give',{index:0});check();assert.ok(inspect(t,m).correct,key);}
+  else{const before=m.board.w*t.d+m.board.p;if(m.board.w){a(t,m,'split');check();assert.equal(m.board.w*t.d+m.board.p,before);a(t,m,'merge');check();assert.equal(m.board.w*t.d+m.board.p,before);}}
+  assert.doesNotMatch(visual(t,initial(t)),tag);
+ }
+});

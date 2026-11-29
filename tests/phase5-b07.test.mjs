@@ -17,3 +17,19 @@ test('estimation preserves an inaccurate first guess, requires one marking per o
 test('pairing cannot reuse objects; zero is even and the two equal groups must sum to the total',()=>{const t=TASKS.parity[1],m=b.example(t);m.b=3;assert.ok(!b.inspect(t,m).correct);m.b=4;m.counts[2]=5;assert.ok(!b.inspect(t,m).correct);const z=b.example(TASKS.parity[2]);assert.ok(b.inspect(TASKS.parity[2],z).correct);z.kind='odd';assert.ok(!b.inspect(TASKS.parity[2],z).correct);});
 test('how many complete tens differs from the tens digit; simulated money keeps its unit',()=>{const t=TASKS.problems1000[0],m=b.example(t);m.packs=3;assert.ok(!b.inspect(t,m).correct);m.packs=23;assert.ok(b.inspect(t,m).correct);const q=TASKS.problems1000[1],a=b.example(q);a.parts=[4,0,7];assert.ok(!b.inspect(q,a).correct);});
 test('partial exchanges, saved forms and original question survive backup and displaced drafts',()=>{const s=fresh(),id='rename',a=freshLesson(id);a.view='task';a.index=1;a.models[1]=b.initial(TASKS[id][1]);b.act(TASKS[id][1],a.models[1],'pv-save');b.act(TASKS[id][1],a.models[1],'pv-swap',{kind:'down1'});s.lessons[id]=a;const q=addQuestion(s,'散颗多了，为什么总数没变？',{nodeId:LESSONS[id].topicId,scene:captureSession(a)});const copy=parseBackup(JSON.stringify(backup(s)),atlas);b.act(TASKS[id][1],copy.lessons[id].models[1],'pv-swap',{kind:'down1'});resumeQuestion(copy,q.id);assert.deepEqual(copy.lessons[id].models,a.models);assert.deepEqual(completionSummary(copy),{done:0,total:topicIds.length});assert.equal(copy.daily.questions[0].events.at(-1).displaced.record.models[1].u[1],3);});
+
+import {visual as pairVisual} from '../dist/learning/phase5/b07-view.js';
+test('#378 six stage-3 pairing positions expose actual pairs, remaining beads and undo, including zero',()=>{
+ for(const [id,indices] of [['parity',[0,1,2,3]],['evenhalves',[0,2]]])for(const i of indices){
+  const t=TASKS[id][i],m=b.initial(t),key=id+':'+i;
+  assert.equal(t.type,'x-pvpair',key);
+  const check=()=>{const raw=JSON.stringify(m),html=pairVisual(t,m);assert.equal(JSON.stringify(m),raw,key);assert.match(html,/data-b7-pair-record/);assert.ok(html.includes('当前已配 '+m.pairs.length+' 对，尚未配 '+(t.n-m.pairs.length*2)+' 颗'),key);return html;};
+  check();
+  if(t.n){b.act(t,m,'pv-pair',{index:0});assert.match(check(),/已选珠子 1/);b.act(t,m,'pv-pair',{index:0});assert.doesNotMatch(check(),/已选珠子/);}
+  for(let j=0;j+1<t.n;j+=2){b.act(t,m,'pv-pair',{index:j});b.act(t,m,'pv-pair',{index:j+1});check();}
+  const solved=b.example(t);for(const k of ['pairsCount','leftover','kind','a','b','counts'])m[k]=structuredClone(solved[k]);
+  assert.ok(b.inspect(t,m).correct,key);
+  if(m.pairs.length){b.act(t,m,'pv-unpair',{index:0});check();assert.equal(b.inspect(t,m).correct,false);b.act(t,m,'pv-pair',{index:0});b.act(t,m,'pv-pair',{index:1});check();}
+  assert.ok(b.valid(t,JSON.parse(JSON.stringify(m))),key);assert.ok(b.inspect(t,m).correct,key);
+ }
+});
