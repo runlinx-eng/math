@@ -68,3 +68,38 @@ test('teaching tool: eight core area-piece positions show only accepted part rec
   assert.ok(inspect(t,example(t)).correct,id+' original grading');
  }
 });
+
+test('#378 seventeen core geometry positions report actual selections and retain the original mathematical checks',()=>{
+ const groups=[['lperim',[0,1,2]],['rectsplit',[0,1,2]],['areaPerim',[0,1,2]],['circleArea',[0,1,2]],['prismFormulas',[1,2]],['netSurface',[0,1,2]]];
+ let count=0;
+ for(const [id,indices] of groups)for(const index of indices){
+  const t=TASKS[id][index],m=initial(t),key=id+':'+index;
+  const check=()=>{const raw=JSON.stringify(m),b=m.board,h=controls(t,m),v=visual(t,m);assert.equal(JSON.stringify(m),raw,key);
+   assert.match(h,/data-a30-construction-record/);assert.match(h,/不是检查结果/);
+   if(t.type==='x-a30-grid'&&t.mode==='edge')assert.ok(h.includes('当前已选 '+b.edges.length+' 段外边'),key);
+   if(t.type==='x-a30-grid'&&['partition','design'].includes(t.mode))assert.ok(h.includes('当前放下 '+b.rects.length+' 块长方形'),key);
+   if(t.type==='x-a30-compare')assert.ok(h.includes(b.rectangles?'当前图上：第一块 '+b.rectangles[0]+' × '+b.rectangles[1]:'还没有摆出两块'),key);
+   if(t.type==='x-a30-circle'){
+    assert.ok(h.includes(b.unrolled?'已展开圆周':'还没有展开圆周'),key);
+    if(t.kind==='stadium')for(let i=0;i<4;i++)assert.equal(v.includes('data-a30-marked-edge="'+i+'"'),b.edges.includes(i),key);
+   }
+   if(t.type==='x-a30-solid'){assert.ok(h.includes(b.turned?'已记录转动观察操作':'尚未记录转动观察操作'),key);if(t.requiredFaces?.length)assert.ok(h.includes('当前选择 '+b.selected.length+' 个面'),key);}
+   return h;
+  };
+  check();
+  for(const step of solveSteps(t)){if(step.field)put(t,m,step.field,step.value);else act(t,m,step.action==='turn-extra'?'a30-turn':step.action,step.data);check();}
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m)))&&inspect(t,m).correct,key);
+  if(t.type==='x-a30-grid'){
+   const mode=t.mode;if(mode==='edge'){go(t,m,'edge',m.board.edges[0]);check();assert.equal(inspect(t,m).correct,false,key);}
+   else{const n=m.board.rects.length;go(t,m,'undo');assert.equal(m.board.rects.length,n-1);check();assert.equal(inspect(t,m).correct,false,key);}
+  }
+  if(t.type==='x-a30-compare'){put(t,m,'w1',0);assert.match(check(),/尺寸输入已改变/);go(t,m,'build');assert.match(check(),/尺寸输入已改变/);assert.equal(inspect(t,m).correct,false,key);}
+  if(t.type==='x-a30-circle'){
+   if(t.kind==='stadium'){go(t,m,'edge',3);assert.match(check(),/内部接缝/);assert.equal(inspect(t,m).correct,false,key);go(t,m,'edge',3);check();}
+   go(t,m,'unroll');check();assert.equal(inspect(t,m).correct,false,key);
+  }
+  if(t.type==='x-a30-solid'&&t.requiredFaces?.length){const i=m.board.selected[0];go(t,m,'face',i);check();assert.equal(inspect(t,m).correct,false,key);}
+  assert.ok(valid(t,m),key);count++;
+ }
+ assert.equal(count,17);
+});
