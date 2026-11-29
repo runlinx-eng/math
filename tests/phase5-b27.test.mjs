@@ -26,3 +26,13 @@ test('cut requires a prediction, requested positions and a final choice',()=>{co
 test('changing a completed cut prediction invalidates earlier observations',()=>{const t=TASKS.prismslices[0],m=M.example(t);assert.ok(M.inspect(t,m).correct);M.act(t,m,'g27-predict',{index:'smaller'});assert.deepEqual(m.board.observations[0],[]);assert.equal(m.board.answers[0],null);assert.ok(!M.inspect(t,m).correct);});
 test('tampered state cannot manufacture successful spatial work',()=>{const t=TASKS.prismslices[0],m=M.initial(t,1);m.board.answers[0]='same';m.board.observations[0]=[1,3];assert.equal(M.valid(t,m),false);});
 test('unassessed free text is escaped in the rendered controls',()=>{const t=TASKS.prismslices[0],m=M.example(t);m.prose='<img src=x onerror=alert(1)>';assert.ok(!V.render(t,m).includes('<img src=x'));assert.equal(M.inspect(t,m).evidence.freeTextMeaningAssessed,false);assert.equal(M.inspect(t,m).evidence.physicalManipulationAssessed,false);assert.equal(M.inspect(t,m).evidence.generalMasteryAssessed,false);});
+
+test('#378 three solid-picture positions retain first and current choices and only actual observations',()=>{
+ for(const t of TASKS.solidpictures){const m=M.initial(t,1),check=()=>{const raw=JSON.stringify(m),html=V.controls(t,m);assert.equal(JSON.stringify(m),raw);assert.match(html,/data-g27-sort-record/);return html;};
+  assert.match(check(),/尚未选择/);M.act(t,m,'g27-show');assert.equal(m.board.revealed.length,0);
+  const wrong=t.bins.find(b=>b.id!==t.cards[0].answer);M.act(t,m,'g27-choose',{index:wrong.id});M.act(t,m,'g27-show');assert.match(check(),/已打开观察/);assert.equal(M.inspect(t,m).correct,false);
+  for(const step of M.solveSteps(t)){if(step.field){m[step.field]=step.value;M.field(t,m,step.field);}else M.act(t,m,step.action==='turn-extra'?'g27-turn':step.action,step.data);check();}
+  assert.ok(M.valid(t,JSON.parse(JSON.stringify(m)))&&M.inspect(t,m).correct);assert.ok(check().includes('第一次猜 '+wrong.label));
+  M.act(t,m,'g27-card',{index:0});M.act(t,m,'g27-choose',{index:wrong.id});assert.ok(!m.board.revealed.includes(0));assert.match(check(),/尚未打开观察/);assert.equal(M.inspect(t,m).correct,false);
+ }
+});
