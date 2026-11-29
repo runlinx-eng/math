@@ -466,8 +466,8 @@ function crossCourseThinkingFeedback(task,model,record,context,attempts){
 }
 
 export function thinkingFeedback(task,model,record,context={}){
-  // The pre-existing grid observation is context-free and remains outside the
-  // strict source-bound adapters. Its original grading and snapshot gate stay.
+  // The grid observation describes only the current checked representation.
+  // It stays outside the strict source-bound adapters and emits no MP label.
   if((task?.type!=='grid'&&!isEvidenceContext(context))||!latestSubmissionMatches(model,record))return null;
   const attempts=record.attempts;
   const crossCourse=crossCourseThinkingFeedback(task,model,record,context,attempts);
@@ -1998,16 +1998,13 @@ export function thinkingFeedback(task,model,record,context={}){
   // independently explained the equivalence or mastered a thinking ability.
   if(task?.type==='grid'){
     if(!validTask(task,model)||!inspectTask(task,model).correct)return null;
-    const method=task.reverse?
-      {nodeId:'mt_CUmjcE7W6c',label:'连接分数、小数与百分数的表示',code:'ccss-math:MP.2'}:
-      {nodeId:'mt_EBYGhd8X3x',label:'连接不同表示方式',code:'ccss-math:MP.2'};
     const count=model.selected.length;
     return {
       title:'这次作品中的思考线索',
       observation:`你提交的百格涂了 ${count} 格，并写出小数 ${model.decimal}；检查显示它们表示同一个量。`,
       connection:'试着用自己的话说明：为什么换了表示方法，量没有变？你可以再用另一个分数试一试。',
       detail:['这里只确认当前作品的对应关系；没有自动判断你的自由解释，也不代表已经掌握这种思考方法。'],
-      method
+      method:null
     };
   }
   if(task?.type==='x-fracrename'){

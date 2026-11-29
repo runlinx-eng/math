@@ -74,9 +74,14 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    if(e.freeTextFields.length)leads.push('free-explanation-not-automatically-graded');
    if(e.evidenceLevel==='C')leads.push('final-result-only-in-current-audit');
    if(e.evidenceLevel==='E')leads.push('unverified-history-or-owner-in-current-audit');
-   // This pre-existing observation is an explicit exception in thinking-feedback.js,
-   // not an approved source-bound adapter. Keep it distinct from manifest A.
-   if(t.type==='grid')leads.push('legacy-context-free-grid-method-label');
+   // Grid source labels must not be inferred from the widget type. Exercise
+   // the checked-result branch with a diagnostic fixture, not learner evidence.
+   if(t.type==='grid'){
+    const note=actual.feedback(t,done,{attempts:[{value:structuredClone(done)}]},context);
+    assert.ok(note&&note.method===null,'grid observation remains untagged');
+    assert.ok(note.observation.includes(`${done.selected.length} 格`),'grid observation still describes the checked work');
+    leads.push('grid-result-observation-no-source-tag');
+   }
    rows.push({...base,currentEvidenceLevel:e.evidenceLevel,currentEvidenceReason:e.evidenceReason,currentLegacyReplayVerified:e.replayVerified,currentFormalBinding:!!e.currentFormalBinding,sourceThinkingCode:e.sourceThinkingCode,guide:guide?{summary:guide.summary,question:guide.question}:null,guideRequiresExactSource:true,negativeFeedbackGatesPassed:true,ungradedFreeText:e.freeTextFields,leads});
   }catch(err){const error=String(err?.message??err);errors.push({key:row.key,error});rows.push({...base,error,leads:['source-or-gate-error']});}
  }
@@ -89,7 +94,7 @@ test('#378 core thinking review uses exact source admissions and rejects missing
  writeFileSync(new URL('review-leads.json',out),JSON.stringify(rows.filter(r=>r.leads.length),null,2)+'\n');
  console.log('TEACHING_TOOL_CORE_THINKING_REVIEW '+JSON.stringify(summary));
  console.log('TEACHING_TOOL_CORE_THINKING_ERRORS '+JSON.stringify(errors));
- console.log('TEACHING_TOOL_CORE_THINKING_LEGACY_GRID '+JSON.stringify(rows.filter(r=>r.leads.includes('legacy-context-free-grid-method-label')).map(r=>({key:r.key,nodeId:r.nodeId,historicalAdmission:r.historicalAdmission,sourceThinkingCode:r.sourceThinkingCode}))));
+ console.log('TEACHING_TOOL_CORE_THINKING_LEGACY_GRID '+JSON.stringify(rows.filter(r=>r.leads.includes('grid-result-observation-no-source-tag')).map(r=>({key:r.key,nodeId:r.nodeId,historicalAdmission:r.historicalAdmission,sourceThinkingCode:r.sourceThinkingCode}))));
  assert.deepEqual(errors,[],'exact source or current submission gate errors');
  assert.equal(rows.length,400);assert.equal(summary.negativeFeedbackGatesPassed,400);
  assert.equal(Object.values(levels).reduce((a,b)=>a+b,0),400);

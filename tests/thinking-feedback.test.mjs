@@ -107,11 +107,9 @@ test('P9 emitted thinking source IDs and practice codes belong to the pinned 50-
   assert.equal(source.groups.length,8);
   assert.equal(source.groups.reduce((sum,g)=>sum+g.nodes.length,0)+source.untagged.length,50);
   const byId=new Map(source.groups.flatMap(g=>g.nodes.map(n=>[n.id,{n,code:g.code}])));
-  const {TASKS,exampleModel}=await import('../dist/learning/tasks.js');
-  const grid=Object.values(TASKS).flat().find(t=>t.type==='grid'&&!t.reverse);
-  assert.ok(grid,'retain a real MP.2 representation observation in the source-map regression');
+  // A correct hundred-grid result is not a Check in the represent/viewlinks
+  // source lessons. The separate regression below verifies its factual note.
   const cases=[
-    [grid,exampleModel(grid),{}],
     ...[
       ['show38',2],['because38',1],['because38',2],['argument38',0],['argument38',2],
       ['argument38',3],['argument38',4]
@@ -287,4 +285,24 @@ test('MP.5 calculator method needs actual calculator-run event at each of two na
                           ['mt_d-WZC2OyMB','ccss-math:MP.5']]){
     assert.equal(source.groups.find(g=>g.code===code)?.nodes.some(n=>n.id===id),true);
   }
+});
+
+// #378: keep all four original grid representations and the latest-Check gate.
+test('core grid feedback describes the submitted quantity without borrowing a practice source label',async()=>{
+ const {TASKS,exampleModel,defaultModel,inspect}=await import('../dist/learning/tasks.js');
+ const cases=Object.entries(TASKS).flatMap(([sessionId,tasks])=>tasks.flatMap((t,index)=>t.type==='grid'?[{t,sessionId,index}]:[]));
+ assert.deepEqual(cases.map(c=>`${c.sessionId}:${c.index}`).sort(),['decimal:0','decimal:1','decimal:2','quarters:0']);
+ for(const {t,sessionId,index} of cases){
+  const m=exampleModel(t),draft=defaultModel(t),record={attempts:[attempt(m)],support:false};
+  assert.equal(inspect(t,m).correct,true);
+  for(const context of [{sessionId,index},{},{sessionId:'represent',index:0},{sessionId:'viewlinks',index:1}]){
+   const note=thinkingFeedback(t,m,record,context);
+   assert.ok(note);assert.equal(note.method,null);
+   assert.ok(note.observation.includes(`${m.selected.length} 格`)&&note.observation.includes(m.decimal));
+   assert.match(note.detail.join(' '),/没有自动判断你的自由解释/);
+   assert.equal(thinkingFeedback(t,m,null,context),null);
+   assert.equal(thinkingFeedback(t,draft,record,context),null);
+   assert.equal(thinkingFeedback(t,draft,{attempts:[attempt(draft)]},context),null);
+  }
+ }
 });
