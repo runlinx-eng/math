@@ -104,6 +104,34 @@ const receipts=[
   }
 ];
 
+// Snapshot of reviewed batches at main 2015fcdb, not a claim of fresh browser
+// execution, exhaustive learning paths, migration approval or human acceptance.
+// Historical real-control receipts remain an independent, stronger evidence category.
+// Each selector is constrained to the runtime stage3-main inventory and an expected count.
+const reviewSnapshot='2015fcdb3117d872b52243ae56ff1fe37b092f90';
+const typeIn=(r,...types)=>types.includes(r.type);
+const keys=(...groups)=>new Set(groups.flatMap(([id,indices])=>indices.map(i=>'native:'+id+':'+i)));
+const selects=set=>r=>set.has(r.key);
+const batches=[
+ {pr:413,head:'16635845890f1cb70f92904132542d76aba2f56f',run:46246841588,expected:11,select:r=>r.type==='x-fractioncase'&&['+','-'].includes(r.op)},
+ {pr:418,head:'a97bab7e7d113c4273c5c55d99efdc0c3b2514c4',run:46241583913,expected:30,select:r=>typeIn(r,'x-r37-steps','x-r37-pair')},
+ {pr:419,head:'0ef6632d2e2c7b3ef04319e628a87384debd00a3',run:46242537760,expected:22,select:r=>typeIn(r,'x-fdpboard','x-fracorder')},
+ {pr:420,head:'66a383c6b5246978dffad2cf95d2f47423d57553',run:46245294414,expected:11,select:r=>r.type==='x-divtable'},
+ {pr:421,head:'31a7a546637c3510d66eb397542164c12a016edd',run:46246884026,expected:12,select:r=>typeIn(r,'x-p24-grid','x-p24-read')},
+ {pr:422,head:'6e22b555706859de2075e4c285fe7b73db60834b',run:46247759034,expected:9,select:r=>r.type==='x-scalechain'},
+ {pr:423,head:'e54f70d61b7e30562705629f41d7e868cd4b069c',run:46251263660,expected:31,select:r=>r.type==='x-fractioncase'&&['*','/'].includes(r.op)||typeIn(r,'x-a30-pieces','x-s23-symmetry','x-s23-circle')},
+ {pr:426,head:'16a0ff672bea1ca4becceef24155a983b03a8d09',run:46250781306,expected:36,select:selects(keys(
+  ['decimalscale',[0,1,2]],['decimalplaces',[0,1,2]],['decimalwords',[0,2]],['shifttens',[0,1,2,3]],['shiftfine',[0,1,2]],
+  ['factorlab',[1,2,3,4,5]],['primetest',[0,1,2]],['factoruse',[0,1,2]],['primeforest',[0,1,2,3]],['estimatecheck',[0,1,2]],['decimalestimate',[0,1,2]]
+ ))}
+];
+// Both constituent PRs passed individually; this combined HEAD was not yet merged
+// when the snapshot was recorded. Do not classify these positions as merged reviewed.
+const pendingBatch={pr:427,includes:[427,428],head:'4dbf4066ce600fc6dd8bf4568cb742f2364e5406',run:46253343889,expected:33,select:selects(keys(
+ ['practicalmeasure',[1,2,3,4]],['temperaturechange',[0,1,2,3,4]],['roughmoney',[0,1,2]],['budgetchoices',[0,1,2,3]],['pctCalculate37',[1]],
+ ['negativefirst',[0,1,2]],['negativecontext',[0,1,2]],['decimalsum',[0,1,2,3,4]],['storylarger',[0,1,2,3,4]]
+))};
+
 test('stage-3 core template review ledger: exact registered positions and independent historical browser receipts',async()=>{
  const [{LESSONS},{TASKS,PRACTICE},{BRIDGES},{ensureB39Ready}]=await Promise.all([
   import('../dist/learning/catalog.js'),import('../dist/learning/tasks.js'),
@@ -126,32 +154,53 @@ test('stage-3 core template review ledger: exact registered positions and indepe
   }
  }
  assert.equal(seen.size,68);
- // In-progress branches are review leads only; never count them as passing.
- const pending=r=>r.type==='x-fractioncase'&&['+','-'].includes(r.op)?413:null;
+ // The historical evidence and newer merged review contracts are deliberately separate.
+ const reviewed=new Map();
+ for(const batch of batches){
+  assert.match(batch.head,/^[a-f0-9]{40}$/);
+  const positions=core.filter(batch.select);
+  assert.equal(positions.length,batch.expected,'Core scope for PR #'+batch.pr);
+  for(const r of positions){
+   assert.ok(!seen.has(r.key)&&!reviewed.has(r.key),'Do not count the same core position twice: '+r.key);
+   reviewed.set(r.key,batch.pr);
+  }
+ }
+ // #423 actually tests 34 native positions, including three lower/other-stage
+ // fraction-area positions. Do not promote them into the stage-3 core count.
+ const outside423=inv.native.filter(r=>/^native:fractionarea:[012]$/.test(r.key));
+ assert.equal(outside423.length,3);
+ assert.ok(outside423.every(r=>r.scope!=='stage3-main'));
+ assert.equal(reviewed.size,162);
+ const pendingRows=core.filter(pendingBatch.select);
+ assert.equal(pendingRows.length,pendingBatch.expected);
+ const pendingKeys=pendingRows.map(r=>r.key),pendingSet=new Set(pendingKeys);
+ for(const key of pendingKeys)assert.ok(!seen.has(key)&&!reviewed.has(key),'Pending candidate already accounted for: '+key);
  const groups=new Map();
  for(const r of core){
   const k=r.type+' | '+r.op+' | '+r.mode;
-  const g=groups.get(k)||{type:r.type,op:r.op,mode:r.mode,total:0,historicalRealControls:0,pendingCandidates:0,remainingKeys:[]};
+  const g=groups.get(k)||{type:r.type,op:r.op,mode:r.mode,total:0,historicalRealControls:0,mergedReviewed:0,pendingCandidates:0,remainingKeys:[]};
   g.total++;
   if(seen.has(r.key))g.historicalRealControls++;
-  else if(pending(r))g.pendingCandidates++;
+  else if(reviewed.has(r.key))g.mergedReviewed++;
+  else if(pendingSet.has(r.key))g.pendingCandidates++;
   else g.remainingKeys.push(r.key);
   groups.set(k,g);
  }
  const rows=[...groups.values()].sort((a,b)=>b.remainingKeys.length-a.remainingKeys.length||a.type.localeCompare(b.type)||a.op.localeCompare(b.op)||a.mode.localeCompare(b.mode));
- const historicalRealControls=rows.reduce((n,g)=>n+g.historicalRealControls,0),pendingCandidates=rows.reduce((n,g)=>n+g.pendingCandidates,0),remaining=rows.reduce((n,g)=>n+g.remainingKeys.length,0);
+ const historicalRealControls=rows.reduce((n,g)=>n+g.historicalRealControls,0),mergedReviewed=rows.reduce((n,g)=>n+g.mergedReviewed,0),pendingCandidates=rows.reduce((n,g)=>n+g.pendingCandidates,0),remaining=rows.reduce((n,g)=>n+g.remainingKeys.length,0);
  assert.equal(historicalRealControls,seen.size);
- assert.equal(historicalRealControls+pendingCandidates+remaining,core.length);
- const pendingKeys=core.filter(r=>!seen.has(r.key)&&pending(r)).map(r=>r.key);
+ assert.equal(mergedReviewed,reviewed.size);
+ assert.equal(historicalRealControls+mergedReviewed+pendingCandidates+remaining,core.length);
  const remainingKeys=rows.flatMap(r=>r.remainingKeys);
- const partition=[...seen.keys(),...pendingKeys,...remainingKeys];
+ const partition=[...seen.keys(),...reviewed.keys(),...pendingKeys,...remainingKeys];
  assert.equal(pendingKeys.length,pendingCandidates);
  assert.equal(remainingKeys.length,remaining);
- assert.equal(new Set(partition).size,core.length,'Evidence, pending and review queue must be disjoint');
+ assert.equal(remaining,137);
+ assert.equal(new Set(partition).size,core.length,'Evidence, merged review, pending and review queue must be disjoint');
  assert.deepEqual([...partition].sort(),[...byKey.keys()].sort(),'Every registered core position belongs to exactly one ledger category');
  console.log('TEACHING_TOOL_CORE_QUEUE_SUMMARY '+JSON.stringify(rows.filter(r=>r.remainingKeys.length).map(({type,op,mode,remainingKeys})=>({type,op,mode,remaining:remainingKeys.length,firstKeys:remainingKeys.slice(0,3)}))));
  const dotScope=inv.native.filter(r=>r.type==='x-dotdraw'||r.type==='x-graphcompare'&&r.mode==='distributions').map(r=>({key:r.key,scope:r.scope}));
- console.log('TEACHING_TOOL_CORE_LEDGER '+JSON.stringify({counts:inv.counts,core:core.length,historicalRealControls,pendingCandidates,remainingWithoutListedReceiptOrPendingCandidate:remaining,manualVerified:false,receipts:receipts.map(({keys,...r})=>r),dotScope}));
+ console.log('TEACHING_TOOL_CORE_LEDGER '+JSON.stringify({snapshotMain:reviewSnapshot,counts:inv.counts,core:core.length,historicalRealControls,mergedReviewed,pendingCandidates,remainingWithoutListedReceiptOrPendingCandidate:remaining,manualVerified:false,receipts:receipts.map(({keys,...r})=>r),mergedBatches:batches.map(({select,...r})=>r),pendingBatch:{...pendingBatch,select:undefined},excludedFrom423Core:outside423.map(r=>({key:r.key,scope:r.scope})),dotScope}));
  console.log('TEACHING_TOOL_CORE_REVIEW_QUEUE '+JSON.stringify(rows));
  // Sorting is a review priority lead, not approval to change any mathematical model.
 });
