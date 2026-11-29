@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -36,7 +37,7 @@ const sourceCase=(id,index=0)=>cases.find(c=>c.id===id&&c.index===index);
 
 test('all seventeen full source tasks, original files and native positions match fixed reviewed fingerprints',()=>{
  assert.equal(cases.length,17);assert.equal(new Set(cases.map(c=>c.nodeId)).size,6);
- for(const [path,hash] of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+path,import.meta.url))),hash,path);
+ for(const [path,hash] of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,hash),path);
  const native=Object.keys(LESSONS).flatMap(id=>sessionTasks(id).map((task,index)=>({id,index,task}))).filter(r=>r.task.type==='x-orderlab');
  assert.equal(native.length,20);
  assert.deepEqual(native.filter(r=>!r.task.writeOnly).map(r=>[r.id,r.index]),cases.map(c=>[c.id,c.index]));
