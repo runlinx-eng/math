@@ -1444,7 +1444,8 @@ export function thinkingFeedback(task,model,record,context={}){
       const ending=step.mode==='off'?'从本轮整体减去这部分，留下':step.mode==='add'?'把这部分加回本轮整体，得到':'把取出的量作为本轮结果，得到';
       const relation=step.decimalRequired?`你填写的 ${step.submitted.decimal} 倍与题目的 ${step.percent}%（${step.ratio.join('/')}）等值。`:
         `本轮按题目取整体的 ${step.ratio.join('/')}。`;
-      return `第 ${index+1} 轮以 ${name(step.before)}${unit} 为整体，平均分成 ${step.denominator} 份，每份 ${name(step.pieceValue)}${unit}。你选了 ${step.selectedCount} 份，取出 ${name(step.amount)}${unit}；${ending} ${name(step.result)}${unit}。${relation}`;
+      const partition=step.selectedCount>step.denominator?`工具显示多个同样大的整体，每个整体平均分成 ${step.denominator} 份`:`平均分成 ${step.denominator} 份`;
+      return `第 ${index+1} 轮以 ${name(step.before)}${unit} 为整体，${partition}，每份 ${name(step.pieceValue)}${unit}。你选了 ${step.selectedCount} 份，取出 ${name(step.amount)}${unit}；${ending} ${name(step.result)}${unit}。${relation}`;
     });
     const detail=['框和等分格由工具显示；这里只核对保留的选份、数量记录与当前提交，不判断独立作图、建模或长期掌握。'];
     if(attempts.slice(0,-1).some(a=>replayScaleChainEvidence(task,a.value)===null))detail.unshift('你修改后又试了一次。');
@@ -1452,8 +1453,13 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.failedRequests.length)detail.push(`记录保留了 ${proof.failedRequests.length} 次未成功的请求；这些请求没有被当成成功完成的一轮，后来的纠正仍能核对。`);
     if(proof.resets.length)detail.push('重做前的操作和最初填写仍保留；上面的各轮对应当前留下的结果。');
     if(proof.stages.length>1)detail.push('后一轮使用前一轮留下的结果作为新整体，不能直接沿用最初的整体。');
-    return {title:'这次作品中的思考线索',observation:observations.join(' '),
-      connection:'选出的部分与最后的结果有什么不同？用每小份的量，说明这一轮的整体和取量关系。',detail,method:null};
+    const first=proof.stages[0];
+    const connection=proof.stages.length>1?'每一轮以哪个量为整体？减去、增加和直接取量时，取出的量与本轮结果分别怎样对应？为什么下一轮要用上一轮的结果作为新整体？':
+      first.mode==='off'?'这次取出的是减少的量。怎样从本轮整体和取出的量求出剩下的量？':
+      first.mode==='add'?'这次取出的是增加的量。怎样从本轮整体和增加的量求出最后的量？':
+      first.selectedCount>first.denominator?'一个整体只有这么多小份，为什么这次可以取出更多份？每个整体的大小有没有变？':
+      '直接取量时，取出的量就是本轮结果。怎样用每小份的量和选中的份数说明这个结果？';
+    return {title:'这次作品中的思考线索',observation:observations.join(' '),connection,detail,method:null};
   }
   if(task?.type==='x-mixedaxis'){
     const source=mixedAxisBinding(task,context);if(!source)return null;
