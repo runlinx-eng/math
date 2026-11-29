@@ -70,8 +70,8 @@ export class SpatialScene {
     if(this.cylinderMap){this.nodeMesh.material.fog=false;this.nodeMesh.frustumCulled=false;this.cylinderVisuals=createCylinderVisuals(THREE,space,this.nodeList);this.scene.add(this.cylinderVisuals.group);this.cylinderVisuals.thinkingMesh.userData.kind='nodes';this.pickables.push(this.cylinderVisuals.thinkingMesh);}
     // Tier 3: a clear double-ring light. Tier 2: only a quiet thin ring.
     // Neither ring changes coordinates, name labels or pointer hit targets.
-    this.progressMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(1,.14,6,32),new THREE.MeshBasicMaterial({color:0x58c49b,transparent:true,opacity:.98,depthTest:false,depthWrite:false}),this.nodeList.length);
-    this.evidenceMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(1,.22,6,32),new THREE.MeshBasicMaterial({color:0x87b7a5,transparent:true,opacity:.43,depthTest:false,depthWrite:false}),this.nodeList.length);
+    this.progressMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(1,this.cylinderMap?.10:.14,6,32),new THREE.MeshBasicMaterial({color:0x58c49b,transparent:true,opacity:.98,depthTest:false,depthWrite:false,fog:!this.cylinderMap}),this.nodeList.length);
+    this.evidenceMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(1,this.cylinderMap?.085:.22,6,32),new THREE.MeshBasicMaterial({color:this.cylinderMap?0xffffff:0x87b7a5,transparent:true,opacity:this.cylinderMap?.78:.43,depthTest:false,depthWrite:false,fog:!this.cylinderMap}),this.nodeList.length);
     this.progressMesh.renderOrder=3;this.evidenceMesh.renderOrder=2;
     this.scene.add(this.progressMesh,this.evidenceMesh);
     if(this.network){
@@ -546,6 +546,8 @@ export class SpatialScene {
   }
   globalScale(){return this.height*this.camera.zoom/(2*this.camera.position.distanceTo(this.controls.target)*Math.tan(Math.PI/9));}
   nodeScreenRadius(key){const i=this.nodeList.findIndex(n=>n.key===key);if(i<0||!this.global)return null;const matrix=new THREE.Matrix4();(this.cylinderMap&&this.space.cylinderById.get(this.nodeList[i].id)?.thinking?this.cylinderVisuals.thinkingMesh:this.nodeMesh).getMatrixAt(i,matrix);return new THREE.Vector3().setFromMatrixScale(matrix).x*this.globalScale();}
+  // Read the rendered instance scales; this is visual only, not a hit radius.
+  progressOuterRadius(key){const i=this.nodeList.findIndex(n=>n.key===key);if(i<0)return 0;return Math.max(...[this.progressMesh,this.evidenceMesh].map(mesh=>{const a=mesh.instanceMatrix.array,j=i*16;return Math.hypot(a[j],a[j+1],a[j+2])*(1+mesh.geometry.parameters.tube);}));}
   completionMarkerVisible(key){const i=this.nodeList.findIndex(n=>n.key===key);if(i<0)return false;const matrix=new THREE.Matrix4();this.progressMesh.getMatrixAt(i,matrix);return new THREE.Vector3().setFromMatrixScale(matrix).x>0;}
   wholeMapVisible(){const {top,bottom}=this.globalInsets();return this.nodeList.filter(n=>this.canLocate(n)).every(n=>{const p=this.project(n.position);return p.visible&&p.x>24&&p.x<this.width-110&&p.y>top-8&&p.y<this.height-bottom+8;});}
   recoverUnreadableSavedCamera(){
@@ -665,15 +667,17 @@ export class SpatialScene {
         size=radius/pixelsPerUnit;if(!dim&&(inspection||(!selected&&!this.hoverMapKey&&!this.hoverThemeId&&!this.guideFocus)))color.lerp(new THREE.Color(0xffffff),inspection?.36:.035);
       }
       transform.position.copy(V(o.position));transform.quaternion.copy(this.camera.quaternion);transform.scale.setScalar((this.relationshipMap?size:this.global?(o.key===this.selected||o.key===this.previewKey?size+3*cap:size):(this.related?.has(o.key)&&selected?.kind==='node'?size+1:size))*level);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);this.nodeMesh.setColorAt(i,color);
-      if(cp){const cv=this.cylinderVisuals;cv.thinkingMesh.setColorAt(i,color);if(cp.thinking){cv.thinkingMesh.setMatrixAt(i,transform.matrix);transform.scale.setScalar(0);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);}else{transform.scale.setScalar(0);transform.updateMatrix();cv.thinkingMesh.setMatrixAt(i,transform.matrix);}transform.scale.setScalar(size*level*3.05);transform.updateMatrix();cv.glowMesh.setMatrixAt(i,transform.matrix);cv.glowMesh.setColorAt(i,color);const spineVisible=this.cylinderOptions.spines&&this.space.cylinderSpineIds.has(o.id)&&(entryPreview?entryPreview.nodeIds.has(o.id):!selected||selected.kind==='theme'&&o.themeId===selected.id||selected.kind==='node'&&(o.key===this.selected||this.related?.has(o.key)))&&(!this.hoverThemeId||o.themeId===this.hoverThemeId)&&(!this.cylinderThemeFilter||!!selected||o.themeId===this.cylinderThemeFilter)&&(this.gradeStageId==='all'||this.gradeStageIds.has(o.id));transform.scale.setScalar(spineVisible?(size+2.35/pixelsPerUnit)*level:0);transform.updateMatrix();cv.milestoneMesh.setMatrixAt(i,transform.matrix);cv.milestoneMesh.setColorAt(i,color);}
+      if(cp){const cv=this.cylinderVisuals;cv.thinkingMesh.setColorAt(i,color);if(cp.thinking){cv.thinkingMesh.setMatrixAt(i,transform.matrix);transform.scale.setScalar(0);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);}else{transform.scale.setScalar(0);transform.updateMatrix();cv.thinkingMesh.setMatrixAt(i,transform.matrix);}transform.scale.setScalar(size*level*3.05);transform.updateMatrix();cv.glowMesh.setMatrixAt(i,transform.matrix);cv.glowMesh.setColorAt(i,color);const spineVisible=this.cylinderOptions.spines&&this.space.cylinderSpineIds.has(o.id)&&(entryPreview?entryPreview.nodeIds.has(o.id):!selected||selected.kind==='theme'&&o.themeId===selected.id||selected.kind==='node'&&(o.key===this.selected||this.related?.has(o.key)))&&(!this.hoverThemeId||o.themeId===this.hoverThemeId)&&(!this.cylinderThemeFilter||!!selected||o.themeId===this.cylinderThemeFilter)&&(this.gradeStageId==='all'||this.gradeStageIds.has(o.id));transform.scale.setScalar(spineVisible?size*level:0);transform.updateMatrix();cv.milestoneMesh.setMatrixAt(i,transform.matrix);cv.milestoneMesh.setColorAt(i,paper);}
       transform.quaternion.copy(this.camera.quaternion);
-      const tier=s.tier||1,ringSize=size+(this.relationshipMap?2.8/pixelsPerUnit:1.6*cap),lit=tier===3&&match&&visible,working=tier===2&&match&&visible;
+      const tier=s.tier||1,ringSize=size+(this.cylinderMap?2.4/pixelsPerUnit:this.relationshipMap?2.8/pixelsPerUnit:1.6*cap),lit=tier===3&&match&&visible,working=tier===2&&match&&visible;
       transform.scale.setScalar(lit?ringSize*level:0);transform.updateMatrix();this.progressMesh.setMatrixAt(i,transform.matrix);
-      // Reuse the second instanced torus as a soft outer glow (tier 3) or a
-      // muted progress ring (tier 2); no new particles or scene traversal.
-      transform.scale.setScalar(lit?ringSize*1.14*level:working?(size+(this.relationshipMap?1.5/pixelsPerUnit:.8*cap))*level:0);
+      // V54: separate the actual painted radial bands in screen pixels.
+      // A single working ring uses the same inner position; no new tiers.
+      const outerSize=this.cylinderMap?size+6/pixelsPerUnit:ringSize*1.14;
+      const workingSize=this.cylinderMap?ringSize:size+(this.relationshipMap?1.5/pixelsPerUnit:.8*cap);
+      transform.scale.setScalar(lit?outerSize*level:working?workingSize*level:0);
       transform.updateMatrix();this.evidenceMesh.setMatrixAt(i,transform.matrix);
-      this.evidenceMesh.setColorAt(i,lit?new THREE.Color(0x61ad86):new THREE.Color(0x9aab9d));
+      this.evidenceMesh.setColorAt(i,lit?new THREE.Color(this.cylinderMap?0x58c49b:0x61ad86):new THREE.Color(0x9aab9d));
       if(this.network){
         transform.position.copy(V(o.position)).add(new THREE.Vector3(8*cap,8*cap,0).applyQuaternion(this.camera.quaternion));transform.quaternion.copy(this.camera.quaternion);
         // A saved activity is a record, not a different kind of knowledge node.
@@ -917,7 +921,7 @@ export class SpatialScene {
     candidates.sort((a,b)=>b.priority-a.priority||a.p.distance-b.p.distance);const rects=[...(this.exclusions||[])],tethers=[];let nodes=0;
     // Reserve precise point centers even when their labels cannot fit.
     const markers=pointMode?this.nodeList.filter(o=>primary?(o.key===primary.key||this.hoverRelatedKeys.has(o.key)||this.related?.has(o.key)):candidates.some(c=>c.object===o)).map(o=>{
-      const p=this.project(o.position),r=o.key===primary?.key?10:7;
+      const p=this.project(o.position),progressRadius=this.progressOuterRadius(o.key)*scale,r=o.key===primary?.key?Math.max(10,progressRadius,this.halo.visible?this.halo.scale.x*(1+this.halo.geometry.parameters.tube)*scale:0):Math.max(7,progressRadius);
       return p.visible?{x:p.x-r,y:p.y-r,w:r*2,h:r*2}:null;
     }).filter(Boolean):[];
     for(const c of candidates){const {object:o,el,p}=c,limit=this.relationshipMap&&hoverObject?.kind==='node'?12:this.relationshipMap&&selected?.kind==='pack'?(scale>5.6?16:10):this.relationshipMap&&selected?.kind==='theme'?12:this.relationshipMap&&(this.localRelationshipFocus||this.traceResult)?12:this.global||this.networkView==='relations'?587:22;if(o.kind==='node'&&nodes>=(this.gradeStageId!=='all'&&!selected?14:limit)&&!c.isSelected&&o.key!==this.hovered&&o.key!==this.previewKey)continue;
@@ -934,8 +938,12 @@ export class SpatialScene {
       const viewport={w:this.width,h:this.height,...(this.global?{top:this.globalInsets().top-14,bottom:78}:{})};
       // The primary name may overlap a dim secondary star if absolutely
       // necessary, but never its own point. Secondary labels yield instead.
-      const pointRect=c.pointLabel?placePointLabel({x:p.x,y:p.y,w:width,h:height,viewport,occupied:rects,markers:c.pointPrimary?markers.filter(m=>Math.hypot(m.x+m.w/2-p.x,m.y+m.h/2-p.y)<.1):markers}):null;
-      const anchor=c.anchor,nearAnchor=anchor&&Math.hypot(Math.max(anchor.x-p.x,p.x-anchor.x-anchor.w,0),Math.max(anchor.y-p.y,p.y-anchor.y-anchor.h,0))>=5&&Math.hypot(Math.max(anchor.x-p.x,p.x-anchor.x-anchor.w,0),Math.max(anchor.y-p.y,p.y-anchor.y-anchor.h,0))<=22;
+      const pointMarkers=c.pointPrimary?markers.filter(m=>Math.hypot(m.x+m.w/2-p.x,m.y+m.h/2-p.y)<.1):markers;
+      const pointGap=c.pointPrimary?Math.max(14,...pointMarkers.map(m=>m.w/2+3)):14;
+      const pointRect=c.pointLabel?placePointLabel({x:p.x,y:p.y,w:width,h:height,viewport,occupied:rects,markers:pointMarkers,gap:pointGap}):null;
+      const anchor=c.anchor,anchorDistance=anchor?Math.hypot(Math.max(anchor.x-p.x,p.x-anchor.x-anchor.w,0),Math.max(anchor.y-p.y,p.y-anchor.y-anchor.h,0)):0;
+      const minAnchorGap=c.pointPrimary&&this.progressOuterRadius(o.key)>0?pointGap-2:5;
+      const nearAnchor=anchor&&anchorDistance>=minAnchorGap&&anchorDistance<=22;
       const rect=c.pointLabel?(nearAnchor?anchor:pointRect):(anchor||placeLabel({x:p.x,y:p.y,w:width,h:height,kind:this.global&&o.kind==='theme'?'global-theme':o.kind,viewport,occupied:rects}));if(!rect)continue;
       if(c.pointLabel){
         el.style.height=`${height}px`;
@@ -1020,7 +1028,10 @@ export class SpatialScene {
     const changed=this.controls.update();if(!this.dirty&&!changed&&!moving){if(this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);this.renderer.render(this.scene,this.camera);}return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
     const cap=this.relationshipMap?Math.min(1,7/(5*Math.max(.001,this.globalScale()))):1;for(const shape of this.edgesGroup.children)if(shape.userData.limitScreenScale)shape.scale.setScalar(cap);
     const primary=this.cylinderPrimary,o=primary||this.space.byKey.get(this.selected);this.halo.visible=this.canLocate(o)&&(!this.relationshipMap||o.kind==='node');if(this.halo.visible){this.halo.position.copy(V(o.position));this.halo.quaternion.copy(this.camera.quaternion);this.halo.scale.setScalar(this.relationshipMap?(primary?(o.key===this.selected?10.5:8.8):this.taskWorkspaceActive?14:9.8)/Math.max(.001,this.globalScale()):(o.kind==='theme'?18:o.kind==='pack'?10:this.global?11:6.5)*cap);}
-    this.updateProjection();this.camera.updateMatrixWorld();this.paintObjects();if(this.cylinderMap){this.cylinderVisuals.move(time);this.lastCylinderFlow=time;}this.renderer.render(this.scene,this.camera);this.updateFocusLinkLayer();
+    this.updateProjection();this.camera.updateMatrixWorld();this.paintObjects();if(this.cylinderMap){
+      // The independent focus halo must not cover either painted progress ring.
+      if(this.halo.visible&&o?.kind==='node'){const rim=this.progressOuterRadius(o.key);if(rim>0)this.halo.scale.setScalar(Math.max(this.halo.scale.x,(rim+1.7/Math.max(.001,this.globalScale()))/(1-this.halo.geometry.parameters.tube)));}
+      this.cylinderVisuals.move(time);this.lastCylinderFlow=time;}this.renderer.render(this.scene,this.camera);this.updateFocusLinkLayer();
     // Pointer-independent overlays need not trigger a full DOM layout on every camera frame.
     // Keep WebGL movement and 3D relationship projections frequent; refresh labels/panels at
     // most about 10 times per second during animation, and always on the settled frame.

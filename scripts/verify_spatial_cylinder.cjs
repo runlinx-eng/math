@@ -153,14 +153,14 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
           const s=live[0];
           const inspect=(mesh,i)=>{
             const a=mesh.instanceMatrix.array.subarray(i*16,i*16+16);
-            return {radius:Math.hypot(a[0],a[1],a[2]),position:[a[12],a[13],a[14]],geometry:mesh.geometry.type,opacity:mesh.material.opacity,renderOrder:mesh.renderOrder,visible:mesh.visible&&mesh.parent===s.scene};
+            return {radius:Math.hypot(a[0],a[1],a[2]),position:[a[12],a[13],a[14]],geometry:mesh.geometry.type,tube:mesh.geometry.parameters.tube??null,opacity:mesh.material.opacity,renderOrder:mesh.renderOrder,visible:mesh.visible&&(mesh.parent===s.scene||mesh.parent?.visible&&mesh.parent.parent===s.scene)};
           };
           return {keys:keys.map(key=>{
             const i=s.nodeList.findIndex(o=>o.key===key);
             if(i<0)throw Error('Unknown node '+key);
             const el=document.querySelector('.space-label.node[data-key="'+key+'"]');
-            return {key,tier:s.states[i].tier||1,label:el?.dataset.progress,aria:el?.getAttribute('aria-label'),position:s.nodeList[i].position,core:inspect(s.progressMesh,i),secondary:inspect(s.evidenceMesh,i)};
-          }),tiers:[...new Set(s.states.map(x=>x.tier||1))].sort(),halo:s.halo.visible?{position:s.halo.position.toArray(),renderOrder:s.halo.renderOrder}:null};
+            return {key,tier:s.states[i].tier||1,label:el?.dataset.progress,aria:el?.getAttribute('aria-label'),position:s.nodeList[i].position,core:inspect(s.progressMesh,i),secondary:inspect(s.evidenceMesh,i),spine:s.space.cylinderSpineIds.has(s.nodeList[i].id),milestone:inspect(s.cylinderVisuals.milestoneMesh,i)};
+          }),pixelsPerUnit:s.globalScale(),tiers:[...new Set(s.states.map(x=>x.tier||1))].sort(),halo:s.halo.visible?{position:s.halo.position.toArray(),renderOrder:s.halo.renderOrder,radius:s.halo.scale.x,tube:s.halo.geometry.parameters.tube}:null};
         }.toString(),arguments:[{value:keys}],returnByValue:true
       });
       assert.ok(!reply.exceptionDetails,JSON.stringify(reply.exceptionDetails));
@@ -206,12 +206,19 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
         if(ring.radius>0)assert.ok(ring.position.every((v,i)=>Math.abs(v-o.position[i])<.001),'progress ring remains centered on source point');
       }
       assert.ok(o.secondary.opacity<o.core.opacity,'working ring has weaker paint than completion');
-      if(n===3)assert.ok(o.secondary.radius>o.core.radius,'core completion has separate inner and outer rings');
+      assert.equal(o.milestone.geometry,'PlaneGeometry','spine decoration must not be a closed ring');
+      if(o.milestone.radius>0)assert.ok(o.spine,'only a real spine node can bear the bar');
+      if(n===3){
+        const gap=(o.secondary.radius*(1-o.secondary.tube)-o.core.radius*(1+o.core.tube))*actual.pixelsPerUnit;
+        assert.ok(gap>=1.5,'actual painted radial bands need at least 1.5 CSS px of clear space: '+gap);o.radialGapPx=gap;
+      }
     }
     if(haloKey){
       assert.ok(actual.halo);const position=(await snap()).positions.find(o=>o.key===haloKey).position;
       assert.deepEqual(actual.halo.position,position);
       assert.ok(actual.keys.every(o=>actual.halo.renderOrder>o.core.renderOrder&&actual.halo.renderOrder>o.secondary.renderOrder),'focus is a separate overlay');
+      const focused=actual.keys.find(o=>o.key===haloKey),outer=Math.max(...[focused.core,focused.secondary].map(r=>r.radius*(1+r.tube)));
+      if(outer>0){const gap=(actual.halo.radius*(1-actual.halo.tube)-outer)*actual.pixelsPerUnit;assert.ok(gap>=1.6,'focus halo must not touch either progress band: '+gap);actual.halo.radialGapPx=gap;}
     }else assert.equal(actual.halo,null);
     return actual;
   };
@@ -288,6 +295,7 @@ async function verifyNodeTierPresentation({page,ctx,dir,topic,beforeKey,workbenc
     expected.set(unseenKey,1);
     const keys=[unseenKey,partialKey,coreKey],recordBefore=await learnerState(),poseBefore=await snap();
     const overview=await readAndAssert(keys,null);
+    assert.ok(overview.keys.some(o=>o.spine&&o.milestone.radius>0),'include an actual visible spine bar in the three-state evidence');
     await page.screenshot({path:path.join(dir,'v54-three-node-tiers-overview.png')});
     for(const p of points)await page.screenshot({path:path.join(dir,'v54-three-node-tier-'+expected.get(p.key)+'.png'),clip:{x:Math.round(p.x)-18,y:Math.round(p.y)-18,width:36,height:36}});
     // Use actual pointer hit targets, not dispatchEvent or direct selection.

@@ -33,7 +33,9 @@ export function createCylinderVisuals(THREE,space,nodeList){
  const diamond=new THREE.PlaneGeometry(1.42,1.42);diamond.rotateZ(Math.PI/4);
  const thinkingMesh=new THREE.InstancedMesh(diamond,new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,fog:false}),nodeList.length);
  glowMesh.frustumCulled=false;thinkingMesh.frustumCulled=false;glowMesh.renderOrder=1;group.add(glowMesh,thinkingMesh);
- const milestoneMesh=new THREE.InstancedMesh(new THREE.RingGeometry(.78,1,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.80,depthWrite:false,side:THREE.DoubleSide,fog:false}),nodeList.length);
+ // A small dark bar inside the theme-colored point marks a real spine.
+ // No closed decorative ring: rings are reserved for learning and focus.
+ const milestoneMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1,.44),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.94,depthTest:false,depthWrite:false,side:THREE.DoubleSide,fog:false}),nodeList.length);
  milestoneMesh.frustumCulled=false;milestoneMesh.renderOrder=2;group.add(milestoneMesh);
  const guides=new THREE.Group();guides.name='decorative-cylinder-guides';group.add(guides);
  const line=(points,color,opacity,dashed=false)=>{
