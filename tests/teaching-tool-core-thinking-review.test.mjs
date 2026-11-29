@@ -346,6 +346,35 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
   }
  }
+ // Exact admitted core representation and integer-ratio positions only.
+ const fdpBoardReflections={
+  "decimalnames:0": "0.62里的6和2分别表示几个十分之一、几个百分之一？为什么涂62个百分之一能表示0.62，也能写成62/100？",
+  "decimalnames:2": "0.07是7个百分之一，0.7是7个十分之一。如果都用百格来比较，各要涂多少格？为什么十分位上的0不能省掉？",
+  "decimalnames:3": "9/100表示9个百分之一。写成小数时，十分位和百分位各要写什么？为什么不能直接写成0.9？",
+  "pctNames37:0": "20个百分之一可以合成几个五分之一？为什么20/100、1/5、0.2和20%都落在数轴的同一个位置？",
+  "pctNames37:2": "四等份中的三份，如果把同一个整体改分成100份，会占多少份？为什么3/4、0.75和75%表示同一部分？",
+  "pctWhole37:0": "35%是这整块百格的35份。若换成大小不同的整体，仍取35%，为什么所取的实际数量可能不同？",
+  "pctWhole37:1": "40格是40个百分之一。每10小格合成一个十分之一，能合成几份？为什么0.4和0.40表示同样多？",
+  "pctWhole37:2": "把100份平均分成两半，每半有多少份？为什么1/2、0.5和50%表示同一部分，而不是50个固定大小的物品？",
+  "pctWhole37:3": "100格全部涂满时，涂出的份数与整体份数有什么关系？为什么100/100、1和100%都表示一个完整的整体？",
+  "pctIdeas37:1": "30个百分之一能合成几个十分之一？为什么30/100、3/10、0.3和30%表示同一个量？",
+  "pctFraction37:0": "60个百分之一可以合成几个十分之一？把60/100约成最简分数时，为什么分子、分母要同时除以20？"
+ };
+ const ratioNotationReflections={
+  "ratioNotation37:1": "把0.5:1.5的两项同时乘2，为什么得到1:3而对应关系不变？如果只把前项乘2，还能保持原来的比吗？",
+  "ratioNotation37:2": "1/2与3/4都乘4后，前项和后项各是多少？为什么得到2:3，且2和3没有大于1的公因数？"
+ };
+ for(const [adapter,expected,count] of [['fdpboard',fdpBoardReflections,11],['rationotation',ratioNotationReflections,2]]){
+  assert.equal(Object.keys(expected).length,count);
+  const reviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter===adapter);
+  assert.deepEqual(reviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(expected).sort());
+  for(const [key,reflection] of Object.entries(expected)){
+   const review=reviews.find(r=>r.key==='native:'+key);
+   assert.ok(review?.gatesPassed,'reviewed representation/ratio source '+key);
+   assert.equal(review.feedback?.connection,reflection,'source-specific representation/ratio reflection '+key);
+   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  }
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
