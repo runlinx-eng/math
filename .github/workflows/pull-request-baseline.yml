@@ -597,6 +597,20 @@ jobs:
           name: targeted-result-${{ matrix.id }}-attempt-${{ github.run_attempt }}
           path: verification/targeted-results/*.json
           if-no-files-found: error
+      # #378: retain exact inventory, candidate and replay evidence for the shared teaching-tool audit.
+      - name: Preserve teaching-tool contract evidence
+        if: ${{ success() && matrix.script == 'tests/teaching-tool-production-browser.cjs' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: teaching-tool-contract-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: |
+            verification/teaching-tool-production/inventory.json
+            verification/teaching-tool-production/candidates.json
+            verification/teaching-tool-production/potential-shared-view-impact.json
+            verification/teaching-tool-production/shared-view-contract.json
+            verification/teaching-tool-production/results.json
+          if-no-files-found: error
+          retention-days: 7
       # Q07 #337 temporary, narrowly-scoped original evidence review on its Draft PR only.
       # Routine families still retain just their SHA-bound result receipt.
       - name: Preserve Q07 original Chromium evidence for independent preaudit
