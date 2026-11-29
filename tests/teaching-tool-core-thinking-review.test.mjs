@@ -2,6 +2,7 @@
 // stage-3-main positions. This does NOT re-admit sources, grade reasoning,
 // replay the 949 archived original Checks, or treat an example as student work.
 import test from 'node:test';
+import {assertCoreFeedbackLedger} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -32,6 +33,7 @@ test('#378 core thinking review uses exact source admissions and rejects missing
  assert.equal(manifest.tasks.length,1762);
  const admitted=new Map(manifest.tasks.map(r=>[key(r.sessionId,r.index),r]));assert.equal(admitted.size,1762);
  assert.deepEqual(manifest.tasks.filter(r=>r.adapter.startsWith('issue341-')),ISSUE341_FORMAL_MANIFEST.tasks);
+ const feedbackLedger=assertCoreFeedbackLedger(core,admitted);
  const map=json('docs/spatial-learning/thinking-source-map.json');
  const sourceMethods=new Map(map.groups.flatMap(g=>g.nodes.map(n=>[n.id,g.code])));
  assert.equal(sourceMethods.size,48);assert.equal(map.untagged.length,2);
@@ -87,7 +89,7 @@ test('#378 core thinking review uses exact source admissions and rejects missing
  }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
- const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. No synthetic successful feedback, no new MP tags, no semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
+ const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. No synthetic successful feedback, no new MP tags, no semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
  const out=new URL('verification/teaching-tool-core-thinking-review/',root);mkdirSync(out,{recursive:true});
  writeFileSync(new URL('summary.json',out),JSON.stringify(summary,null,2)+'\n');
  writeFileSync(new URL('positions.json',out),JSON.stringify(rows,null,2)+'\n');
