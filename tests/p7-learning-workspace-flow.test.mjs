@@ -189,7 +189,7 @@ test('P7 real 1/4 hundred-grid error shows a concrete repair action, then rechec
  assert.equal(submitLesson(a).correct,true);
  assert.equal(currentSubmission(a).status,'correct');
  const cue=thinkingFeedback(t,m,a.cases[0]);
- assert.equal(cue.method.nodeId,'mt_EBYGhd8X3x','actual source MP2 node, not an invented ID');
+ assert.equal(cue.method,null,'correct grid observation does not borrow the separate represent source');
  assert.match(cue.observation,/25 格.*0\.25/);
  assert.match(cue.detail.join(' '),/不代表已经掌握/);
  assert.equal(a.cases[0].attempts.length,2);
@@ -202,8 +202,7 @@ test('P9 source thinking pilot uses only submitted representation and not an ung
  assert.equal(thinkingFeedback(t,m,a.cases[2]),null);
  assert.equal(submitLesson(a).correct,true);
  const cue=thinkingFeedback(t,m,a.cases[2]);
- assert.equal(cue.method.nodeId,'mt_CUmjcE7W6c');
- assert.equal(cue.method.code,'ccss-math:MP.2');
+ assert.equal(cue.method,null,'decimal grid does not borrow the separate viewlinks source');
  assert.match(cue.observation,/26 格.*0\.26/);
  assert.doesNotMatch(JSON.stringify(cue),/已掌握|能力评分|自由解释正确/);
  const changed=modelForLesson(a);changed.decimal='0.25';

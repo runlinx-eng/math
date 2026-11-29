@@ -192,6 +192,30 @@ const check=(condition,message)=>{if(!condition)throw Error(message);checks.push
   const toolLesson=p9state.lessons.tools39;
   check(toolLesson.cases[0].attempts.length===4&&toolLesson.cases[1].attempts.length===1&&
         !('thinkingScore' in toolLesson),'MP.5 old submitted attempts retained with no thinking score');
+  // #378: the exact human sample, through real controls, not a saved solution.
+  await openFresh('splitfraction');
+  check(await page.locator('#thinking-feedback').count()===0,'B18 no feedback before Check');
+  await action('b18-cut',{index:1});await action('b18-cut',{index:2});
+  await field('equation','3/8=1/8+1/8+1/8');await action('b18-save');
+  await action('b18-cut',{index:2});await field('equation','3/8=1/8+2/8');await action('b18-save');await submit();
+  const detail=page.locator('#thinking-feedback .thinking-evidence-record'),detailList=detail.locator('ul');
+  check(await detail.count()===1&&!(await detail.evaluate(el=>el.open))&&!(await detailList.isVisible()),'B18 detailed evidence starts collapsed');
+  check((await view()).includes('已经保存 2 种不同的分组')&&(await view()).includes('为什么还是同一种拆法')&&(await view()).includes('不评价自由解释或长期掌握'),'B18 default feedback retains the observation, thinking question and limits');
+  await shot('05-decomposition-feedback-collapsed');
+  const beforeDisclosure=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+  await detail.locator('summary').click();
+  check(await detailList.isVisible()&&(await detailList.innerText()).includes('3/8=1/8+1/8+1/8')&&(await detailList.innerText()).includes('3/8=1/8+2/8'),'B18 original complete records are readable after opening');
+  await shot('06-decomposition-feedback-expanded');
+  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===beforeDisclosure,'B18 opening the record does not alter learning state');
+  await page.reload();await page.waitForFunction(()=>window.mathLesson?.snapshot()?.id==='splitfraction');
+  check(await detail.count()===1&&!(await detail.evaluate(el=>el.open)),'B18 matching feedback restores collapsed on reload');
+  await field('equation','3/8=3/8');
+  check(await page.locator('#thinking-feedback').count()===0,'B18 editing removes all stale feedback including the record');
+  await page.reload();await page.waitForFunction(()=>window.mathLesson?.snapshot()?.id==='splitfraction');
+  check(await page.locator('#thinking-feedback').count()===0,'B18 reload does not restore stale record');
+  await field('equation','3/8=1/8+2/8');await submit();
+  check(await detail.count()===1&&!(await detail.evaluate(el=>el.open)),'B18 current recheck restores collapsed feedback');
+  await next();check((await page.evaluate(()=>mathLesson.snapshot())).index===1,'B18 next does not require opening evidence');
   check(errors.length===0&&remote.length===0,'no page errors or remote calls during local learning flow');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,remote,snapshots,childTrial:false,independentMathReview:false},null,2));
   console.log('P9_THINKING_FEEDBACK_BROWSER_OK '+JSON.stringify({checks:checks.length,errors,remote}));
