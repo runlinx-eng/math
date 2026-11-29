@@ -3,7 +3,24 @@ import{likelihoodEvents,tally,statisticalQuestions}from'./b04-model.js';
 const colors=['#b28150','#688f88','#8e84aa'],names=['红','蓝','绿'];
 const bars=(t,m)=>{const top=Math.max(6,...m.heights);return `<svg viewBox="0 0 620 300" class="x-chart" role="img" aria-label="${esc(m.view==='picture'?'图案记录':'条形记录')}"><text x="310" y="22" text-anchor="middle">${m.title==='preference'?'这组记录的偏好':'这份记录'}</text>${Array.from({length:top+1},(_,i)=>`<path d="M55 ${250-i*190/top}H600" stroke="#e2dfd3"/><text x="45" y="${255-i*190/top}" text-anchor="end">${i*m.scale}</text>`).join('')}${t.labels.map((l,i)=>{const x=90+i*160,h=m.heights[i]*190/top;return `${m.view==='picture'?Array.from({length:m.heights[i]},(_,j)=>`<circle cx="${x+40}" cy="${250-(j+.5)*190/top}" r="${Math.min(12,80/top)}" fill="${colors[i]}"/>`).join(''):`<rect x="${x}" y="${250-h}" width="80" height="${h}" fill="${colors[i]}"/>`}<text x="${x+40}" y="276" text-anchor="middle">${esc(l)}</text>`;}).join('')}<text x="5" y="45">${m.y==='count'?'次数':''}</text><text x="550" y="296">${m.x==='category'?'类别':''}</text></svg><p>每${m.view==='picture'?'个图案':'格'}代表 ${m.scale} ${t.labels[0]==='猫'?'只':'票'}</p>`;};
 const table=(labels,counts)=>`<table class="x-table"><tr><th>类别</th><th>次数</th></tr>${labels.map((l,i)=>`<tr><td>${esc(l)}</td><td>${counts[i]}</td></tr>`).join('')}</table>`;
-export function visual(t,m){switch(t.type){
+// Compare the recorded tally with the observations without filling in any counts.
+function experimentRecord(t,m){
+ const rows=[];
+ if(t.type==='x-likelihood'){
+  rows.push('实际已放 '+m.places.filter(v=>v!==null).length+' / '+m.places.length+' 件事；尚未放置的还需要选择。');
+  rows.push(m.shown?'已经特意展示一个反例；这不是随机抽取的试验。':'尚未展示反例。');
+ }
+ if(t.type==='x-experiment'){
+  const actual=tally(m.draws,t.labels.length),recorded=m.counts.reduce((n,v)=>n+v,0),matched=actual.every((n,i)=>n===m.counts[i]);
+  rows.push(m.prediction===null?'第一次试验前先留下预测；当前还没有锁定预测。':'第一次试验时留下的预测：第一种结果 '+m.prediction+' 次。');
+  rows.push('模拟实际发生 '+m.draws.length+' 次；自己的表格记录 '+recorded+' 次。');
+  if(m.prediction!==null)rows.push(!matched?'先把已经发生的结果与每类笔画核对；目前不能继续下一次试验。':m.draws.length===t.count?'这组模拟已做完，表格与实际结果相符；仍需比较预测。':'目前记录与已发生的结果相符，可以继续下一次试验。');
+  rows.push('这是本次数字模拟，不能据此保证下一次结果，也不代表每次都一样。');
+ }
+ return rows.length?'<div class="muted" data-b04-experiment-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>这是当前操作记录，不是整题检查结果。</p></div>':'';
+}
+export function visual(t,m){return experimentVisual(t,m)+experimentRecord(t,m);}
+function experimentVisual(t,m){switch(t.type){
 case'x-sort':return `<div class="x-token-bank">${t.items.map((o,i)=>b('sort-item',esc(o.label),`data-index="${i}" style="color:${colors[o.color]||'#40534a'};font-size:${o.size===undefined?18:o.size?28:16}px" aria-label="物品 ${i+1}：${esc(o.label)}，${o.color===undefined?'':t.rule==='color'?t.labels[o.color]:o.size?'大':'小'}"`)).join('')}</div><div class="x-bowls">${t.labels.map((l,g)=>`<div><b>${esc(l)}</b><p>${m.dest.map((v,i)=>v===g?String(i+1):'').filter(Boolean).join(' · ')||'还没有'}</p></div>`).join('')}</div>${t.ordered?`<p>我的排序：${m.order.map(i=>esc(t.labels[i])).join(' → ')||'还没排'}</p>`:''}`;
 case'x-questionsort':return `<div class="x-bowls"><div><b>需要研究变化</b>${statisticalQuestions.filter((_,i)=>m.choices[i]==='vary').map(([q])=>'<p>'+q+'</p>').join('')}</div><div><b>只有固定答案</b>${statisticalQuestions.filter((_,i)=>m.choices[i]==='fixed').map(([q])=>'<p>'+q+'</p>').join('')}</div></div>`;
 case'x-questionbuild':return `<div class="x-question-preview"><p>观察对象：${{'group':'这群孩子','self-days':'我这一周的每天','one-once':'我今天一次'}[m.population]||'还没选'}</p><p>记录：${{sport:'最喜欢的运动',minutes:'阅读的分钟数',fixed:'一周有几天'}[m.variable]||'还没选'}</p><p>可能收到的两份记录：${esc(m.answerA)||'…'} ／ ${esc(m.answerB)||'…'}</p></div>`;
