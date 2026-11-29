@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {inventory} from '../scripts/teaching-tool-inventory.mjs';
-import {auditLearningEvidence} from '../scripts/audit-learning-evidence.mjs';
+import {auditLearningEvidence,registeredExampleFor} from '../scripts/audit-learning-evidence.mjs';
+import {EVIDENCE_ADAPTERS,createEvidenceAdapterRegistry} from '../dist/learning/evidence-adapters.js';
 import {LESSONS} from '../dist/learning/catalog.js';
 import {TASKS,PRACTICE,defaultModel,exampleModel,validModel,inspect} from '../dist/learning/tasks.js';
 import {BRIDGES} from '../dist/learning/bridges.js';
@@ -47,7 +48,8 @@ test('#378 core thinking review uses exact source admissions and rejects missing
   return familyIds.has(match?.adapter.id)&&match.binding.strictAApproved===true;
  }});
  const audited=new Map(report.rows.map(r=>[r.id,r]));assert.equal(audited.size,report.rows.length);
- const rows=[],errors=[];
+ const legacyRegistry=createEvidenceAdapterRegistry(EVIDENCE_ADAPTERS);
+ const rows=[],errors=[],positiveReview=[];
  for(const row of core){
   const t=TASKS[row.sessionId][row.index],context={sessionId:row.sessionId,index:row.index},entry=admitted.get(row.key),e=audited.get(row.key);
   const base={...row,prompt:t.prompt??'',historicalAdmission:entry?{adapter:entry.adapter,nodeId:entry.nodeId,taskHash:entry.taskHash,method:entry.method}:null,semanticHumanReview:false,learnerMasteryVerified:false};
@@ -84,21 +86,81 @@ test('#378 core thinking review uses exact source admissions and rejects missing
     assert.ok(note.observation.includes(`${done.selected.length} 格`),'grid observation still describes the checked work');
     leads.push('grid-result-observation-no-source-tag');
    }
+   // Use the same current action-based fixtures as the legacy evidence audit,
+   // not an exampleModel with missing event history. A synthetic record probes
+   // the feedback route only; it is not a real learner Check or a new admission.
+   if(e.replayVerified||!entry){
+    const category=e.replayVerified?'legacy':'unbound';
+    const review={key:row.key,category,adapter:e.evidenceAdapter??null,prompt:t.prompt??'',type:t.type,diagnosticOnly:true};
+    positiveReview.push(review);
+    try{
+     let candidate=done;
+     if(category==='legacy'){
+      const selected=legacyRegistry.resolve(t,context).match?.adapter;
+      assert.ok(entry&&selected&&selected.id===e.evidenceAdapter,'exact legacy replay adapter');
+      candidate=registeredExampleFor(t,context,selected);
+      assert.ok(selected.replay(t,candidate,context),'original current replay fixture');
+     }
+     assert.ok(validModel(t,candidate),'valid diagnostic work');
+     review.exampleCorrect=inspect(t,candidate).correct===true;
+     const record={attempts:[{value:structuredClone(candidate)}],support:false};
+     const saved=JSON.stringify({t,candidate,record});
+     const note=actual.feedback(t,candidate,record,context);
+     review.feedback=note?structuredClone(note):null;
+     assert.equal(JSON.stringify({t,candidate,record}),saved,'feedback does not mutate work or record');
+     if(category==='legacy'){
+      assert.ok(review.exampleCorrect,'legacy fixture passes original grader');
+      assert.ok(note,'successful legacy replay with matching submission returns feedback');
+      assert.equal(actual.feedback(t,candidate,record,{sessionId:'__378_nonexistent_native__',index:row.index}),null,'legacy feedback cannot inherit an unknown source');
+      assert.equal(actual.feedback(t,candidate,{attempts:[{value:structuredClone(m)}]},context),null,'legacy replay cannot inherit a stale submission');
+      assert.equal(actual.feedback(t,m,record,context),null,'rewound work cannot inherit a legacy replay');
+     }else if(t.type==='grid'){
+      assert.ok(review.exampleCorrect&&note,'four unbound grids retain checked representation observations');
+     }else{
+      assert.equal(note,null,'unbound non-grid must not claim reviewed thinking feedback');
+      if(!review.exampleCorrect)leads.push('unbound-example-not-correct-needs-positive-fixture');
+     }
+     if(note){
+      for(const field of ['title','observation','connection'])assert.ok(typeof note[field]==='string'&&note[field].trim(), 'nonempty '+field);
+      assert.ok(Array.isArray(note.detail)&&note.detail.every(x=>typeof x==='string'),'text detail only');
+      const method=note.method?{nodeId:note.method.nodeId,code:note.method.code}:null;
+      assert.deepEqual(method,entry?.method??null,'no unapproved or changed method labels');
+     }
+     review.gatesPassed=true;
+    }catch(err){review.error=String(err?.message??err);throw err;}
+   }
    rows.push({...base,currentEvidenceLevel:e.evidenceLevel,currentEvidenceReason:e.evidenceReason,currentLegacyReplayVerified:e.replayVerified,currentFormalBinding:!!e.currentFormalBinding,sourceThinkingCode:e.sourceThinkingCode,guide:guide?{summary:guide.summary,question:guide.question}:null,guideRequiresExactSource:true,negativeFeedbackGatesPassed:true,ungradedFreeText:e.freeTextFields,leads});
   }catch(err){const error=String(err?.message??err);errors.push({key:row.key,error});rows.push({...base,error,leads:['source-or-gate-error']});}
  }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
- const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. No synthetic successful feedback, no new MP tags, no semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
+ const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
+ const positiveSummary={
+  legacyPositions:positiveReview.filter(r=>r.category==='legacy').length,
+  legacyFeedbackPassed:positiveReview.filter(r=>r.category==='legacy'&&r.gatesPassed).length,
+  unboundPositions:positiveReview.filter(r=>r.category==='unbound').length,
+  unboundGatesPassed:positiveReview.filter(r=>r.category==='unbound'&&r.gatesPassed).length,
+  unboundCorrectExamples:positiveReview.filter(r=>r.category==='unbound'&&r.exampleCorrect).length,
+  unboundGridObservations:positiveReview.filter(r=>r.category==='unbound'&&r.feedback&&r.type==='grid').length,
+  unboundOtherFeedback:positiveReview.filter(r=>r.category==='unbound'&&r.feedback&&r.type!=='grid').length,
+  semanticHumanReviewed:0,learnerMasteryVerified:0,
+  limits:'Synthetic matching submission records on existing current replay fixtures or diagnostic examples only. No real learner Check or archived original Check replay. Text presence and source/gate boundaries are not mathematical semantic or child acceptance.'
+ };
  const out=new URL('verification/teaching-tool-core-thinking-review/',root);mkdirSync(out,{recursive:true});
  writeFileSync(new URL('summary.json',out),JSON.stringify(summary,null,2)+'\n');
  writeFileSync(new URL('positions.json',out),JSON.stringify(rows,null,2)+'\n');
  writeFileSync(new URL('review-leads.json',out),JSON.stringify(rows.filter(r=>r.leads.length),null,2)+'\n');
+ writeFileSync(new URL('legacy-unbound-feedback-positions.json',out),JSON.stringify(positiveReview,null,2)+'\n');
+ writeFileSync(new URL('legacy-unbound-feedback-summary.json',out),JSON.stringify(positiveSummary,null,2)+'\n');
+ console.log('TEACHING_TOOL_LEGACY_UNBOUND_FEEDBACK '+JSON.stringify(positiveSummary));
  console.log('TEACHING_TOOL_CORE_THINKING_REVIEW '+JSON.stringify(summary));
  console.log('TEACHING_TOOL_CORE_THINKING_ERRORS '+JSON.stringify(errors));
  console.log('TEACHING_TOOL_CORE_THINKING_LEGACY_GRID '+JSON.stringify(rows.filter(r=>r.leads.includes('grid-result-observation-no-source-tag')).map(r=>({key:r.key,nodeId:r.nodeId,historicalAdmission:r.historicalAdmission,sourceThinkingCode:r.sourceThinkingCode}))));
  assert.deepEqual(errors,[],'exact source or current submission gate errors');
  assert.equal(rows.length,400);assert.equal(summary.negativeFeedbackGatesPassed,400);
+ assert.equal(positiveSummary.legacyPositions,209);assert.equal(positiveSummary.legacyFeedbackPassed,209);
+ assert.equal(positiveSummary.unboundPositions,41);assert.equal(positiveSummary.unboundGatesPassed,41);
+ assert.equal(positiveSummary.unboundGridObservations,4);assert.equal(positiveSummary.unboundOtherFeedback,0);
  assert.equal(Object.values(levels).reduce((a,b)=>a+b,0),400);
  assert.equal(summary.currentLegacyReplayVerified+summary.currentFormalBinding,summary.historicalReviewedSourceBindings,'historical binding categories remain disjoint');
 });
