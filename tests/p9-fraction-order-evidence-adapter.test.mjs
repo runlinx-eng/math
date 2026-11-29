@@ -225,11 +225,20 @@ test('Issue 166 original visible controls preserve failed requests, resets and l
 });
 
 test('reflection follows the exact comparison goal instead of always asking for common parts',()=>{
+ // Core positions have reviewed, problem-specific prompts; retain the generic
+ // goal assertions for every other source in the original 20-position family.
  const specific={
-  'beyondoneorder:3':/分子、分母都较大.*共同小份/,
-  'fdpswitch:2':/0\.3代替1\/3的精确位置.*分数、小数和百分数/,
-  'fdpswitch:4':/换一张卡.*重新排序/,
-  'beyondoneorder:2':/带分数的整份和零头.*位置/
+  'fractionbench:0':/3\/8与5\/12.*相同大小的小份.*二十四分之一.*比较份数/,
+  'fractionbench:1':/2\/3、3\/5、7\/10.*共同小份.*三十分之一.*按份数排序/,
+  'fractionbench:2':/5\/8比一半多多少.*3\/7比一半少多少.*不用通分/,
+  'beyondoneorder:0':/3\/4、7\/8、5\/6、11\/12.*不到1.*记录的差.*离1越近.*越大/,
+  'beyondoneorder:1':/7\/5和4\/3.*超过1.*分成15份.*共同小份比较/,
+  'beyondoneorder:2':/1又2\/5、4\/3、7\/4.*去掉各自一个完整的1.*零头.*顺序/,
+  'beyondoneorder:3':/7\/9的分子、分母都比5\/6大.*十八分之一.*分数却不一定大/,
+  'simplestparts:1':/2\/3和5\/8.*分成24份.*约分找共同因数.*通分找共同倍数.*保留原来的量/,
+  'fdpswitch:2':/30%等于0\.3.*1\/3却比0\.3大.*0\.35写成分数.*不用截断循环小数/,
+  'fdpswitch:4':/1\/3换成2\/5.*30%和0\.35.*位置为什么不变.*百分之一.*新的顺序/,
+  'fractionsanity:2':/2\/5加1\/2一定比1\/2大.*3\/7、1\/2和9\/10.*排除3\/7.*估计能单独证明准确结果/
  };
  const seen=new Set();
  for(const c of cases){
