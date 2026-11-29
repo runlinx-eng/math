@@ -146,6 +146,40 @@ function coreSampleObservation({adapter,binding},proof,task){
   return {observation:'这次把数一直拆到质数，核对出的乘法关系是 '+expr+'。',connection:'相同的质数出现多次时，怎样把重复相乘写成幂？'};
  }
 
+
+ // Fourth batch: checked decimal arithmetic, equivalence, percentage and
+ // estimates, restricted to exact stage3-main positions.
+ if(adapter.id==='issue341-P094'&&id==='decimalproduct'&&[0,1].includes(i)&&proof.unitsPerWhole&&proof.result){
+  const unit=proof.unitsPerWhole===100?'百分之一':'十分之一';
+  return {observation:'这次把 '+task.decimal+' 看成 '+proof.operandInSmallUnits+' 个'+unit+'，逐位乘 '+proof.multiplier+' 得到 '+proof.productInSmallUnits+' 个'+unit+'；每 '+proof.unitsPerWhole+' 份合成1，换回原单位是 '+(proof.result.numerator/proof.result.denominator)+'。',connection:i===0?'为什么整数记录是3192，换回原单位却是31.92？':'为什么16.0和16表示同一个量？'};
+ }
+ if(adapter.id==='issue341-B218-p094d'&&id==='decimaldivide'&&[0,1,2].includes(i)&&proof.steps?.length){
+  const exchanges=proof.steps.slice(0,-1).filter(s=>s.r>0).map(s=>s.r+' 换成下一位的 '+s.r*10);
+  return {observation:'这次逐位相除，'+(exchanges.length?'余数换单位的记录：'+exchanges.join('、')+'；':'各步没有留下需要换单位的余数；')+(proof.appendedZeros?'原数末尾补了 '+proof.appendedZeros+' 个0继续分；':'')+'最后余数为0，商是 '+proof.quotient+'，乘回 '+proof.divisor+' 得到原数 '+task.decimal+'。',connection:'为什么余数换成下一位的单位要乘10？商乘除数怎样帮助你核对原数？'};
+ }
+ if(adapter.id==='issue341-P059'&&id==='wholefractions'&&i===0&&proof.end?.[1]===1&&proof.unit?.[1]===1)
+  return {observation:'这次从0出发，每一步走一个完整的1，最后到 '+proof.end[0]+'；用分数命名就是 '+proof.end.join('/')+'。',connection:'为什么分母是1时，分数表示几个完整的单位？'};
+ if(adapter.id==='issue341-P019'&&id==='fdpswitch'&&i===1&&proof.recall?.length===3){
+  const eq=proof.recall.map(r=>r.fraction.join('/')+' = '+r.decimal+' = '+r.percent+'%').join('；');
+  return {observation:'这次核对的三组等量名字是 '+eq+'。换了名字，表示的量没有改变。',connection:'同一个整体中，为什么1/5等于20%，而1/4等于25%？'};
+ }
+ if(adapter.id==='issue341-P019'&&id==='pctCalculate37'&&[0,2].includes(i)&&proof.pieces?.length){
+  const tens=proof.pieces.filter(p=>p===10).length,fives=proof.pieces.filter(p=>p===5).length;
+  return {observation:'这次把 '+task.total+' 元作为整体，10%是 '+task.total/10+' 元，5%是 '+task.total/20+' 元；保存的拼法有 '+tens+' 块10%、'+fives+' 块5%，共 '+proof.percent+'%，金额是 '+proof.amount+' 元。',connection:i===0?'为什么求5%可以把10%的金额再平分成两份？':'如果整体改变，为什么同样的35%不一定是同样的金额？'};
+ }
+ if(adapter.id==='issue341-P068'&&id==='pctFraction37'&&i===1&&proof.steps?.length===2){
+  const [whole,percent]=proof.steps.map(s=>s.value);
+  return {observation:'这次先把 '+whole+' 颗珠子作为整个，再把8颗换成每百份的表示：8/'+whole+' = '+percent+'%。',connection:'如果红珠数和总珠数同时变成原来的2倍，占的百分比会改变吗？'};
+ }
+ if(adapter.id==='issue341-P013'&&['decimalestimate','estimatecheck'].includes(id)&&[0,1,2].includes(i)&&Number.isFinite(proof.estimate)){
+  const comparison=task.candidate===undefined?'这里只需要一个大概的量，不是精确结果。':
+   ((id==='decimalestimate'&&i===2)||(id==='estimatecheck'&&i===1))?'给出的 '+task.candidate+' 在合理数量范围内，但这不能保证每一位都算对。':'给出的 '+task.candidate+' 与合理数量范围不符，估算能帮助发现这类错误。';
+  return {observation:'这次用附近好算的数估出 '+proof.estimate+'。'+comparison,connection:task.candidate===undefined?'如果需要精确人数，而不是大概人数，还需要知道哪些信息？':((id==='decimalestimate'&&i===2)||(id==='estimatecheck'&&i===1))?'为什么估算接近仍不能替代准确计算？':'不用算出精确结果，怎样利用数量大小发现这个错误？'};
+ }
+ if(adapter.id==='issue341-A214-decimal-representations'&&id==='decpercent'&&[0,1,2].includes(i)&&proof.equivalentNames?.length===3){
+  return {observation:'这次百格作品中有 '+proof.wholeUnits+' 个整个和 '+proof.selectedHundredths.length+' 个百分之一；核对的等量名字是 '+proof.equivalentNames.join(' = ')+'。',connection:proof.wholeUnits?'当量超过一个整个时，为什么百分数也可以超过100%？':'为什么小数、分数和百分数可以表示百格图上的同一个量？'};
+ }
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
