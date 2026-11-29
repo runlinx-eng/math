@@ -353,6 +353,33 @@ function coreSampleObservation({adapter,binding},proof,task){
  }
 
 
+ // Tenth batch: exact core statistical investigation positions. These are
+ // simulated records and selected plan commitments, not actual survey results.
+ if(adapter.id==='issue341-A-P006C'&&id==='ownstudy'&&i===2&&proof.independentlyCountedTotal===15&&proof.simulatedCounts?.length===task.labels.length){
+   const counts=proof.simulatedCounts;
+   const facts=task.labels.map((label,j)=>label+'：'+counts[j]+' 人').join('、');
+   return {observation:'这次只整理模拟答卷中的时长一列：'+facts+'；'+counts.join(' + ')+' = '+proof.independentlyCountedTotal+' 人。45个填写格包含三道题的回答，不是45人。',connection:'如果每人再回答一道题，总填写格数会怎样变化？只统计时长一列时，总人数会变吗？'};
+ }
+ if(adapter.id==='issue341-A-P006E'&&id==='studyplan'&&i===0&&proof.observedFinalChoices?.join(',')==='group,same,consistent')
+   return {observation:'这次保存的调查计划选定了事先确定的一组人、同一个上学日前夜，以及统一用小时和相同精度记录睡眠时长。计划规定怎样收集，还没有实际收集数据。',connection:'如果有人记录起床时刻，另一些人记录睡了几小时，为什么这些数字不能直接比较？'};
+ if(adapter.id==='issue341-A-P006F'&&id==='studyplan'&&i===2&&proof.selectedLimitation==='one-group-one-night-not-generalizable'&&proof.selectedImprovement==='repeat-same-method-on-other-nights')
+   return {observation:'这次选出的限制是只记录这一小组和一晚，不能直接代表其他人或其他晚上；下一步选的是保留同样问法，在其他晚上重新记录并比较。',connection:'如果另一晚的记录与这次不同，为什么应该保留两次数据，而不是删掉不符合猜想的一次？'};
+ if(adapter.id==='issue341-A-P006G'&&id==='ownstudy'&&i===1&&proof.observedFinalChoices?.join(',')==='clear,one,one')
+   return {observation:'这次选定的三个问题都针对昨天：时长按整小时记录，主要用途和主要设备各只选一项，设备题允许选择未使用。这样每个人按相同时间和规则回答。',connection:'如果一人能为主要设备选三项，另一人只选一项，直接把选择次数当作人数会有什么问题？'};
+ if(adapter.id==='issue341-A-P006I'&&id==='studyplan'&&i===1&&proof.sourceRowCount===8&&proof.frequencyTotal===8&&proof.independentFrequencyCounts?.length===task.cols[task.analysis].values.length){
+   const labels=task.cols[task.analysis].values,counts=proof.independentFrequencyCounts;
+   const facts=labels.map((label,j)=>label+' 小时：'+counts[j]+' 人').join('、');
+   const most=proof.maximumCategoryIndices.map(j=>labels[j]+' 小时').join('和');
+   const least=proof.minimumCategoryIndices.map(j=>labels[j]+' 小时').join('和');
+   return {observation:'这次用8份模拟记录整理出的频数为 '+facts+'。人数最多的是 '+most+'，最少的是 '+least+'，频数相差 '+proof.maximumMinusMinimum+' 人。这里比较的是同一小组同一晚的记录。',connection:'为什么8小时和9小时的人数相同，也要把这两个并列最多的类别都指出来？'};
+ }
+ if(adapter.id==='issue341-A-P006K'&&id==='ownstudy'&&i===0&&proof.simulatedRespondentCount===15&&proof.observedQuestionCount===3&&proof.observedQuestionCells===45&&proof.frequencyTotal===15&&proof.independentFrequencyCounts?.length===task.cols[task.analysis].values.length){
+   const labels=task.cols[task.analysis].values,counts=proof.independentFrequencyCounts;
+   const facts=labels.map((label,j)=>label+' 小时：'+counts[j]+' 人').join('、');
+   return {observation:'这次保存了 '+proof.simulatedRespondentCount+' 份模拟答卷，每份3题，共 '+proof.observedQuestionCells+' 个填写格。只在时长这一列计数得到 '+facts+'；频数之和仍是 '+proof.frequencyTotal+' 人。',connection:'为什么COUNTIF应引用时长这一整列，而不是把用途和设备两列的回答也算进去？'};
+ }
+
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
