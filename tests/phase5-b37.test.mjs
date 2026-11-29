@@ -46,3 +46,12 @@ test('mass, volume and density remain mutually consistent',()=>{const a=M.exampl
 test('map scales preserve real length while halving the drawing',()=>{const t=TASKS.scaleMap37[1],m=M.example(t);assert.deepEqual(m.board.records.map(r=>r.answer),['9','9/2','450']);assert.ok(M.inspect(t,m).correct);});
 test('tampered constructions cannot pass replay validation',()=>{const t=TASKS.ratioShare37[0],m=M.example(t);m.board.slots[0]=1;assert.equal(M.valid(t,m),false);assert.equal(M.inspect(t,m).correct,false);});
 test('visual output escapes entered values and does not infer free explanation',()=>{const t=TASKS.fractionOf37[0],m=M.initial(t);m.prose='<script>alert(1)</script>';assert.ok(V.controls(t,m).includes('&lt;script&gt;'));const sample=M.example(t);assert.equal(M.inspect(t,sample).evidence.openExplanationAssessed,false);});
+
+test('#378 two core shape scale positions preserve actual chosen factors and submitted guesses',()=>{
+ for(const t of [TASKS.pctIdeas37[2],TASKS.recipeScale37[2]]){
+  const m=M.initial(t),check=()=>{const raw=JSON.stringify(m),h=V.visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-r37-shape-record/);assert.match(h,/不是整题检查结果/);return h;};
+  assert.match(check(),/已经提交 0 次/);f(t,m,'value',0);f(t,m,'second',0);act(t,m,'save');assert.match(check(),/待订正/);
+  for(const step of M.solveSteps(t)){if(step.field)f(t,m,step.field,step.value);else M.act(t,m,step.action,step.data);check();}
+  assert.ok(M.inspect(t,m).correct,t.prompt);assert.match(check(),/填写两边 0 和 0/);f(t,m,'value',999);assert.match(check(),/倍数或填写已改变/);assert.equal(M.inspect(t,m).correct,false);assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+ }
+});

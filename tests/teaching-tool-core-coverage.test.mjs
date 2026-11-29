@@ -104,11 +104,11 @@ const receipts=[
   }
 ];
 
-// Snapshot of reviewed batches at main 769d9635, not a claim of fresh browser
+// Snapshot of reviewed batches at main 38675adc, not a claim of fresh browser
 // execution, exhaustive learning paths, migration approval or human acceptance.
 // Historical real-control receipts remain an independent, stronger evidence category.
 // Each selector is constrained to the runtime stage3-main inventory and an expected count.
-const reviewSnapshot='769d963544c3788a615a91e7d1bf94451af6a9fa';
+const reviewSnapshot='38675adc9a7942430fd9b47128bb1dfc9fb2c61c';
 const typeIn=(r,...types)=>types.includes(r.type);
 const keys=(...groups)=>new Set(groups.flatMap(([id,indices])=>indices.map(i=>'native:'+id+':'+i)));
 const selects=set=>r=>set.has(r.key);
@@ -143,11 +143,18 @@ const batches=[
  ))},
  {pr:434,head:'f1a19bd22d5481a814ae738777a71a975104c1b1',run:46256726167,expected:18,select:selects(keys(
  ['nonunitamount',[0,1,2]],['sharewholes',[0,1,2]],['twostep35',[0,2]],['proportion37',[3]],['proportionGraph37',[0]],['tenthtohundred',[1,3]],['fdpswitch',[0,1,3]],['mixedrename',[2]],['pctCalculate37',[0,2]]
+ ))},
+ {pr:435,head:'f321a7426eebb165e3467d7b3fec32d018cdceec',run:46257282837,expected:19,select:selects(keys(
+ ['amounts',[0,1,2]],['visualeq',[0,1,2]],['hundredths',[0,1,2,3]],['decpercent',[0,1,2]],['ratios',[0,1]],['likelihood',[0]],['chance',[0,1,2]]
+ ))},
+ {pr:437,head:'a79222b844de8791376aa438501a4fe2ede8d5d6',run:46258089057,expected:5,select:selects(keys(
+ ['decimalwords',[1]],['evenhalves',[1,3]],['factorlab',[0]],['practicalmeasure',[0]]
  ))}
 ];
-// New candidate positions remain separate from passed/merged evidence.
-const pendingBatch={expected:19,select:selects(keys(
- ['amounts',[0,1,2]],['visualeq',[0,1,2]],['hundredths',[0,1,2,3]],['decpercent',[0,1,2]],['ratios',[0,1]],['likelihood',[0]],['chance',[0,1,2]]
+// #436 and #438 combined: do not classify these 31 positions as merged/verified until the combined candidate passes.
+const pendingBatch={includes:[436,438],expected:31,select:selects(keys(
+ ['nets',[0,1,2]],['foldprism',[0,2]],['capacity',[0,1,2]],['twostep35',[1]],['formula36',[0,1,2]],['proportionGraph37',[1]],['pctIdeas37',[2]],['recipeScale37',[2]],
+ ['equivalent',[0,1,2]],['decimal',[0,1,2,3]],['quarters',[0,1]],['space',[0,1]],['hidden',[0,1,2]],['box',[0,1]]
 ))};
 
 test('stage-3 core template review ledger: exact registered positions and independent historical browser receipts',async()=>{
@@ -188,7 +195,7 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const outside423=inv.native.filter(r=>/^native:fractionarea:[012]$/.test(r.key));
  assert.equal(outside423.length,3);
  assert.ok(outside423.every(r=>r.scope!=='stage3-main'));
- assert.equal(reviewed.size,277);
+ assert.equal(reviewed.size,301);
  const pendingRows=core.filter(pendingBatch.select);
  assert.equal(pendingRows.length,pendingBatch.expected);
  const pendingKeys=pendingRows.map(r=>r.key),pendingSet=new Set(pendingKeys);
@@ -213,7 +220,7 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const partition=[...seen.keys(),...reviewed.keys(),...pendingKeys,...remainingKeys];
  assert.equal(pendingKeys.length,pendingCandidates);
  assert.equal(remainingKeys.length,remaining);
- assert.equal(remaining,36);
+ assert.equal(remaining,0);
  assert.equal(new Set(partition).size,core.length,'Evidence, merged review, pending and review queue must be disjoint');
  assert.deepEqual([...partition].sort(),[...byKey.keys()].sort(),'Every registered core position belongs to exactly one ledger category');
  console.log('TEACHING_TOOL_CORE_QUEUE_SUMMARY '+JSON.stringify(rows.filter(r=>r.remainingKeys.length).map(({type,op,mode,remainingKeys})=>({type,op,mode,remaining:remainingKeys.length,firstKeys:remainingKeys.slice(0,3)}))));

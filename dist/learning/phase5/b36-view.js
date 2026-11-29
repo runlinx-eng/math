@@ -17,7 +17,27 @@ function live(t,m){const b=m.board;if(t.mode==='speed')return speed(t,b);const a
 function speed(t,b){const time=b.time,x=42+time*46,yA=318-6*time*6,yB=318-(4*time+10)*6,ticks=Array.from({length:8},(_,i)=>`<line x1="${42+i*46}" y1="318" x2="${42+i*46}" y2="28" class="f36-grid"/><text x="${42+i*46}" y="335" text-anchor="middle">${i}</text>`).join('')+Array.from({length:10},(_,i)=>`<line x1="42" y1="${318-i*30}" x2="364" y2="${318-i*30}" class="f36-grid"/><text x="33" y="${322-i*30}" text-anchor="end">${i*5}</text>`).join('');return `${caption('两人同时出发：位置高，一定更快吗？')}<div class="f36-graph-wrap"><svg viewBox="0 0 400 355" class="f36-graph" aria-label="两种虚拟速度和位置的比较">${ticks}<line x1="42" y1="318" x2="365" y2="318" class="f36-axis"/><line x1="42" y1="318" x2="42" y2="28" class="f36-axis"/><path d="M42 318 L364 66" class="f36-speed-purple"/><path d="M42 258 L364 90" class="f36-second-line"/><line x1="${x}" y1="318" x2="${x}" y2="35" stroke="#c7bdc8" stroke-dasharray="5 5"/><circle cx="${x}" cy="${yA}" r="6" fill="#7f68a3"/><circle cx="${x}" cy="${yB}" r="6" fill="#4e8f7c"/><text x="345" y="352">时间</text><text x="8" y="31">位置</text></svg><div><p>时间：${time}</p><p>紫色：每次前进6，位置 ${6*time}</p><p>绿色：起点10、每次前进4，位置 ${4*time+10}</p><p class="f36-note">模拟数据；横向每格1，纵向按相同的5单位标度比较。</p></div></div>`;}
 function ratio(t,m){const b=m.board;return `${caption('从左边的点到右边的点，分别看横向和纵向')}<svg viewBox="0 0 396 396" class="f36-graph" aria-label="选择两个点，观察横纵变化">${planeBase(false)}${t.points.map((p,i)=>{const[x,y]=coord(p);return `<circle data-x="f36-select" data-index="${i}" cx="${x}" cy="${y}" r="11" class="f36-select ${b.selected.includes(i)?'on':''}" tabindex="0" role="button" aria-label="选点 ${p[0]}，${p[1]}"/><text x="${x+12}" y="${y-10}">${i===0?'A':'B'}(${p.join(',')})</text>`;}).join('')}</svg>`;}
 function form(t,m){const last=m.board.trials.at(-1),fresh=last&&JSON.stringify(last.fields)===JSON.stringify({value:m.value,second:m.second,third:m.third});return `${caption('换一个量放到等号的一边')}<div class="f36-equation">${esc(t.display)}</div><p>${esc(t.explain)}</p>${last&&!fresh?'<p>写法改了，再检查一次。</p>':last?`<p>${last.correct?'这次写法与关系对应上了。':'再看每一项和适用条件。'}</p>`:''}`;}
-export function visual(t,m){const v=t.type==='x-f36-shape'?shape(t,m):t.type==='x-f36-eval'?evaluate(t,m):t.type==='x-f36-coord'?plane(t,m):t.type==='x-f36-live'?live(t,m):t.type==='x-f36-plot'?plot(t,m):t.type==='x-f36-ratio'?ratio(t,m):t.type==='x-f36-form'?form(t,m):'';return `<div class="f36-world">${v}</div>`;}
+function formulaRecord(t,m){
+ const b=m.board,rows=[];
+ if(t.type==='x-f36-shape'||t.type==='x-f36-eval'){
+  rows.push('实际提交 '+b.trials.length+' 次试算。');
+  if(b.first.trial)rows.push('第一次填写：'+(b.first.trial.answer||'未填写')+'。');
+  for(const r of b.trials.slice(-3)){
+   const given=t.type==='x-f36-shape'?'尺寸 '+r.dims.join(' × ')+' cm':subText(t,t.cases[r.case]);
+   rows.push(given+'；自己填 '+r.answer+'；这次计算得到 '+r.result+'（'+(r.correct?'相符':'待订正')+'）。');
+  }
+  const last=b.trials.at(-1);
+  if(last&&(!eq(last.answer,m.value)||(t.type==='x-f36-shape'?JSON.stringify(last.dims)!==JSON.stringify(b.dims):last.case!==b.selected)))rows.push('当前条件或填写有变化，以上仍为已提交记录。');
+ }
+ if(t.type==='x-f36-live'&&t.mode==='linear'){
+  const current=Object.fromEntries(t.controls.map(k=>[k,b[k]])),saved=b.views.some(v=>JSON.stringify(v)===JSON.stringify(current));
+  rows.push('当前预览：每步变化 '+b.m+'；横向为零时的纵向位置 '+b.c+'。');
+  rows.push(saved?'当前参数已经留下记录。':'当前参数尚未留下记录。');
+  rows.push('已保存 '+b.views.length+' 种情况；淡线只表示已保存的参数。');
+ }
+ return rows.length?'<div class="f36-note" data-f36-formula-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>以上为当前操作记录，不是整题检查结果。</p></div>':'';
+}
+export function visual(t,m){const v=t.type==='x-f36-shape'?shape(t,m):t.type==='x-f36-eval'?evaluate(t,m):t.type==='x-f36-coord'?plane(t,m):t.type==='x-f36-live'?live(t,m):t.type==='x-f36-plot'?plot(t,m):t.type==='x-f36-ratio'?ratio(t,m):t.type==='x-f36-form'?form(t,m):'';return `<div class="f36-world">${v}${formulaRecord(t,m)}</div>`;}
 export function controls(t,m){const b=m.board;let s='<div class="f36-controls">';
  if(t.type==='x-f36-shape')s+=`<div class="f36-buttons">${btn('dim',(t.kind==='rectangle'?'长':'底')+' −','0,-1')}${btn('dim',(t.kind==='rectangle'?'长':'底')+' ＋','0,1')}${btn('dim',(t.kind==='rectangle'?'宽':'高')+' −','1,-1')}${btn('dim',(t.kind==='rectangle'?'宽':'高')+' ＋','1,1')}</div>`+input('value',t.kind==='rectangle'?'你猜一圈多少 cm':'你猜里面多少 cm²',m.value)+btn('trial','看看结果');
  if(t.type==='x-f36-eval')s+=`<div class="f36-buttons">${t.cases.map((c,i)=>btn('case',c.label,i,b.selected===i)).join('')}</div>`+input('value','你算出多少',m.value)+btn('trial','看看结果');
