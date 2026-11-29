@@ -281,6 +281,30 @@ test('#378 core thinking review uses exact source admissions and rejects missing
   assert.equal(review.feedback?.connection,reflection,'source-specific fraction/unit reflection '+key);
   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
  }
+ // Review the exact core fraction ordering sources; other grades and reuse
+ // are not part of this batch. Existing fixture, grading and negative gates remain.
+ const fractionOrderReflections={
+  "fractionbench:0": "把3/8与5/12都换成相同大小的小份。若用二十四分之一，各是多少份？为什么现在只比较份数就够了？",
+  "fractionbench:1": "比较2/3、3/5、7/10时，看你实际换成的共同小份。如果用三十分之一，各是多少份？为什么能直接按份数排序？",
+  "fractionbench:2": "5/8比一半多多少，3/7比一半少多少？不用通分，为什么已经能判断哪个大？",
+  "beyondoneorder:0": "3/4、7/8、5/6、11/12都不到1。看你记录的差，哪一个离1最近？为什么离1越近，原来的量越大？",
+  "beyondoneorder:1": "7/5和4/3都超过1。如果把每个整体分成15份，各是多少份？为什么越过1后也能用共同小份比较？",
+  "beyondoneorder:2": "1又2/5、4/3、7/4都超过1。去掉各自一个完整的1后，剩下多少？为什么比较这些零头就能决定原来的顺序？",
+  "beyondoneorder:3": "7/9的分子、分母都比5/6大。如果换成十八分之一，各是多少份？为什么上下的数都大，分数却不一定大？",
+  "simplestparts:1": "比较2/3和5/8时，若把每个整体分成24份，各占几份？约分找共同因数，通分找共同倍数，各自怎样保留原来的量？",
+  "fdpswitch:2": "30%等于0.3，为什么1/3却比0.3大？把0.35写成分数后，怎样不用截断循环小数就确定三个量的顺序？",
+  "fdpswitch:4": "把1/3换成2/5后，30%和0.35的位置为什么不变？2/5可以写成多少个百分之一，新的顺序怎样确定？",
+  "fractionsanity:2": "2/5加1/2一定比1/2大。看你摆出的3/7、1/2和9/10，为什么只用一半这个参照就能排除3/7？估计能单独证明准确结果是9/10吗？"
+ };
+ assert.equal(Object.keys(fractionOrderReflections).length,11);
+ const fractionOrderReviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter==='fraction-order');
+ assert.deepEqual(fractionOrderReviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(fractionOrderReflections).sort());
+ for(const [key,reflection] of Object.entries(fractionOrderReflections)){
+  const review=fractionOrderReviews.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed,'reviewed fraction ordering source '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific fraction ordering reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
