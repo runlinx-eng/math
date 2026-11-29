@@ -13,11 +13,19 @@ const build=(ls,cs)=>`<div class="b19-adjust">${ls.map((l,i)=>`<div><span>${esc(
 const pickExtremes=(ls,b)=>`<div class="b19-picks">${[['max','最多的，全部选出'],['min','最少的，全部选出']].map(([a,l])=>`<fieldset><legend>${l}</legend>${ls.map((s,i)=>btn(a,esc(s),`data-index="${i}" ${on(b[a].includes(i))}`)).join('')}</fieldset>`).join('')}</div>`;
 const formulas=(t,m,ls,range)=>note(`在完整记录范围 <b>${range}</b> 中计数。写法如 =COUNTIF(${range},"${esc(ls[0])}")；把条件换成需要的类别。`)+`<div class="b19-fields">${ls.map((l,i)=>f('formulas.'+i,`数“${l}”的公式`,m.formulas[i])).join('')}</div>`;
 function rawStudio(t,m){return`<details class="b19-raw"><summary>回看原卡片与已记表格</summary>${table(['行','编号',...t.cols.map((c,i)=>String.fromCharCode(66+i)+' · '+c.label),'原卡片'],t.rows.map((r,i)=>[i+2,r.id,...(m.board.rows[i]||t.cols.map(()=>null)),r.day+'：'+r.values.join(' / ')]))}</details>`;}
+// #378: keep the student's saved analysis column visible while counting.
+function studioAnalysisRecords(t,b){
+ const name=t.cols[t.analysis].label;
+ return `<div class="b19-card" data-b19-analysis-records><h3>只整理这一列：${esc(name)}</h3><p>每个编号对应一份已保存的记录；其他问题的回答不重复计数。</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px">${b.rows.flatMap((r,i)=>r?[`<span data-b19-record-id="${esc(t.rows[i].id)}" data-b19-record-value="${esc(r[t.analysis])}">${esc(t.rows[i].id)}：<b>${esc(r[t.analysis])}</b></span>`]:[]).join('')}</div></div>`;
+}
+function studioVerifiedTable(t,b,ls){
+ return `<div class="b19-plot" data-b19-verified-table><h3>已核对的统计表 · 作图时对照</h3>${table([t.cols[t.analysis].label,t.unit],ls.map((l,i)=>[l,b.table.counts[i]]))}<p>共 ${esc(b.table.total)} ${esc(t.unit)}；下面的图按你当前设置的数量绘制。</p></div>`;
+}
 function studioVisual(t,m){const b=m.board,ls=labels(t);let body='';
  if(b.stage===0)body=`<div class="b19-card"><small>这次想知道</small><h3>${esc(t.title)}</h3><p>${esc(t.who)}</p><p>${esc(t.when)} · ${esc(t.how)}</p><p>${t.rows.length}份模拟记录${t.cols.length>1?`，每份回答${t.cols.length}题`:''}</p></div>`;
  if(b.stage===1){const r=t.rows[b.cursor];body=`<div class="b19-card"><small>原卡片 ${esc(r.id)} · ${esc(r.day)}</small>${t.cols.map((c,i)=>`<p>${esc(c.label)}：<strong>${esc(r.values[i])}${t.numeric&&i===t.analysis?'小时':''}</strong></p>`).join('')}<p>已记 ${b.rows.filter(Boolean).length}/${t.rows.length} 条</p></div>`;}
- if(b.stage===2){const cs=t.formula?ls.map((l,i)=>countIf(m.formulas[i],b.rows,t.analysis)?.value??'—'):m.counts;body=table(['类别',t.formula?'公式算出的次数':'我数出的次数'],ls.map((l,i)=>[l,cs[i]]));}
- if(b.stage>=3)body=chart(ls,b.heights,t.unit,b.stage===4?b.plot.chart:m.chart||'bar',t.title,t.numeric);
+ if(b.stage===2){const cs=t.formula?ls.map((l,i)=>countIf(m.formulas[i],b.rows,t.analysis)?.value??'—'):m.counts;body=studioAnalysisRecords(t,b)+table(['类别',t.formula?'公式算出的次数':'我数出的次数'],ls.map((l,i)=>[l,cs[i]]));}
+ if(b.stage>=3)body=(b.stage===3?studioVerifiedTable(t,b,ls):'')+chart(ls,b.heights,t.unit,b.stage===4?b.plot.chart:m.chart||'bar',t.title,t.numeric);
  return`<div class="b19-step">${steps.map((s,i)=>`<span ${i===b.stage?'aria-current="step"':''}>${i+1} ${s}</span>`).join('')}</div>${body}${b.stage>0?rawStudio(t,m):''}${b.report?`<div class="b19-card"><p>这组模拟记录中，${b.report.max.map(i=>esc(ls[i])+(t.numeric?'小时':'')).join('、')}出现最多：${b.table.counts[b.report.max[0]]}${esc(t.unit)}。</p><p>${b.report.min.map(i=>esc(ls[i])+(t.numeric?'小时':'')).join('、')}出现最少；最多与最少相差${b.report.gap}${esc(t.unit)}。</p><small>发现已保存，适用范围仍是这组记录。</small></div>`:''}`;
 }
 export function visual(t,m){const b=m.board;let v='';

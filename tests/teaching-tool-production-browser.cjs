@@ -9,7 +9,7 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext,STANDARD_DESKTOP_VIEWPORT}=require('./helpers/standard-desktop-viewport.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/teaching-tool-production');
 const base='http://127.0.0.1:43827/';
-const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[],transformObservations=[],transformContracts=[];
+const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[],transformObservations=[],transformContracts=[],investigationObservations=[];
 const check=(v,label)=>{assert.ok(v,label);checks.push(label)};
 const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(value,null,2)+'\n');
@@ -445,6 +445,52 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     console.log('TEACHING_TOOL_TRANSFORM_CASE '+label+' passed');
    }
    assert.deepEqual(transformObservations.map(r=>r.key).sort(),transformMain.map(r=>r.key).sort());
+   // Two stage-3 core investigation studios: use actual recorded rows and the verified table while plotting.
+   const investigationMain=inv.native.filter(r=>r.scope==='stage3-main'&&r.type==='x-datastudio');
+   assert.deepEqual(investigationMain.map(r=>r.key).sort(),['native:ownstudy:0','native:studyplan:1']);
+   const investigationM=await import('../dist/learning/phase5/b19-model.js');
+   for(const row of investigationMain){
+    const id=row.sessionId,index=row.index,t=TASKS[id][index],M=investigationM,label=width+'x'+height+'-investigation-'+id+'-'+index;
+    await page.evaluate(async({id,index})=>{
+     const [{KEY,fresh},{freshLesson},{ensureB39Ready}]=await Promise.all([import('./exploration-core.js'),import('./learning/state.js'),import('./learning/phase4/async-batches.js')]);
+     await ensureB39Ready();const state=fresh(),lesson=freshLesson(id);lesson.index=index;lesson.view='task';state.lessons[id]=lesson;localStorage.setItem(KEY,JSON.stringify(state));
+    },{id,index});
+    await page.goto(base+'learn.html#'+id);await page.reload();await wait(row);
+    const ss=M.solveSteps(t),shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
+    check(!((await saved(id)).cases[index]?.attempts||[]).length,label+' no injected attempts');
+    await shot('initial');
+    const lastRecord=ss.findLastIndex(s=>s.action==='b19-record'),tableStep=ss.findIndex(s=>s.action==='b19-table');
+    assert.ok(lastRecord>=0&&tableStep>lastRecord,label+' original record and table steps');
+    await steps(ss.slice(0,lastRecord+1));
+    const recordNodes=page.locator('[data-b19-analysis-records] [data-b19-record-id]');
+    const rows=await recordNodes.evaluateAll(es=>es.map(e=>[e.getAttribute('data-b19-record-id'),e.getAttribute('data-b19-record-value')]));
+    assert.deepEqual(rows,t.rows.map(r=>[r.id,String(r.values[t.analysis])]),label+' actual saved analysis column');
+    assert.equal(await page.locator('[data-b19-verified-table]').count(),0,label+' no premature verified table');
+    await shot('records');
+    await steps(ss.slice(lastRecord+1,tableStep+1));
+    const reference=page.locator('[data-b19-verified-table] tbody tr');
+    const counts=await reference.evaluateAll(es=>es.map(e=>Number(e.cells[1].textContent)));
+    assert.deepEqual(counts,M.expected(t),label+' verified frequencies remain visible while charting');
+    await shot('table');
+    await steps(ss.slice(tableStep+1));
+    const gap=ss.find(s=>s.field==='gap');
+    assert.ok(gap,label+' original report gap');
+    await field('gap',Number(gap.value)+1);await submit();
+    const wrong=await saved(id),attempts=wrong.cases[index].attempts;
+    check(attempts.length===1&&!M.inspect(t,attempts[0].value).correct,label+' real incorrect report check');
+    await shot('wrong');await field('gap',gap.value);await action('b19-report');await submit();
+    const correct=await saved(id),history=correct.cases[index].attempts;
+    check(history.length===2&&M.inspect(t,history[1].value).correct,label+' corrected report');
+    assert.deepEqual(history[0],attempts[0],label+' earlier attempt retained');
+    assert.ok(M.valid(t,correct.models[index]),label+' original evidence replay');
+    await shot('correct');await page.reload();await wait(row);
+    const restored=await saved(id);assert.deepEqual(restored.models[index],correct.models[index],label+' saved records and model restored');
+    assert.deepEqual(restored.cases[index].attempts,history,label+' attempts restored');
+    await next();await wait({sessionId:id,index:index+1});
+    investigationObservations.push({...row,realBrowserControls:true,attempts:history,model:correct.models[index]});
+    console.log('TEACHING_TOOL_INVESTIGATION_CASE '+label+' passed');
+   }
+   assert.equal(investigationObservations.length,2);
    await ctx.close();
   }
   assert.equal(observations.length,37);assert.equal(observations.filter(o=>o.reference).length,7);
@@ -454,7 +500,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  }catch(e){errors.push(String(e.stack||e));throw e}
  finally{
   json('shared-view-contract.json',{checkoutSha:sha,expectedCounts:scopeCounts,observations:sharedContracts,complete:sharedContracts.length===affected.length,limits:'Original model replay, server-side view rendering and serialization only. Not actual bridge/practice browser acceptance, not migration approval.'});
-  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,transformObservations,transformContracts,childTrial:false,manualVerified:false,seededCorrectWork:false});
+  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,transformObservations,transformContracts,investigationObservations,childTrial:false,manualVerified:false,seededCorrectWork:false});
   if(browser)await browser.close();
  }
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});
