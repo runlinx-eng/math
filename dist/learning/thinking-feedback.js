@@ -593,6 +593,26 @@ const fractionUnitCoreReflection=(context,fallback)=>{
   return Object.hasOwn(FRACTION_UNIT_CORE_REFLECTIONS,key)?FRACTION_UNIT_CORE_REFLECTIONS[key]:fallback;
 };
 
+// #378: the exact stage-3-main fraction ordering replay positions.
+// Only used after the existing source, replay and current-submission gates.
+const FRACTION_ORDER_CORE_REFLECTIONS=Object.freeze({
+  "fractionbench:0": "把3/8与5/12都换成相同大小的小份。若用二十四分之一，各是多少份？为什么现在只比较份数就够了？",
+  "fractionbench:1": "比较2/3、3/5、7/10时，看你实际换成的共同小份。如果用三十分之一，各是多少份？为什么能直接按份数排序？",
+  "fractionbench:2": "5/8比一半多多少，3/7比一半少多少？不用通分，为什么已经能判断哪个大？",
+  "beyondoneorder:0": "3/4、7/8、5/6、11/12都不到1。看你记录的差，哪一个离1最近？为什么离1越近，原来的量越大？",
+  "beyondoneorder:1": "7/5和4/3都超过1。如果把每个整体分成15份，各是多少份？为什么越过1后也能用共同小份比较？",
+  "beyondoneorder:2": "1又2/5、4/3、7/4都超过1。去掉各自一个完整的1后，剩下多少？为什么比较这些零头就能决定原来的顺序？",
+  "beyondoneorder:3": "7/9的分子、分母都比5/6大。如果换成十八分之一，各是多少份？为什么上下的数都大，分数却不一定大？",
+  "simplestparts:1": "比较2/3和5/8时，若把每个整体分成24份，各占几份？约分找共同因数，通分找共同倍数，各自怎样保留原来的量？",
+  "fdpswitch:2": "30%等于0.3，为什么1/3却比0.3大？把0.35写成分数后，怎样不用截断循环小数就确定三个量的顺序？",
+  "fdpswitch:4": "把1/3换成2/5后，30%和0.35的位置为什么不变？2/5可以写成多少个百分之一，新的顺序怎样确定？",
+  "fractionsanity:2": "2/5加1/2一定比1/2大。看你摆出的3/7、1/2和9/10，为什么只用一半这个参照就能排除3/7？估计能单独证明准确结果是9/10吗？"
+});
+const fractionOrderCoreReflection=(context,fallback)=>{
+  const key=context.sessionId+':'+context.index;
+  return Object.hasOwn(FRACTION_ORDER_CORE_REFLECTIONS,key)?FRACTION_ORDER_CORE_REFLECTIONS[key]:fallback;
+};
+
 export function thinkingFeedback(task,model,record,context={}){
   // The grid observation describes only the current checked representation.
   // It stays outside the strict source-bound adapters and emits no MP label.
@@ -2136,7 +2156,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.benchmarks)detail.push(`你还实际记录了与一半的比较：${proof.benchmarks.map(r=>`${r.card} ${r.relation} 1/2`).join('；')}。在一半的同一边时，只凭这一点还不能决定完整顺序。`);
     return {title:'这次作品中的思考线索',
       observation:`你实际构造并在同一单位的数轴上定位了 ${proof.cards.join('、')}；每个量的涂份和位置已分别核对。当前排出的顺序是 ${proof.ordered.join(sign)}。`,
-      connection:context.sessionId==='beyondoneorder'&&context.index===3?
+      connection:fractionOrderCoreReflection(context,context.sessionId==='beyondoneorder'&&context.index===3?
         '分子、分母都较大的分数，为什么不一定表示更大的量？试着用共同小份说明。':
         context.sessionId==='fdpswitch'&&context.index===2?
         '为什么不能用0.3代替1/3的精确位置？试着在同一条数轴上比较分数、小数和百分数。':
@@ -2147,7 +2167,7 @@ export function thinkingFeedback(task,model,record,context={}){
         proof.gaps?'同一个整体里，离1还差得越少，原来的量为什么越大？试着用刚才记录的距离说明。':
         proof.benchmarks?'如果两个量分别在一半的两边，怎样判断大小？如果都在同一边，只看一半够不够？':
         proof.common?'如果两个分数的小份大小不同，怎样换成可以直接比较的表示？试着说明为什么换名字或改变写法不改变原来的量。':
-        '在同一条数轴上，位置怎样帮助你比较这些量？试着说明写法不同的量怎样使用同一个单位。',
+        '在同一条数轴上，位置怎样帮助你比较这些量？试着说明写法不同的量怎样使用同一个单位。'),
       detail,method:null};
   }
   if(task?.type==='x-routecalc'){
