@@ -224,6 +224,30 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    assert.ok(review.feedback.detail.every(line=>!line.includes('对应角不变只按原选择题核对')),'no nonexistent angle question '+key);
   }
  }
+ // Decimal place-value and exact finite/repeating decimal reflections use
+ // the existing replay fixtures, not fabricated operations or learner records.
+ const decimalReflections={
+  "decimalscale:0": "0.4中的4原来表示4个十分之一，向右移一格后表示几个百分之一？0.04是0.4的几分之一？",
+  "decimalscale:1": "0.06中的6表示6个百分之一，向左移一格后表示什么？为什么0.6是0.06的10倍？",
+  "decimalscale:2": "6000中的6从千位移到千分位，一共移动了几格？为什么6000是0.006的一百万倍？",
+  "decimalplaces:1": "0.7的7从十分位移到百分位，为什么变成0.07？十分位的0能省掉吗？",
+  "shifttens:0": "把1平均分成10份，每份为什么是0.1？数字1从个位移到了哪个数位？",
+  "shifttens:1": "3.45扩大100倍后，3、4、5分别到了哪个数位？为什么得到345，而不是3.4500？",
+  "shifttens:2": "72除以1000得到0.072，7和2分别表示几个百分之一、几个千分之一？十分位的0有什么作用？",
+  "shifttens:3": "2.5扩大10倍时，2个一变成几个十，5个十分之一变成几个一？怎样合成25？",
+  "shiftfine:0": "3.456乘100得到345.6，原来千分位的6现在在哪个数位？为什么所有数字都要向左移动两格？",
+  "shiftfine:1": "45.2除以1000得到0.0452，原来的2个十分之一变成几个万分之一？十分位为什么要写0？",
+  "shiftfine:2": "3.456除以1000得到0.003456，原来的6个千分之一现在表示几个百万分之一？为什么小数点后先有两个0？",
+  "fdpswitch:0": "3/8的最简分母8可以写成2×2×2。逐行除到0.375时，哪一行的余数变成0？为什么这次能分完？",
+  "fdpswitch:3": "1除以3时，余数1为什么会再次出现？下一位仍然是3吗？为什么不能把0.3当作1/3的精确值？"
+};
+ assert.equal(Object.keys(decimalReflections).length,13);
+ for(const key of Object.keys(decimalReflections)){
+  const review=positiveReview.find(r=>r.key==='native:'+key);
+  assert.ok(review&&review.category==='legacy'&&review.gatesPassed,'reviewed source '+key);
+  assert.equal(review.feedback?.connection,decimalReflections[key],'source-specific reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
