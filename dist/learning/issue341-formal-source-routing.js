@@ -243,6 +243,44 @@ function coreSampleObservation({adapter,binding},proof,task){
  if(adapter.id==='issue341-B126-p099c'&&id==='practicalmeasure'&&i===3&&proof.parts?.length===3&&proof.scale===100)
   return {observation:'这次按同一尺度接起三条带子，长度为 '+proof.parts.map(p=>p/proof.scale).join(' + ')+' = '+proof.total/proof.scale+' '+proof.unit+'。',connection:'为什么相加时必须先让三段长度使用同一个单位？'};
 
+ // Seventh batch: exact checked formulas, equations, units and practical money.
+ if(adapter.id==='issue341-P042'&&id==='formula36'&&[0,1].includes(i)&&proof.trials?.length){
+  const rectangle=i===0,unit=rectangle?'cm':'cm²';
+  const trials=task.required.map(d=>proof.trials.find(t=>t.correct&&t.dims[0]===d[0]&&t.dims[1]===d[1]));
+  if(trials.every(Boolean)){
+   const expr=trials.map(({dims:[a,b],result})=>(rectangle?'('+a+' + '+b+') × 2':a+' × '+b+' ÷ 2')+' = '+result+' '+unit).join('；');
+   return {observation:'这次两个尺寸的正确记录分别是 '+expr+'。',connection:rectangle?'宽不变、长增加1厘米时，为什么周长增加2厘米？':'底不变、高增加1厘米时，为什么面积只增加3平方厘米？'};
+  }
+ }
+ if(adapter.id==='issue341-B126-p109s'&&id==='formula36'&&i===2&&proof.cases?.includes(0)&&proof.cases.includes(1))
+  return {observation:'这次代入公式3x＋2的两组正确记录是 3 × 2 + 2 = 8；3 × 5 + 2 = 17。',connection:'为什么把代入的数先乘3，再加2，而不是先把数加2再乘3？'};
+ if(adapter.id==='issue341-B218-p109b'&&id==='twostep35'&&[0,2].includes(i)&&proof.shares===task.count&&proof.difference===task.total-task.fixed){
+  const value=proof.difference/proof.shares;
+  return {observation:'这次从总量 '+task.total+' 中去掉额外的 '+task.fixed+'，得到 '+proof.difference+'，再平均分成 '+proof.shares+' 份：'+proof.difference+' ÷ '+proof.shares+' = '+value+'。代回原关系：'+proof.shares+' × '+value+' + '+task.fixed+' = '+task.total+'。',connection:'为什么要先去掉额外的数量，再把剩下的量平均分？'};
+ }
+ if(adapter.id==='issue341-B126-p111t'&&id==='twostep35'&&i===1&&proof.trial?.equal)
+  return {observation:'这次代回原式：3 × '+proof.trial.x+' + 5 = '+proof.trial.left+'，等式两边都是 '+proof.trial.right+'。',connection:'为什么把找到的数代回原式，比只写出这个数更能帮助核对结果？'};
+ if(adapter.id==='issue341-P062'&&id==='bigproduct'&&i===2&&proof.rows?.length===2&&proof.product===60800)
+  return {observation:'这次保留的两行部分积是 '+proof.rows.join(' 和 ')+'，相加得到 '+proof.product+'。20表示2个十，因此3040乘20是3040乘2后再乘10。',connection:'如果漏掉乘数20的个位0，最后得到的积会是原来的多少？'};
+ if(adapter.id==='issue341-P051'&&id==='rateWords37'&&i===3&&proof.expected?.join(',')==='speed,price,density')
+  return {observation:'这次核对的三个单位分别是千米/小时（每小时多少千米）、元/千克（每千克多少元）、克/立方厘米（每立方厘米多少克）。',connection:'为什么比较速度时，要把距离和对应的时间一起考虑？'};
+ if(adapter.id==='issue341-P011'){
+  if(id==='budgetchoices'&&i===1&&proof.cents===3000)
+   return {observation:'这次表格中的三项价格合计 12 + 14.50 + 3.50 = 30.00 澳元。',connection:'如果只把点心的价格增加2澳元，表格的总价会怎样改变？'};
+  if(id==='budgetchoices'&&i===2&&proof.choice==='left')
+   return {observation:'这次换成相同的1 kg比较：5.80 ÷ 2 = 2.90 澳元/kg；1.60 × 2 = 3.20 澳元/kg。2 kg装的单位价格更低。',connection:'为什么直接比较两袋米的标价，不能判断哪一种每千克更便宜？'};
+  if(id==='budgetchoices'&&i===3&&proof.cents===2420)
+   return {observation:'这次核对的五件商品准确总价是 4.95 + 7.80 + 3.25 + 5.40 + 2.80 = 24.20 澳元；比25澳元预算少0.80澳元。',connection:'估算接近25澳元时，为什么还要计算准确总价才能确定是否超出预算？'};
+  if(id==='pctCalculate37'&&i===1&&proof.choice==='right')
+   return {observation:'这次核对两次减价：50 × 20% = 10 元；150 × 10% = 15 元。乙虽然减价百分数较小，实际减去的钱更多。',connection:'为什么比较减去的金额时，不能只比较20%和10%？'};
+  if(id==='roughmoney'&&i===0&&proof.cents===1490)
+   return {observation:'这次核对的准确总价是 4.95 + 2.10 + 7.85 = 14.90 澳元。估算约15澳元可以帮助核对数量级。',connection:'为什么估算15澳元适合先判断大概金额，却不能当作准确总价？'};
+  if(id==='roughmoney'&&i===1)
+   return {observation:'这次按题给现金取整规则核对：12.37 澳元向下取到12.35 澳元，8.48 澳元向上取到8.50 澳元；两次都只改变2分。',connection:'为什么取到最近5分时，不是所有金额都向上取整？'};
+  if(id==='roughmoney'&&i===2&&proof.cents===3495)
+   return {observation:'这次核对的准确找零是 50 − 6.90 − 8.15 = 34.95 澳元。36澳元与估算约35澳元接近，但不是准确找零。',connection:'怎样把找回的钱和两件商品的价格相加，检查是否等于付出的50澳元？'};
+ }
+
 
  return null;
 }
