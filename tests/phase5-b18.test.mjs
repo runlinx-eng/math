@@ -61,3 +61,20 @@ test('#378 eight stage-3 fraction sharing and trade positions show actual board 
   assert.doesNotMatch(visual(t,initial(t)),tag);
  }
 });
+
+// #378 human sample: the field must state the original parser's required orientation before Check.
+test('B18 decomposition field explains total-left format without prefilling answers or changing saved history',()=>{
+ for(const t of TASKS.splitfraction){
+  const m=initial(t),before=JSON.stringify(m);const html=controls(t,m);
+  assert.match(html,/原来的量写在等号左边，各组的量相加写在右边/);
+  assert.equal(JSON.stringify(m),before);assert.equal(m.equation,'');
+  assert.equal(inspect(t,m).correct,false);
+ }
+ const t=TASKS.splitfraction[0],m=initial(t);a(t,m,'cut',{index:1});
+ put(t,m,'equation','1/8+2/8');a(t,m,'save');assert.equal(m.board.saved.length,0);
+ put(t,m,'equation','3/8=1/8+2/8');a(t,m,'save');assert.equal(m.board.saved.length,1);
+ assert.equal(m.board.first.equation,'1/8+2/8');
+ a(t,m,'new-groups');a(t,m,'cut',{index:1});a(t,m,'cut',{index:2});
+ put(t,m,'equation','3/8=1/8+1/8+1/8');a(t,m,'save');assert.ok(inspect(t,m).correct);
+ assert.equal(m.board.saved.length,2);
+});
