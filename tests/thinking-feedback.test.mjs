@@ -18,7 +18,8 @@ test('fraction feedback requires a submitted, valid construction and describes t
   assert.equal(thinkingFeedback(t,done,{attempts:[attempt(done)]}),null,'shared widget alone cannot establish the source');
   const result=thinkingFeedback(t,done,{attempts:[attempt(empty),attempt(done)],support:true},context);
   assert.match(result.observation,/1\/3.*2\/6/);
-  assert.match(result.connection,/比较分数/);
+  assert.match(result.connection,/把每个三分之一再分成2小份.*1\/3变成2\/6/,'reflection must connect equivalent names to equal subdivision');
+  assert.match(result.connection,/分子、分母各加1得到2\/4.*选出的量还能对齐吗/,'reflection must invite comparison with the unequal additive construction');
   assert.ok(result.detail.some(s=>s.includes('修改')));
   assert.ok(result.detail.some(s=>s.includes('提示')));
   assert.equal(result.method,null,'fraction operations do not automatically inherit an MP.2 source label');
