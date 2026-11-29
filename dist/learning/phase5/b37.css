@@ -2,3 +2,5 @@
 
 .r37-graph{display:block;width:min(100%,330px);height:auto;background:white;border-radius:12px;margin:12px 0}.r37-graph text{font-size:12px;fill:#587266}
 #extra-controls .r37-controls .r37-factors button[aria-pressed=true]{background:#547e6c;color:#fff;border-color:#547e6c}
+
+.r37-allocation{margin:8px 0 12px}.r37-owners button{max-width:100%;overflow-wrap:anywhere}
