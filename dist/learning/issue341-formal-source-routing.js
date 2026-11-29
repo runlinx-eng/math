@@ -180,6 +180,45 @@ function coreSampleObservation({adapter,binding},proof,task){
   return {observation:'这次百格作品中有 '+proof.wholeUnits+' 个整个和 '+proof.selectedHundredths.length+' 个百分之一；核对的等量名字是 '+proof.equivalentNames.join(' = ')+'。',connection:proof.wholeUnits?'当量超过一个整个时，为什么百分数也可以超过100%？':'为什么小数、分数和百分数可以表示百格图上的同一个量？'};
  }
 
+
+ // Fifth batch: geometry facts from the exact submitted source, never from
+ // an unchecked prediction or from the task type alone.
+ if(adapter.id==='issue341-P101'&&id==='mirrorfold'&&[0,1,2].includes(i)&&proof.axis==='x=0'&&proof.fold?.matched&&proof.mappings?.length){
+  const show=p=>'('+p.join(',')+')';
+  const moved=proof.mappings.filter(p=>!p.fixed).map(p=>show(p.original)+' → '+show(p.image)).join('、');
+  const fixed=proof.mappings.filter(p=>p.fixed).map(p=>show(p.original)).join('、');
+  return {observation:'这次沿竖轴补出的对应点是 '+moved+'；横坐标变成相反数，纵坐标不变。'+(fixed?'轴上的 '+fixed+' 保持原位。':'')+'折回检查时对应点重合。',connection:['为什么对应点到对称轴的垂直距离相等？','为什么轴上的点不需要在另一侧再画一次？','为什么两部分面积相等还不足以证明它们轴对称？'][i]};
+ }
+ if(adapter.id==='issue341-P093'&&id==='foldprism'&&i===1&&proof.geometry?.closed){
+  const g=proof.geometry;
+  return {observation:'这次把 '+g.rectangles+' 个长方形和 '+g.triangles+' 个三角形合成三棱柱；核对出的棱有 '+g.edges+' 条，顶点有 '+g.vertices+' 个，没有留下未合上的边。',connection:'为什么三棱柱需要三个长方形侧面和两个三角形底面？'};
+ }
+ if(adapter.id==='issue341-P079'&&id==='netSurface'&&[0,1].includes(i)&&proof.faceAreas?.length){
+  const areas=proof.faceAreas,unit=task.unit+'²';
+  return {observation:'这次逐面核对了 '+areas.length+' 个面的面积：'+areas.join(' + ')+' = '+proof.surface+' '+unit+'。'+(proof.kind==='box'?'相对的面面积成对相等。':'一个正方形底和四个三角形侧面都计入外表面积。'),connection:i===0?'为什么长方体的表面积可以把三组相对面的面积分别乘2再相加？':'为什么三角形侧面的面积要除以2，而且底面只计算一次？'};
+ }
+ if(adapter.id==='issue341-P040'&&id==='prismFormulas'&&[1,2].includes(i)&&Number.isFinite(proof.baseArea)&&Number.isFinite(proof.volume)){
+  const [a,b,c]=task.size,cylinder=task.kind==='cylinder',h=cylinder?b:c;
+  const expr=cylinder?'3.14 × '+a+' × '+a:a+' × '+b+' ÷ 2';
+  return {observation:'这次'+(cylinder?'用 π≈3.14 计算':'计算')+'底面积：'+expr+' = '+proof.baseArea+' cm²，再乘高 '+h+' cm，得到体积 '+proof.volume+' cm³。',connection:cylinder?'为什么圆周长乘高不是圆柱的体积？':'为什么先求三角形底面积，再乘两底面之间的距离？'};
+ }
+ if(adapter.id==='issue341-P020'&&id==='circleArea'&&[0,1].includes(i)&&proof.radius>0&&Number.isFinite(proof.circumference)&&Number.isFinite(proof.area)){
+  const r=proof.radius,d=proof.diameter;
+  return {observation:'这次展开圆的边界并核对：半径 '+r+' cm，直径 '+d+' cm。用 π≈3.14，周长为 '+proof.circumference+' cm，面积为 '+proof.area+' cm²。',connection:i===0?'为什么周长用直径乘π，而面积用半径的平方乘π？':'如果半径变成原来的2倍，周长和面积各变成原来的多少倍？'};
+ }
+ if(adapter.id==='issue341-B218-p093n'&&id==='nets'&&[0,1,2].includes(i)&&proof.cells?.length===6){
+  if(proof.foldable&&proof.opposite?.length===2)
+   return {observation:'这次六块方格折合后分别占据六个不同的面，保存的相对面配对也通过核对；正方体有6个面、12条棱和8个顶点。',connection:'为什么两块相对的面折起来不会共用一条棱？'};
+  if(proof.foldable===false)
+   return {observation:'这次六块方格折合时有面落在同一处，不能围出六个不同的正方体面；保存的重叠原因与折合结果一致。',connection:'为什么纸片有六块方格，还不能保证它可以折成正方体？'};
+ }
+ if(adapter.id==='issue341-B126-p115r'&&((id==='pointread'&&[0,1,2].includes(i))||(id==='pointstory'&&i===2))&&proof.points?.length){
+  const points=proof.points.map(p=>'('+p.join(',')+')').join('、');
+  const ending=task.polygon?'这些点共有 '+proof.points.length+' 个。':'每个点的第一项是横坐标，第二项是纵坐标。';
+  return {observation:'这次逐点核对的坐标是 '+points+'。'+ending,connection:task.polygon?'怎样依次读取各个顶点的坐标，才能保持原来的图形？':task.axisNames?'为什么读图时要先看清横轴和纵轴各表示什么量？':proof.points.length===1?'横坐标改变而纵坐标不变时，点沿哪个方向移动？':'为什么交换两个坐标可能得到另一个位置？'};
+ }
+
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
