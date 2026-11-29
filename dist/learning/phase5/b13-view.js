@@ -8,7 +8,28 @@ const answerText=(c,a)=>c.kind==='parity'?(a==='even'?'偶数 · 没有剩余':'
 const pending=m=>m.board.built&&(number(m.rows)!==m.board.built.rows||number(m.cols)!==m.board.built.cols);
 function groups(t,m){const b=m.board;return `<div class="b13-pool" data-b13-bucket="-1"><span>${t.mode==='build'?'桌面上可以取一些物品':'还在桌上的物品'}</span><div class="b13-tokens">${b.homes.flatMap((v,i)=>v===-1?[token(m,i)]:[]).join('')}</div>${b.selected.length?button('b13-drop','搬回桌面','data-bucket="-1"'):''}</div><div class="b13-plates">${Array.from({length:b.buckets},(_,n)=>`<section class="b13-plate" data-b13-bucket="${n}"><b>第 ${n+1} 份</b><div class="b13-tokens">${b.homes.flatMap((v,i)=>v===n?[token(m,i)]:[]).join('')||'<span class="b13-empty">空着</span>'}</div>${button('b13-pour','放到这里',`data-bucket="${n}" aria-label="放到第${n+1}份"`)}</section>`).join('')}</div>`;}
 function sharePicture(n,d){const per=n/d,units=Math.max(1,Math.ceil(per));return `<div class="b13-div-picture" aria-label="${n}个平均分给${d}组"><span>${n} 个 → ${d} 组</span><div class="b13-div-plates">${Array.from({length:d},()=>`<div class="b13-div-strip" style="width:${units*38}px"><i style="width:${per/units*100}%"></i>${Array.from({length:units-1},(_,i)=>`<em style="left:${(i+1)/units*100}%"></em>`).join('')}</div>`).join('')}</div><small>每个小框代表 1 个；不足一框就是不到 1 个。</small></div>`;}
-export function visual(t,m){const b=m.board;switch(t.type){
+function multiplicationRecord(t,m){
+ const b=m.board,rows=[];
+ if(t.type==='x-mulgroups'&&t.mode==='share'){
+  rows.push('实际分到各份：'+counts(m).map((n,i)=>'第'+(i+1)+'份 '+n+'颗').join('；')+'。');
+  rows.push('还在桌上 '+b.homes.filter(v=>v<0).length+' 颗。先核对是否分完，再比较各份是否一样多。');
+ }
+ if(t.type==='x-mulfacts'){
+  rows.push('本组已经留下 '+b.saved.length+' / '+t.cases.length+' 条事实。');
+  b.saved.forEach((r,i)=>rows.push(expression(t.cases[i])+'：'+(r.help?'借图找回后留下':'未使用本题图示帮助')+'。'));
+  if(b.saved.length<t.cases.length)rows.push(b.help?'当前已打开图示帮助，尚未留下这一条。':'当前这一条尚未留下。');
+  rows.push('这是本次有限的练习记录，不代表已经长期熟练。');
+ }
+ if(t.type==='x-factorrects'){
+  const r=number(m.rows),c=number(m.cols);
+  if(Number.isInteger(r)&&Number.isInteger(c)&&r>0&&c>0)rows.push('当前预览：'+r+' 行，每行 '+c+' 个，共 '+r*c+' 个。');
+  else rows.push('先摆出正数的行与列。');
+  rows.push('已经留下 '+b.pairs.length+' 种不同摆法；转一个方向仍是同一对。');
+ }
+ return rows.length?'<div class="b13-small" data-b13-multiplication-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>以上是当前操作记录，不是整题检查结果。</p></div>':'';
+}
+export function visual(t,m){return multiplicationVisual(t,m)+multiplicationRecord(t,m);}
+function multiplicationVisual(t,m){const b=m.board;switch(t.type){
  case'x-mulgroups':return groups(t,m);
  case'x-mularray':{const r=number(m.rows)||0,c=number(m.cols)||0,shape=b.built&&!pending(m)?dots(b.rows,b.cols,b.cut):dots(Math.min(r,12),Math.min(c,12));return `<div class="b13-array-scene">${shape||''}${!r||!c?'<p>先拉出行和列。</p>':''}${(t.unit||1)!==1?`<p class="b13-unit">每一格代表 ${t.unit}，相同大小的图也可以代表不同的量。</p>`:''}${b.turns&&!pending(m)?`<p class="b13-record">原来 ${b.built.rows} 行，每行 ${b.built.cols}；转向后 ${b.rows} 行，每行 ${b.cols}。</p>`:''}${b.cut!==null&&!pending(m)?`<p class="b13-record">${b.rows} 行 × 左边 ${b.cut} 列　＋　${b.rows} 行 × 右边 ${b.cols-b.cut} 列</p>`:''}</div>`;}
  case'x-mulfacts':{const c=t.cases[b.saved.length];let help='';if(c&&b.help){if(c.kind==='parity')help=`<p>整十的部分可以全部配好，再看最后 ${c.n%10} 颗。</p>${dots(1,c.n%10)}`;else{const r=c.op==='×'?c.a:c.a/c.b,cols=c.b;help=dots(r,cols);}}return `${c?`<p class="b13-fact">${expression(c)}</p>`:'<p class="b13-fact">这一小组都留下了。</p>'}${help}<div class="b13-fact-records">${b.saved.map((s,i)=>`<span>${expression(t.cases[i])} → ${answerText(t.cases[i],s.answer)}</span>`).join('')}</div>`;}

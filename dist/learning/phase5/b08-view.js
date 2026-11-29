@@ -58,7 +58,16 @@ function shiftRecord(t,m){
  let net=0;const steps=m.trace.map(d=>{const before=decimal(shifted(t.start,net));net+=d;return before+(d>0?' × 10 = ':' ÷ 10 = ')+decimal(shifted(t.start,net));});
  return '<div class="b8-caption" data-b8-shift-record><p>实际移动 '+steps.length+' 次 · 当前'+(net>0?'向左 '+net+' 格':net<0?'向右 '+(-net)+' 格':'回到原位')+'</p><p>最近操作：'+steps.slice(-4).join('；')+'</p></div>';
 }
-export function visual(t,m){switch(t.type){
+function compareRecord(t,m){
+ if(t.type!=='x-wideboard'||t.mode!=='compare')return '';
+ const c=columns(t),rows=m.rows.map((r,i)=>'第'+(i+1)+'行：'+r.map((n,j)=>n+' 个'+labels[c[j]]).join('；'));
+ rows.push('每一列是相同的单位。空位按零看，从最大的单位开始逐列比较。');
+ const picked=m.first==='same'?'各位相同':m.first!==''?labels[c[Number(m.first)]]:'尚未选择';
+ if(picked)rows.push('自己选的第一处差别：'+picked+'；关系：'+(m.relation||'尚未选择')+'。');
+ return '<div class="b8-caption" data-b8-compare-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>这是当前摆出的量与选择，不是检查结果。</p></div>';
+}
+export function visual(t,m){return wideVisualBody(t,m)+compareRecord(t,m);}
+function wideVisualBody(t,m){switch(t.type){
  case'x-wideboard':if(['build','compare','puzzle'].includes(t.mode))return active(t,m)+`<p class="b8-caption">${t.mode==='puzzle'?`六个数字合计：${m.rows[0].reduce((s,x)=>s+x,0)} / ${t.sum}`:`第${m.active+1}行 · 用筹码摆出 ${t.values[m.active]}`}<span>每个筹码按所在格的单位计数</span></p>`+cells(columns(t),m.rows[m.active],true)+(t.mode==='build'?buildRecord(t,m):'')+(t.mode==='compare'?`<div class="b8-comparison">${m.rows.map((r,i)=>`<span>第${i+1}行：${decimal(rowValue(r,columns(t)))}</span>`).join('<b>?</b>')}</div>`:'');
   else if(t.mode==='line')return axis(t.min,t.max,[{p:m.positions[0],label:m.touched[0]?t.values[0]:'把点移到合适位置'}],false);
   else return `<div class="b8-cards">${t.values.map((v,i)=>button('wide-order',t.notation?.[i]||v,`data-index="${i}" aria-pressed="${m.order.includes(i)}"`)).join('')}</div><p class="b8-caption">从小到大：${m.order.map(i=>esc(t.notation?.[i]||t.values[i])).join(' → ')||'依次点卡片；再点一次可取回'}</p>`+(t.conversions?'':axis(t.min,t.max,m.positions.map((p,i)=>({p,label:m.touched[i]?t.values[i]:'?'})),false,true));

@@ -43,3 +43,12 @@ test('15 stage-3 place-value positions reflect real current tokens and reversibl
  }
  assert.equal(count,15);
 });
+
+test('#378 remaining decimal comparison uses actual aligned chips and does not certify an unverified relation',()=>{
+ const t=TASKS.decimalwords[1],m=initial(t),done=example(t),check=()=>{const raw=JSON.stringify(m),h=wideVisual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b8-compare-record/);assert.match(h,/不是检查结果/);return h;};
+ assert.match(check(),/第1行：0 个一/);
+ for(const [i,row]of done.rows.entries()){act(t,m,'wide-active',{index:i});for(const [j,n]of row.entries())for(let k=0;k<n;k++){act(t,m,'wide-add',{index:j,delta:1});check();}}
+ m.relation=done.relation;m.first=done.first;assert.ok(inspect(t,m).correct);assert.match(check(),/自己选的第一处差别：百分之一/);
+ act(t,m,'wide-active',{index:0});act(t,m,'wide-add',{index:3,delta:1});assert.match(check(),/3 个千分之一/);assert.equal(inspect(t,m).correct,false);
+ assert.ok(valid(t,JSON.parse(JSON.stringify(m))));assert.equal(wideVisual(t,m),wideVisual(t,JSON.parse(JSON.stringify(m))));
+});

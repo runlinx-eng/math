@@ -26,3 +26,11 @@ test('editing a previously recorded length invalidates the old plot record',()=>
 test('wrong plot measurements remain recorded as first errors after correction',()=>{const t=TASKS.quarterplot[0],m=M.initial(t,1);m.measure='3';M.field(t,m,'measure');M.act(t,m,'m28-record');assert.ok(m.board.bad);m.measure='2 1/4';M.field(t,m,'measure');M.act(t,m,'m28-record');assert.equal(m.board.first.measurement0,'3');assert.equal(m.board.records[0],'2 1/4');assert.ok(M.valid(t,m));});
 test('tampering with stored work cannot create a valid completed measurement',()=>{const t=TASKS.precisionunits[0],m=M.initial(t,1);m.board.runs=[{size:4,count:2,remainder:1},{size:1,count:9,remainder:0}];m.measure='9';m.answers[0]='more';assert.equal(M.valid(t,m),false);});
 test('unassessed free text is escaped and not treated as general mastery',()=>{const t=TASKS.mileskm[0],m=M.example(t);m.prose='<img src=x onerror=alert(1)>';assert.ok(!V.render(t,m).includes('<img src=x'));const e=M.inspect(t,m).evidence;assert.equal(e.freeTextMeaningAssessed,false);assert.equal(e.physicalMeasurementAssessed,false);assert.equal(e.generalMasteryAssessed,false);});
+
+import {TASKS as B29_CORE_TASKS} from '../dist/learning/phase5/b29.js';
+test('#378 practical conversion retains actual submitted quantity when current input changes',()=>{
+ const t=B29_CORE_TASKS.practicalmeasure[0],m=M.initial(t,1),check=()=>{const raw=JSON.stringify(m),h=V.visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-m28-conversion-record/);return h;};
+ assert.match(check(),/尚未提交换算量/);m.values[0]='250';M.field(t,m,'values.0');M.act(t,m,'m28-convert');assert.match(check(),/250 g/);assert.equal(M.inspect(t,m).correct,false);
+ m.values[0]='2500';M.field(t,m,'values.0');assert.match(check(),/当前填写已修改/);assert.equal(M.inspect(t,m).correct,false);M.act(t,m,'m28-convert');assert.match(check(),/2500 g/);assert.ok(M.inspect(t,m).correct);
+ assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));assert.equal(V.visual(t,m),V.visual(t,JSON.parse(JSON.stringify(m))));
+});
