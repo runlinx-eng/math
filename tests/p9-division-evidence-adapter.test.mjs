@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import reviewed from './fixtures/p9-division-cases.cjs';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import browserPlan from './p9-division-adapter-browser.cjs';
 import {LESSONS} from '../dist/learning/catalog.js';
 import {BRIDGES,sessionTasks} from '../dist/learning/bridges.js';
@@ -57,7 +58,7 @@ function roundTrip(t,m){
 const task=(n,d,interpret='keep',extra={})=>({type:'x-divtable',n,d,prompt:'逐位记录并按真实角色检查。',interpret,places:0,...extra});
 
 test('fixed complete source fingerprints cover exactly 21 native positions and nine source nodes',()=>{
- for(const [file,sha]of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file);
+ for(const [file,sha]of Object.entries(reviewed.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
  assert.equal(cases.length,21);assert.equal(new Set(cases.map(c=>c.nodeId)).size,9);
  for(const c of cases){const t=at(c.id,c.index);assert.equal(taskHash(t),c.taskHash);assert.equal(LESSONS[c.id].topicId,c.nodeId);
   assert.deepEqual([t.n,t.d,t.interpret,t.places],[c.n,c.d,c.interpret,c.places]);
@@ -425,4 +426,39 @@ test('feedback separates entered decimal digits, original-unit remainders, exact
  const up=words('remainders',1,(t,m)=>{click(t,m,'b14-container',{value:1});click(t,m,'b14-container',{value:-1});});
  assert.match(up.words,/可放 54.*少一份只能放 45/);assert.match(up.words,/8 次容器增减.*最后份数是 6/);assert.match(up.words,/示意由工具.*自动填充/);
  const down=words('remainders',2);assert.match(down.words,/5 份都是完整的 9.*用去 45.*剩 7/);assert.match(down.words,/再加一整份需要 54/);
+});
+
+test('#378 division core: 11 exact stage-3 source positions, both available methods, committed equations and correction',()=>{
+ const core=cases.filter(c=>['divide16','longdivide','roundanswers','estimatecheck'].includes(c.id));
+ assert.deepEqual(core.map(c=>c.id+':'+c.index),['divide16:0','divide16:1','divide16:2','longdivide:0','longdivide:1','longdivide:2','roundanswers:0','roundanswers:1','roundanswers:2','roundanswers:3','estimatecheck:3']);
+ for(const spec of core){
+  const t=at(spec.id,spec.index);
+  for(const method of t.choose?['short','long']:[t.long?'long':'short']){
+   const m=F.initial(t),render=()=>{
+    const snapshot=copy(m),html=V.render(t,m);
+    assert.deepEqual(m,snapshot,'presentation must not change model');
+    assert.equal((html.match(/data-b14-div-record="/g)||[]).length,m.board.steps.length);
+    for(const [i,s] of m.board.steps.entries()){
+     assert.ok(html.includes('data-b14-div-record="'+i+'"'));
+     assert.ok(html.includes(s.q+'×'+t.d+'='+s.used+'；'+s.current+'−'+s.used+'='+s.r));
+    }
+    assert.ok(F.valid(t,JSON.parse(JSON.stringify(m))));
+    return html;
+   };
+   assert.match(render(),t.choose?/data-b14-div-stage="method"/:/data-b14-div-stage="bring"/);
+   if(t.choose){change(t,m,'method',method);click(t,m,'b14-method');}
+   click(t,m,'b14-bring');assert.match(render(),/data-b14-div-stage="working"/);
+   change(t,m,'q','10');change(t,m,'used','0');change(t,m,'rest','0');
+   click(t,m,'b14-div-step');assert.ok(m.issue);assert.equal(m.board.steps.length,0);assert.match(render(),/data-b14-div-stage="working"/);
+   const plan=browserPlan.operationPlan(F,t,{method});
+   for(const step of plan.filter(s=>s.stage==='work'&&!(s.position===0&&s.action==='b14-bring'))){
+    if(step.field)change(t,m,step.field,step.value);else click(t,m,step.action,step.data);render();
+   }
+   assert.match(render(),/data-b14-div-stage="complete"/);
+   if(t.places)assert.equal(m.board.steps.length,String(t.n).length+t.places);
+   run(t,m,plan.filter(s=>['containers','answer'].includes(s.stage)));assert.ok(F.inspect(t,m).correct);
+   const saved=copy(m);assert.equal(V.render(t,JSON.parse(JSON.stringify(saved))),V.render(t,m));
+   click(t,m,'b14-reset');assert.equal(m.board.steps.length,0);assert.doesNotMatch(render(),/data-b14-div-record=/);
+  }
+ }
 });
