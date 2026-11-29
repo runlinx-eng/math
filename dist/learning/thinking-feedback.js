@@ -1676,7 +1676,19 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.resets.length)detail.push(`历史保留了 ${proof.resets.length} 次重新做；上面的逐位步骤对应最近一轮。`);
     return {title:'这次作品中的思考线索',
       observation:`你为 ${proof.dividend} ÷ ${proof.divisor} 逐位填写了商、乘回量和余数。当前商的逐位记录为 ${proof.calculated.written}${proof.steps.some(s=>s.quotientDigit===0)?'，其中的0也保留在相应数位':''}。每一步的单位和数量关系已核对。`,
-      connection:'换一个用途时，余量能继续分、需要另添一份，还是只能留下完整份？怎样用当前记录说明答案的含义？',detail,method:null};
+      connection:proof.answer.role==='up'?
+        '本题的余量也要安排，为什么整数商还不够？怎样用少一份的容量和当前容量核对？':
+        proof.answer.role==='down'?
+        '本题只留下完整份，为什么不能把余量当作另一整份？怎样核对当前完整份和剩余量？':
+        proof.answer.role==='fraction'?
+        '原单位的余量继续平均分时，每份得到多少？为什么这个分数要加在整数商上？':
+        proof.answer.role==='decimal'?
+        '继续把余量换成更小的单位时，商的下一位表示什么？怎样从最后余数为0确认小数结果是精确的？':
+        proof.answer.role==='round'?
+        '逐位记录到哪里，题目要求保留到哪里？怎样用下一位和仍有的余量判断近似值，而不把它当作精确值？':
+        proof.remainingOriginal===0?
+        '最后余数为0说明什么？怎样用整数商乘回除数，核对原来的总量？':
+        '整数商与余数分别表示什么？为什么余数必须小于除数，怎样用商乘除数再加余数核对原量？',detail,method:null};
   }
   if(task?.type==='x-fractioncase'){
     const source=fractionCaseBinding(task,context);if(!source)return null;
@@ -1750,16 +1762,24 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.product){
       const p=proof.product;
       observation=`你实际选择了 ${p.columns.length} 列和 ${p.rows.length} 行，每个小格表示 ${name(p.cellArea)}。工具显示两种选择的交集共 ${p.cellCount} 小格，表示 ${result}；所选行列、交集面积与当前答案已分别核对。`;
-      connection='如果把行或列的小份再细分，怎样确认交集表示的量不变？整体超过1时，每个小格的单位会改变吗？';
+      connection=proof.resultKind==='more'?
+        `横着选的 ${p.columns.length} 列和竖着选的 ${p.rows.length} 行怎样确定交集的小格数？每格是 ${name(p.cellArea)}，多少格合成一个整体，为什么这次的结果超过1？`:
+        `横着选的 ${p.columns.length} 列和竖着选的 ${p.rows.length} 行怎样确定交集的小格数？每格是 ${name(p.cellArea)}，怎样用小格数和每格大小说明乘积？`;
       if(!p.contiguousColumns||!p.contiguousRows)detail.push('这次有不连续的选择；核对的是所有交集小格的面积，不把它们冒充一块连续的长方形。');
     }else if(proof.division){
       const d=proof.division;
       observation=`你选出了 ${d.originalPieces} 小份作为被分的量、${d.groupPieces} 小份作为每组的量，每小份是 ${name(proof.common.unit)}。当前构造记录了 ${d.wholeGroups} 次有效放组；工具显示还余 ${d.remainingPieces} 小份。余量是原来单位的 ${name(d.remainingAmount)}，也是一组的 ${name(d.fractionOfGroup)}；${d.wholeGroups} 整组加上这一部分，与填写的 ${result} 相符。`;
-      connection='剩下的量相对原来的整体和相对一组，为什么可以有两个分数名字？还不够一整组时，怎样记录它？';
+      connection=d.remainingPieces===0?
+        `每组有 ${d.groupPieces} 小份，原来有 ${d.originalPieces} 小份。为什么正好能放 ${d.wholeGroups} 整组，没有余量？怎样用组数乘回每组的量检查？`:
+        `还余 ${d.remainingPieces} 小份。为什么相对原来的整体是 ${name(d.remainingAmount)}，相对一组却是 ${name(d.fractionOfGroup)}？商里的零头表示哪一个量？`;
     }else{
       const c=proof.combination,unit=name(proof.common.unit);
       observation=`你在同一单位下分别选中了 ${c.leftCount} 个 ${unit} 和 ${c.rightCount} 个 ${unit}。点击“${c.operator==='+'?'把两部分接起来':'从第一部分拿走第二部分'}”后，工具显示 ${c.resultCount} 个 ${unit}，表示 ${result}；两边原量、共同单位和当前答案已分别核对。`;
-      connection='换用另一种同样小的份，选中的份数会怎样变，表示的原量又怎样保持？试着说明这次接起来或拿走的是什么单位。';
+      connection=c.operator==='-'?
+        `为什么两边要换成同样大的小份？从 ${c.leftCount} 个 ${unit} 中拿走 ${c.rightCount} 个，剩下的每个小份为什么仍是 ${unit}？`:
+        c.resultCount>=proof.common.denominator?
+        `接起来时为什么可以直接加小份的个数？每 ${proof.common.denominator} 个 ${unit} 合成一个整体，这次合成几个整体，还剩几个小份？`:
+        `为什么接起来时只加同样大的小份的个数，而每个小份仍是 ${unit}？怎样用小份数说明总量？`;
     }
     return {title:'这次作品中的思考线索',observation,connection,detail,method:null};
   }

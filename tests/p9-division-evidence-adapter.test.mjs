@@ -204,7 +204,14 @@ test('every native task keeps failed complete attempts and real digit correction
   assert.deepEqual(a.cases[c.index].attempts.slice(0,old.length),old);
   assert.deepEqual(a.cases[c.index].attempts.map(x=>F.inspect(t,x.value).correct),[false,true]);
   assert.deepEqual(validateLesson(JSON.parse(JSON.stringify(a)),c.id),a);
-  const words=JSON.stringify(thinkingFeedback(t,m,a.cases[c.index],context(c)));
+  const beforeFeedback=JSON.stringify(a),feedback=thinkingFeedback(t,m,a.cases[c.index],context(c));
+  assert.ok(feedback);assert.equal(feedback.method,null);
+  const expected={up:/余量也要安排.*少一份的容量/,down:/只留下完整份.*不能把余量当作另一整份/,fraction:/继续平均分.*整数商/,decimal:/更小的单位.*最后余数为0.*精确/,round:/要求保留到哪里.*近似值.*精确值/};
+  assert.match(feedback.connection,expected[c.interpret]||(c.remainingOriginal===0?/余数为0.*乘回除数/:/余数必须小于除数.*再加余数/));
+  assert.equal(thinkingFeedback(t,m,{attempts:[]},context(c)),null);
+  assert.doesNotMatch(JSON.stringify(feedback),/MP\.\d/);
+  assert.equal(JSON.stringify(a),beforeFeedback);
+  const words=JSON.stringify(feedback);
   assert.match(words,/保留了 1 次尚未对上的逐位请求.*原填写和提示仍在/);assert.match(words,/没有增加已完成位数/);
  }
 });
