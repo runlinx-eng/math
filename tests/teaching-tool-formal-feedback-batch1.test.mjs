@@ -2,6 +2,7 @@
 // P112O and P116T tests remain byte-for-byte unchanged.
 // Diagnostic fixture submissions verify rendering semantics, not child evidence.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
 import {act,initial,solveSteps} from '../dist/learning/phase5/b30-model.js';
@@ -48,3 +49,5 @@ test('#378 current feedback scope is exactly ten distinct original positions',()
  assert.equal(specs.length,10);assert.equal(new Set(specs.map(s=>s.id+':'+s.index)).size,10);
  for(const spec of specs)assert.ok(ISSUE341_FORMAL_MANIFEST.tasks.some(r=>r.sessionId===spec.id&&r.index===spec.index));
 });
+
+test('#378 batch 1 exact cross-batch ledger membership',()=>assertBatchCoverage(1,specs.map(s=>s.id+':'+s.index)));
