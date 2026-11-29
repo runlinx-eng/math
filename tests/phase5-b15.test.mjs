@@ -45,3 +45,19 @@ test('six stage-3 estimate positions distinguish rejected attempts, saved estima
   assert.ok(valid(t,JSON.parse(JSON.stringify(solved)))&&inspect(t,solved).correct);act(t,solved,'b15-reset');assert.equal(solved.board.estimate,null);
  }
 });
+
+test('#378 five core decimal multiplication and division positions distinguish unit records from the final answer',()=>{
+ const cases=[...TASKS.decimalproduct.slice(0,2),...TASKS.decimaldivide];assert.equal(cases.length,5);
+ for(const t of cases){
+  const m=initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b15-decimal-record/);assert.match(h,/不是整题检查结果/);return h;};
+  check();
+  if(t.type==='x-decimaldivide'){assert.match(check(),/小数点位置尚未留下/);act(t,m,'b15-bring');assert.equal(m.board.ready,false);}
+  for(const step of solveSteps(t)){if(step.field)set(t,m,step.field,step.value);else act(t,m,step.action,step.data);const h=check();
+   if(t.type==='x-decimaldivide'){assert.ok(h.includes('实际补了 '+(m.board.digits.length-t.decimal.replace('.','').length)+' 个零'));if(m.board.ready)assert.match(h,/尚未记下这一位的商/);}
+  }
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m)))&&inspect(t,m).correct,t.prompt);
+  if(t.type==='x-decimaldivide'){assert.match(check(),/仍需用乘法核对原量/);set(t,m,'check','0');assert.equal(inspect(t,m).correct,false);}
+  else{assert.match(check(),/换回原单位后的填写需要另外核对/);set(t,m,'unit','1');assert.equal(inspect(t,m).correct,false);}
+  act(t,m,'b15-reset');check();assert.ok(valid(t,m));assert.equal(inspect(t,m).correct,false);
+ }
+});

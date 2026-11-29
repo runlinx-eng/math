@@ -37,7 +37,47 @@ function treeRecord(t,m){
  const b=m.board,leaf=leaves(b);
  return '<div class="b14-record" data-b14-tree-record>'+t.ns.map((n,i)=>{const row=leaf.filter(x=>x.root===i),pending=row.filter(x=>!isPrime(x.value)).length;return '<p>'+n+' · 当前末端：'+row.map(x=>x.value).join(' × ')+'；'+(pending?'还有 '+pending+' 块可拆':'这些末端已是质数')+'</p>';}).join('')+(t.common?'<p>已实际配好 '+b.matches.length+' 对'+(b.pair.length?' · 有一块等待配对':'')+'</p>':'')+'</div>';
 }
-export function visual(t,m){switch(t.type){case'x-areaproduct':return area(t,m);case'x-multable':return multiply(t,m);case'x-divtable':return divide(t,m);case'x-numbersearch':return search(t,m)+searchRecord(t,m);case'x-parityjoin':return parity(t,m)+parityRecord(t,m);case'x-factorforest':return tree(t,m)+treeRecord(t,m);case'x-planproduct':return plan(t,m);case'x-squarepair':{const x=Math.min(10,number(m.sideA)||0),y=Math.min(10,number(m.sideB)||0);return `<div class="b14-square-pair">${squares(x)}<b>+</b>${squares(y,'other')}</div><p>${x}×${x} + ${y}×${y} = ${x*x+y*y}，目标 ${t.total}</p>`;}case'x-factorcode':return code(t,m);case'x-multisheet':return sheet(t,m);}return'';}
+// Describe actual retained calculation states, not task correctness.
+function calculationRecord(t,m){
+ const b=m.board,rows=[];
+ if(t.type==='x-multable'){
+  if(b.firstEstimate!==null)rows.push('第一次估计：'+b.firstEstimate);
+  rows.push(b.estimateOK?'已经留下可用的估计；精确计算另行记录。':'尚未完成估计步骤。');
+  rows.push('已留下 '+b.rows.length+' 行；当前这一行已记录 '+b.digits.length+' 位。');
+  b.rows.forEach((r,i)=>rows.push('第 '+(i+1)+' 行：'+r.value+'；从'+unit(r.shift)+'位开始。'));
+  if(b.pending)rows.push('当前换捆：'+b.pending.loose+' 个'+unit(b.col)+'、'+b.pending.bundles+' 捆'+unit(b.col+1)+'；还未记入这一位。');
+ }
+ if(t.type==='x-areaproduct'){
+  if(!b.cuts)rows.push('当前分界还未提交，图上只是预览。');
+  else if(number(m.cutA)!==b.cuts[0]||number(m.cutB)!==b.cuts[1])rows.push('当前分界已修改，先重新分开；之前的记录不属于当前预览。');
+  else{rows.push('当前分界已留下 '+b.values.length+' / '+b.parts.length+' 块的面积记录。');b.values.forEach((v,i)=>rows.push('第 '+(i+1)+' 块：'+b.parts[i].a+' × '+b.parts[i].b+' = '+v));}
+ }
+ if(t.type==='x-factorcode'){
+  const run=b.runs.at(-1);
+  rows.push('目前排列了 '+b.blocks.length+' 条指令。');
+  if(!run)rows.push('尚未实际运行。');
+  else{rows.push(run.ok?'最近一次运行完成；留下的数来自这次运行。':'最近一次运行未通过指令或条件检查。');if(JSON.stringify(b.blocks)!==JSON.stringify(run.blocks)||m.condition!==run.condition)rows.push('指令或条件已修改；显示的是上一次运行记录，尚未重新运行。');}
+ }
+ if(t.type==='x-multisheet'){
+  rows.push(b.values.length?'当前表格来自已提交的规则 '+b.formula+'。':'尚未生成表格。');
+  if(b.values.length&&(number(m.start)!==b.values[0]||m.formula.toUpperCase().replace(/\s/g,'')!==b.formula))rows.push('输入已修改，表格仍是上次生成的内容。');
+  if(t.highlight&&b.values.length)rows.push('实际点选：'+(b.selected.map(i=>'A'+(i+1)+'（'+b.values[i]+'）').join('、')||'尚未选择')+'。');
+ }
+ if(t.type==='x-numbersearch'&&t.mode==='recallPrimes')rows.push('已选择 '+b.selected.length+' 个数；每个数仍需要按质数的定义核对。');
+ if(t.type==='x-planproduct'){
+  rows.push('目前还有 '+b.groups.length+' 张量的卡片。');
+  if(t.split)rows.push(b.split?'已经拆开原来的因子。':'还没有拆开因子。');
+  if(b.selected.length)rows.push('当前选中 '+b.selected.map(i=>b.groups[i]?.value).join('、')+'；还没有合成下一张卡。');
+ }
+ if(t.type==='x-squarepair'){
+  rows.push('图上是当前边长的预览。');
+  if(b.trials.length){const [a,c]=b.trials.at(-1);rows.push('最近提交的边长：'+a+' 和 '+c+'；共 '+(a*a+c*c)+' 格。');if(number(m.sideA)!==a||number(m.sideB)!==c)rows.push('边长已修改，尚未重新提交。');}
+  else rows.push('还没有提交边长。');
+ }
+ return rows.length?'<div class="b14-record" data-b14-calculation-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>以上是操作记录，不是整题检查结果。</p></div>':'';
+}
+export function visual(t,m){return calculationVisual(t,m)+calculationRecord(t,m);}
+function calculationVisual(t,m){switch(t.type){case'x-areaproduct':return area(t,m);case'x-multable':return multiply(t,m);case'x-divtable':return divide(t,m);case'x-numbersearch':return search(t,m)+searchRecord(t,m);case'x-parityjoin':return parity(t,m)+parityRecord(t,m);case'x-factorforest':return tree(t,m)+treeRecord(t,m);case'x-planproduct':return plan(t,m);case'x-squarepair':{const x=Math.min(10,number(m.sideA)||0),y=Math.min(10,number(m.sideB)||0);return `<div class="b14-square-pair">${squares(x)}<b>+</b>${squares(y,'other')}</div><p>${x}×${x} + ${y}×${y} = ${x*x+y*y}，目标 ${t.total}</p>`;}case'x-factorcode':return code(t,m);case'x-multisheet':return sheet(t,m);}return'';}
 const parityChoices=[['even','能全部配好'],['odd','会剩一个']];
 export function controls(t,m){const b=m.board;switch(t.type){
  case'x-areaproduct':return f('cutA',`${t.a}这条边，第一段多长`,m.cutA)+f('cutB',`${t.b}这条边，第一段多长`,m.cutB)+button('b14-cut','按这里分开')+(b.cuts&&b.values.length<b.parts.length?f('part',`第${b.values.length+1}块有多少格`,m.part)+button('b14-part','留下这一块'):'')+(b.cuts&&b.values.length===b.parts.length?(t.a===40&&t.b===60?f('base','4捆十乘6捆十，共几个百',m.base):'')+f('answer','合起来一共有多少',m.answer):'');
