@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import {createRequire} from 'node:module';
 const {orderedTimeTargets}=createRequire(import.meta.url)('./p9-time-adapter-browser.cjs');
@@ -59,7 +60,7 @@ test('16 frozen preceding positions use visible original controls and remain out
  for(const id of new Set(selected.map(c=>c.id))){const entries=selected.filter(c=>c.id===id),max=Math.max(...entries.map(c=>c.index));
   for(let index=0;index<=max;index++)if(!entries.some(c=>c.index===index))needed.push(id+':'+index);}
  assert.deepEqual(needed.sort(),navigation.map(c=>c.id+':'+c.index).sort());
- for(const [path,sha]of Object.entries({...fixture.sourceFiles,...navigationFixture.sourceHashes}))assert.equal(digest(readFileSync(new URL('../'+path,import.meta.url))),sha,path);
+ for(const [path,sha]of Object.entries({...fixture.sourceFiles,...navigationFixture.sourceHashes}))assert.equal(digest(readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,sha),path);
  for(const spec of navigation){
   const task=sessionTasks(spec.id)[spec.index];assert.deepEqual(task,spec.task);assert.equal(hash(task),spec.taskHash);
   assert.equal(timeBinding(task,{sessionId:spec.id,index:spec.index}),null);

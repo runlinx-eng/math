@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -166,7 +167,7 @@ test('literal six native sources, three associated positions, one practice and o
   assert.equal((LESSONS[c.id]||BRIDGES[c.id]).topicId,c.nodeId);
  }
  for(const [path,want]of Object.entries(fixture.sourceHashes))
-  assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),want,path);
+  assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,want),path);
 });
 
 test('manual fraction, row and repeating-block expectations have an independent exact mathematical check',()=>{

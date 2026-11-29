@@ -30,3 +30,9 @@ The report joins only real native positions by original session/index, source no
 4. Latest-HEAD CI and new-main regression are mandatory. User requested no intermediate manual validation; do not report children's understanding or Mac manual verification as complete.
 
 This checkpoint is **not production integration**. No full checkout was accessible locally (GitHub DNS failed), so local preflight and runtime/Chromium tests were not run in this session. The new tests are intended for the actual repository checkout/CI.
+
+## PR #407 checkpoint: reviewed production view changes and historical pins
+
+At HEAD `8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f`, Chromium smoke, p9-thinking-feedback, p10-learning-continuity and the seven-position teaching-tool-production suite passed (run 46225966163). The Node run reported 2,434 passing and 13 failing of 2,447 tests. All 13 reported failures were exact historical view-file SHA-256 checks; a second pinned view in the cube-fraction navigation fixture also requires the current B37 pin. These are deliberate view changes, not permission to change the historic task or evidence fixtures.
+
+The reviewed B16 change adds whole-unit guides to the existing number line; B17 keeps the same quantity color and labels saved names; B37 adds allocation counts and clarifies reassignment. The PR also changes B22 bag composition and sequencing, and B27 fold/unfold controls. Model, source task, grading and persistence files are unchanged by this PR. Preserve historical fixture hashes and historical acceptance records. A narrowly scoped test helper maps only the three exact old view hashes to fixed new hashes; all other file and task hashes continue to be checked. No hash is generated from the file under test as its expected value. The full latest-HEAD CI remains required; no claim of fresh historical browser acceptance or deployment.

@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -80,7 +81,7 @@ test('24 frozen preceding positions use the actual original controls and remain 
  const needed=[];
  for(const id of new Set(selected.map(spec=>spec.id))){const entries=selected.filter(spec=>spec.id===id),max=Math.max(...entries.map(spec=>spec.index));for(let index=0;index<=max;index++)if(!entries.some(spec=>spec.index===index))needed.push(id+':'+index);}
  assert.deepEqual(needed.sort(),navigation.map(key).sort());
- for(const [file,sha]of Object.entries({...fixture.sourceFiles,...navigationFixture.sourceHashes}))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file+' original bytes');
+ for(const [file,sha]of Object.entries({...fixture.sourceFiles,...navigationFixture.sourceHashes}))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file+' current reviewed bytes');
  const stats=newStats();
  for(const spec of navigation){
   const task=sessionTasks(spec.id)[spec.index];assert.deepEqual(task,spec.task);assert.equal(hash(task),spec.taskHash);assert.equal(spec.strictAreaCoverage,false);
