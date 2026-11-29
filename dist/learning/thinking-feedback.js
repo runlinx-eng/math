@@ -1903,7 +1903,32 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.advances.length)detail.push(`按钮留下的实际变化包括：${proof.advances.slice(0,5).map(r=>r.wrapped?'从整圈到下一圈的90°位置':`${r.from}° 到 ${r.to}°，增加 ${r.degrees}°`).join('；')}${proof.advances.length>5?'；其余变化也已逐条核对':''}。`);
     return {title:'这次作品中的思考线索',
       observation:`你按先后留下了本题要求的开口 ${proof.targetRecords.map(r=>r.angle+'°').join('、')}；当前控件的开口为 ${proof.angle}°。实际操作、保存的记录与这次填写的关系已分别核对。`,
-      connection:proof.lengthComparison?'保持开口不动，只把两条边画长些，哪些记录会变？':'如果换一个开口，怎样用已记录的角度解释它与半圈、整圈或相邻开口的关系？',
+      // Reflections correspond to each already-admitted native angle task.
+      connection:({
+        "anglecorner:0":"60°的两条边画长后，为什么开口仍是60°？如果只改变转过的角度，又会怎样？",
+        "anglecorner:1":"半圈比四分之一圈多转了多少度？用90°和180°说明为什么开口更大。",
+        "angleparts:0":"橙色边转到另一个位置时，两条边的共同起点在哪里？为什么顶点不是边的末端？",
+        "angleparts:2":"同样是120°，边可以画得很长或很短。为什么比较角的大小不能比较边长？",
+        "rightcheck:2":"每转90°记一次，为什么两个直角是半圈、四个直角是一整圈？",
+        "anglestraight:0":"从180°再转到360°，还要转多少度？为什么两个半圈合成一整圈？",
+        "anglestraight:2":"同两条边之间，转过270°后另一侧的开口是多少？为什么两侧开口合计360°？",
+        "degreeunit:0":"一整圈有360个一度，平均分成四份，每份为什么是90°？",
+        "degreeunit:1":"45°包含多少个一度？它和90°的直角有什么数量关系？",
+        "degreeunit:2":"把90°的两条边画长，为什么度数仍是90°？怎样用四分之一圈说明？",
+        "angleadd:0":"已知半圈180°和其中65°，怎样用相加与相减检查剩下的115°？",
+        "angleadd:1":"从35°转到75°只增加了40°。为什么75°是两部分合起来，而不是新增加的开口？",
+        "angleadd:2":"120°与90°先合成210°，怎样用一整圈减去210°找到余下的开口？",
+        "anglearound:0":"直线的一侧为什么是180°，而围绕一点的全部开口是360°？两者怎样联系？",
+        "anglearound:1":"把开口从60°变成120°，对面的角和与它合成直线的邻角分别怎样变？",
+        "anglearound:2":"270°是三个直角，再加几个直角才是一整圈？怎样用度数检查？",
+        "anglecross:0":"开口从60°变到100°时，对顶角和邻角怎样变化？为什么四个角的总和仍是360°？",
+        "anglecross:1":"只知道65°时，怎样用对顶角相等、相邻两角合成直线分别求另外两个不同位置的角？",
+        "anglecross:2":"四个角什么时候才会都一样大？为什么120°时对顶角相等但邻角不相等？",
+        "anglechain:0":"从65°找到115°用的是哪条关系？找到65°的对顶角又用哪条关系？",
+        "anglechain:1":"如果先找115°的对顶角，再找邻角，结果与先找邻角有什么联系？每一步用了哪条关系？",
+        "anglechain:2":"45°与135°为什么能合成直线？为什么不能说相交处任意两个角相加都是180°？",
+        "trianglepossible:6":"100°、50°、40°合起来是190°，比三角形内角和多多少？如果只减小最后一个角，改成多少才满足180°？"
+      })[context.sessionId+':'+context.index]||(proof.lengthComparison?'保持开口不动，只把两条边画长些，哪些记录会变？':'如果换一个开口，怎样用已记录的角度解释它与半圈、整圈或相邻开口的关系？'),
       detail,method:null};
   }
   if(task?.type==='x-p24-transform'){
@@ -1921,7 +1946,32 @@ export function thinkingFeedback(task,model,record,context={}){
     const pairs=proof.display.sourcePoints.map((point,i)=>`${point} → ${proof.display.imagePoints[i]}`);
     return {title:'这次作品中的思考线索',
       observation:`你最后选择了${proof.display.operation}。工具每次都从原图计算，当前对应点是 ${pairs.join('；')}。实际记录中的 ${proof.operationCount} 次变换参数与对应坐标已逐一核对。`,
-      connection:'如果换一个点或换一种参数，怎样先猜它的对应位置？试着说明哪些量会改变，哪些量会保持。',
+      // Distinguish coordinate rules, mirror lines, centers and similarity.
+      connection:({
+        "pointmove:0":"点A向右3格时，为什么横坐标加3而纵坐标不变？如果改成向左3格呢？",
+        "pointmove:1":"三角形每个点都向右4格、向上2格。怎样从三个对应点检查它们遵循同一移动规则？",
+        "pointmove:2":"向右3格、向上2格，怎样分别计算新横坐标与新纵坐标？如果只向上走，哪个坐标不变？",
+        "gridmotion:0":"整个三角形平移后，为什么对应边长不变？用各点相同的移动方向和距离说明。",
+        "gridmotion:1":"沿竖轴反射时，为什么横坐标变号而纵坐标不变？对应点到竖轴的距离怎样比较？",
+        "gridmotion:2":"绕原点逆时针转90°时，各点离原点的距离怎样变化？改成顺时针转90°，终点会一样吗？",
+        "flipandmove:0":"沿竖轴翻过去后，A的横坐标和纵坐标分别怎样变化？为什么对应边长不变？",
+        "flipandmove:1":"如果每个顶点都加上相同的横向3格和竖向2格，为什么图形不会被拉长或缩短？",
+        "flipandmove:2":"沿横轴反射后，位置与朝向怎样变化？为什么对应边长和对应角仍相等？",
+        "geometrylab:0":"平移前后，对应点之间的移动量相同。怎样用对应边的长度检验图形的大小是否保持？",
+        "geometrylab:1":"反射前后，怎样用镜线两侧对应点的距离与对应角说明形状没有改变？",
+        "geometrylab:2":"以A点为旋转中心，为什么A的位置不变？其他点旋转后到A的距离怎样变化？",
+        "axisrules:0":"向右3格、向下2格，为什么横坐标加3而纵坐标减2？向左和向上又怎样写？",
+        "axisrules:1":"以横轴为镜子，为什么纵坐标变号而横坐标不变？如果一个点就在横轴上呢？",
+        "axisrules:2":"以竖轴为镜子，为什么横坐标变号而纵坐标不变？如果一个点就在竖轴上呢？",
+        "gridchange:0":"沿y=x反射时，为什么横坐标和纵坐标交换？原来就在y=x上的点会怎样？",
+        "gridchange:1":"绕(1,1)旋转与绕原点旋转有什么不同？怎样先确定点相对于旋转中心的位置？",
+        "gridchange:2":"向左2格、向上3格时，怎样逐点核对横坐标减2、纵坐标加3？对应边为什么不变长？",
+        "growshape:0":"以原点放大到2倍时，各点到中心的距离与对应边长都怎样变化？为什么对应角不变成2倍？",
+        "growshape:1":"3变成6、5变成10，为什么这是同一个放大倍数？如果每条边都加3，还能保持原来的形状吗？",
+        "growshape:2":"以(1,1)为中心放大2倍，要比较的是到中心的距离。为什么3×5变成8×10不是同一个放大倍数？",
+        "similar37:1":"三角形放大到2倍时，对应边长与对应角分别怎样变化？怎样区别边长变2倍和角度变2倍？",
+        "tooladv39:1":"点A向右3格后，怎样从原坐标预测横坐标和纵坐标？工具生成的位置能怎样帮助检查猜想？"
+      })[context.sessionId+':'+context.index]||'如果换一个点或换一种参数，怎样先猜它的对应位置？试着说明哪些量会改变，哪些量会保持。',
       detail,method:null};
   }
   if(task?.type==='x-mulgroups'){
