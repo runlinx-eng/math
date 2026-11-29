@@ -1,0 +1,97 @@
+// #378: review the exact existing evidence routes for the 400 native
+// stage-3-main positions. This does NOT re-admit sources, grade reasoning,
+// replay the 949 archived original Checks, or treat an example as student work.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {inventory} from '../scripts/teaching-tool-inventory.mjs';
+import {auditLearningEvidence} from '../scripts/audit-learning-evidence.mjs';
+import {LESSONS} from '../dist/learning/catalog.js';
+import {TASKS,PRACTICE,defaultModel,exampleModel,validModel,inspect} from '../dist/learning/tasks.js';
+import {BRIDGES} from '../dist/learning/bridges.js';
+import {ensureB39Ready} from '../dist/learning/phase4/async-batches.js';
+import {thinkingGuide,thinkingFeedback} from '../dist/learning/thinking-feedback.js';
+import {ISSUE341_FORMAL_MANIFEST,hasIssue341FormalSource} from '../dist/learning/issue341-formal-admissions.js';
+import {createIssue341ManifestGatedRouting} from '../dist/learning/issue341-formal-source-routing.js';
+
+const root=new URL('../',import.meta.url),read=p=>readFileSync(new URL(p,root),'utf8'),json=p=>JSON.parse(read(p));
+const key=(id,index)=>'native:'+id+':'+index;
+function productionRoutes(routing){
+ // Extract precisely the production controller's two route functions. The
+ // async route is fully loaded here; startup/recovery remains a browser check.
+ const src=read('dist/learning/learn.js'),a=src.indexOf('const formalGuide='),b=src.indexOf('function ensureIssue341FormalRouting(',a);
+ assert.ok(a>=0&&b>a,'production route boundary');
+ return new Function('thinkingGuide','thinkingFeedback','hasIssue341FormalSource','issue341FormalRouting',src.slice(a,b)+'\nreturn {guide:formalGuide,feedback:formalFeedback};')(thinkingGuide,thinkingFeedback,hasIssue341FormalSource,routing);
+}
+test('#378 core thinking review uses exact source admissions and rejects missing or stale current submission',async()=>{
+ await ensureB39Ready();
+ const grade=json('dist/data/grade-panorama-lite.json'),inv=inventory({lessons:LESSONS,tasks:TASKS,practice:PRACTICE,bridges:BRIDGES,gradeData:grade,thinkingIds:grade.specialRisks?.thinkingNodes?.ids||[]});
+ const core=inv.native.filter(r=>r.scope==='stage3-main');assert.equal(core.length,400);assert.equal(new Set(core.map(r=>r.key)).size,400);
+ const manifest=json('docs/spatial-learning/evidence-review-manifest.json');
+ assert.equal(manifest.tasks.length,1762);
+ const admitted=new Map(manifest.tasks.map(r=>[key(r.sessionId,r.index),r]));assert.equal(admitted.size,1762);
+ assert.deepEqual(manifest.tasks.filter(r=>r.adapter.startsWith('issue341-')),ISSUE341_FORMAL_MANIFEST.tasks);
+ const map=json('docs/spatial-learning/thinking-source-map.json');
+ const sourceMethods=new Map(map.groups.flatMap(g=>g.nodes.map(n=>[n.id,g.code])));
+ assert.equal(sourceMethods.size,48);assert.equal(map.untagged.length,2);
+ const routing=createIssue341ManifestGatedRouting(ISSUE341_FORMAL_MANIFEST);
+ const actual=productionRoutes(routing),familyIds=new Set(routing.adapters.map(a=>a.id));
+ // Identical current regression distinction to scripts/audit-learning-evidence
+ // --current: current legacy replay capability, exact formal source bindings,
+ // not fresh replays of historical original Checks or newly granted A.
+ const report=await auditLearningEvidence({guideFor:routing.guide,currentFormalBindingFor:(task,context)=>{
+  const match=routing.registry.resolve(task,context).match;
+  return familyIds.has(match?.adapter.id)&&match.binding.strictAApproved===true;
+ }});
+ const audited=new Map(report.rows.map(r=>[r.id,r]));assert.equal(audited.size,report.rows.length);
+ const rows=[],errors=[];
+ for(const row of core){
+  const t=TASKS[row.sessionId][row.index],context={sessionId:row.sessionId,index:row.index},entry=admitted.get(row.key),e=audited.get(row.key);
+  const base={...row,prompt:t.prompt??'',historicalAdmission:entry?{adapter:entry.adapter,nodeId:entry.nodeId,taskHash:entry.taskHash,method:entry.method}:null,semanticHumanReview:false,learnerMasteryVerified:false};
+  try{
+   assert.ok(e&&e.sourceMapped&&e.defaultModelValid&&e.graderCallable,'original evidence audit source and grader');
+   assert.equal(e.nodeId,row.nodeId);assert.equal(e.type,row.type);
+   if(entry){assert.equal(entry.nodeId,row.nodeId);assert.equal(entry.type,row.type);}
+   if(entry?.method){assert.equal(sourceMethods.get(entry.method.nodeId),entry.method.code,'manifest method points to original source map');}
+   const guide=actual.guide(t,context),m=defaultModel(t),done=exampleModel(t);
+   const before=JSON.stringify({t,m,done});
+   assert.equal(!!guide,!!entry,'production optional guide exactly follows reviewed source positions');
+   assert.equal(!!guide,e.optionalThinkingGuide,'same guide as current source regression');
+   assert.ok(validModel(t,m)&&validModel(t,done));assert.equal(inspect(t,m).correct,false);
+   // No fabricated successful submitted evidence is used here.
+   assert.equal(actual.feedback(t,m,null,context),null,'empty work without submitted record');
+   assert.equal(actual.feedback(t,done,{attempts:[]},context),null,'diagnostic example alone is not a submission');
+   assert.notDeepEqual(m,done,'initial and diagnostic models differ');
+   const stale={attempts:[{value:structuredClone(m)}],support:false};
+   assert.equal(actual.feedback(t,done,stale,context),null,'latest submission does not match current work');
+   assert.equal(actual.feedback(t,m,{attempts:[{value:structuredClone(done)}]},context),null,'modified/rewound work does not inherit old feedback');
+   assert.equal(JSON.stringify({t,m,done}),before,'route does not change task or model');
+   assert.equal(actual.guide(t,{sessionId:'__378_nonexistent_native__',index:row.index}),null,'unknown source cannot get a guide');
+   if(entry?.adapter.startsWith('issue341-'))assert.ok(e.currentFormalBinding&&!e.replayVerified,'formal historical admission is not a current replay');
+   const leads=[];
+   if(!entry)leads.push('no-reviewed-source-binding');
+   if(e.freeTextFields.length)leads.push('free-explanation-not-automatically-graded');
+   if(e.evidenceLevel==='C')leads.push('final-result-only-in-current-audit');
+   if(e.evidenceLevel==='E')leads.push('unverified-history-or-owner-in-current-audit');
+   // This pre-existing observation is an explicit exception in thinking-feedback.js,
+   // not an approved source-bound adapter. Keep it distinct from manifest A.
+   if(t.type==='grid')leads.push('legacy-context-free-grid-method-label');
+   rows.push({...base,currentEvidenceLevel:e.evidenceLevel,currentEvidenceReason:e.evidenceReason,currentLegacyReplayVerified:e.replayVerified,currentFormalBinding:!!e.currentFormalBinding,sourceThinkingCode:e.sourceThinkingCode,guide:guide?{summary:guide.summary,question:guide.question}:null,guideRequiresExactSource:true,negativeFeedbackGatesPassed:true,ungradedFreeText:e.freeTextFields,leads});
+  }catch(err){const error=String(err?.message??err);errors.push({key:row.key,error});rows.push({...base,error,leads:['source-or-gate-error']});}
+ }
+ const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
+ const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
+ const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. No synthetic successful feedback, no new MP tags, no semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
+ const out=new URL('verification/teaching-tool-core-thinking-review/',root);mkdirSync(out,{recursive:true});
+ writeFileSync(new URL('summary.json',out),JSON.stringify(summary,null,2)+'\n');
+ writeFileSync(new URL('positions.json',out),JSON.stringify(rows,null,2)+'\n');
+ writeFileSync(new URL('review-leads.json',out),JSON.stringify(rows.filter(r=>r.leads.length),null,2)+'\n');
+ console.log('TEACHING_TOOL_CORE_THINKING_REVIEW '+JSON.stringify(summary));
+ console.log('TEACHING_TOOL_CORE_THINKING_ERRORS '+JSON.stringify(errors));
+ console.log('TEACHING_TOOL_CORE_THINKING_LEGACY_GRID '+JSON.stringify(rows.filter(r=>r.leads.includes('legacy-context-free-grid-method-label')).map(r=>({key:r.key,nodeId:r.nodeId,historicalAdmission:r.historicalAdmission,sourceThinkingCode:r.sourceThinkingCode}))));
+ assert.deepEqual(errors,[],'exact source or current submission gate errors');
+ assert.equal(rows.length,400);assert.equal(summary.negativeFeedbackGatesPassed,400);
+ assert.equal(Object.values(levels).reduce((a,b)=>a+b,0),400);
+ assert.equal(summary.currentLegacyReplayVerified+summary.currentFormalBinding,summary.historicalReviewedSourceBindings,'historical binding categories remain disjoint');
+});
