@@ -48,8 +48,8 @@ export function placeGuideCue({x,y,w,h,viewport,occupied=[]}){
 
 // v54 exploration: labels belong to a point, not a displaced card.
 // Preserve a real point's position and usable button target.
-export function placePointLabel({x,y,w,h,viewport,occupied=[],markers=[]}){
-  const gap=14,top=viewport.top??105,bottom=viewport.bottom??100,margin=12;
+export function placePointLabel({x,y,w,h,viewport,occupied=[],markers=[],gap=14}){
+  const top=viewport.top??105,bottom=viewport.bottom??100,margin=12;
   const positions=[[x+gap,y-h/2],[x-w-gap,y-h/2],[x+gap,y-h-5],[x-w-gap,y-h-5],
     [x+gap,y+5],[x-w-gap,y+5],[x-w/2,y-h-gap],[x-w/2,y+gap]];
   for(const [left,upper] of positions){
