@@ -132,6 +132,48 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    rows.push({...base,currentEvidenceLevel:e.evidenceLevel,currentEvidenceReason:e.evidenceReason,currentLegacyReplayVerified:e.replayVerified,currentFormalBinding:!!e.currentFormalBinding,sourceThinkingCode:e.sourceThinkingCode,guide:guide?{summary:guide.summary,question:guide.question}:null,guideRequiresExactSource:true,negativeFeedbackGatesPassed:true,ungradedFreeText:e.freeTextFields,leads});
   }catch(err){const error=String(err?.message??err);errors.push({key:row.key,error});rows.push({...base,error,leads:['source-or-gate-error']});}
  }
+ // Source-specific post-check reflection regression. These are diagnostic replay
+ // fixtures, not learner work. Every key must remain a legacy core position.
+ const measurementReflections={
+  "readscales:0": "400到600相差多少克？指针在正中间，为什么读数是500克，而不是400克或600克？",
+  "readscales:1": "150和200之间相差50毫升。液面在正中间，要从150再加多少毫升？",
+  "readscales:2": "20和22、22和24的间隔都是2度。怎样从22与24之间的位置读出23℃？",
+  "readscales:3": "1厘米分成10小格，每格是多长？12厘米再接上7小格，为什么是12.7厘米？",
+  "readscales:4": "1分26.4秒中，1分是60秒。为什么把60和26.4相加，而不是把1和26.4相加？",
+  "decimalunits:0": "3250克中有几个完整的1000克，还剩多少克？为什么3.25千克表示同一份质量？",
+  "decimalunits:1": "1千米是1000米。0.45千米表示1000米的哪一部分？为什么换成米后是450？",
+  "decimalunits:2": "1米是100厘米，1厘米是10毫米。为什么从米换到毫米要经过两次单位换算？",
+  "unitstories:0": "每份0.75千克，三份是2.25千克。为什么要先求三份合计，再用1000克对应1千克？",
+  "unitstories:1": "把2.5升写成2500毫升后，怎样和2450毫升比较？为什么不能直接比较2.5与2450？",
+  "unitstories:2": "1.5小时是90分钟。每小时60千米，也就是每分钟1千米；怎样用两个相同的时间单位核对路程？",
+  "practicalmeasure:0": "2.5千克写成2500克后，面粉的总量变了吗？为什么平均分之前换成克更方便记录？",
+  "lperim:0": "横着的一整段长6，已知其中一段长4，缺的一段为什么是2？沿凹进去的外边走时这段也要算吗？",
+  "lperim:1": "沿L形外边走一圈，拐进去的边算不算？为什么两块长方形之间的分界不算外边？",
+  "lperim:2": "你搭出的L形外边一圈是40厘米。如果改变两块长方形的接法，怎样检查外边仍然是40厘米？",
+  "areaPerim:0": "两个长方形的面积都是24平方厘米。为什么长和宽相乘一样，长和宽相加却可以不一样？",
+  "areaPerim:1": "两个长方形的周长都是20厘米。为什么长和宽的和一样，它们的乘积却可以不一样？",
+  "areaPerim:2": "2×12和4×6都等于24；2+12和4+6却不相等。这怎样解释面积一样、外边不一样长？",
+  "rectsplit:0": "L形拆成两块长方形时，怎样确认没有重叠或遗漏？如果换一条分界，面积合计会变吗？",
+  "rectsplit:1": "T形的顶部和下面可以各算一块。为什么接在一起的分界不能让同一块方格被算两次？",
+  "rectsplit:2": "3×5和2×4分别表示哪一块房间的面积？为什么15加8得到整个房间的平方米数？",
+  "polyArea:0": "梯形中间长方形和两边三角形的面积怎样合起来？为什么也可以用（6＋10）×4÷2核对？",
+  "polyArea:1": "8×6的外框包含整个风筝形和四个角。为什么从外框面积减去四个角，就只留下风筝形？",
+  "polyArea:2": "花园的长方形是12×8，旁边三角形的底是3、高是8。为什么三角形这一块还要除以2？",
+  "prismFormulas:0": "上边6、下边10、高4的梯形面积是32平方厘米。怎样用中间长方形与两侧三角形核对这个数？",
+  "circleArea:2": "中间的长方形和两个半圆怎样合出面积？为什么外边只算两条直边和一个圆的周长，不算内部接缝？",
+  "netSurface:2": "无盖盒子只需要底面和四个侧面。如果加上30×20的上盖，会增加多少平方厘米的纸面？",
+  "convertUnits37:0": "1米是100厘米，1平方米的长和宽都要换成厘米。为什么要乘100×100，而不是只乘100？",
+  "convertUnits37:1": "2.5小时先换成150分钟，再换成9000秒。为什么从小时到秒要乘两次60？",
+  "convertUnits37:2": "1000立方厘米是1升。2500立方厘米中有2个1000和剩下的500，为什么合起来是2.5升？"
+};
+ const measurementKeys=Object.keys(measurementReflections);
+ assert.equal(measurementKeys.length,30);
+ for(const key of measurementKeys){
+  const review=positiveReview.find(r=>r.key==='native:'+key);
+  assert.ok(review&&review.category==='legacy'&&review.gatesPassed,'reviewed source '+key);
+  assert.equal(review.feedback?.connection,measurementReflections[key],'source-specific reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
