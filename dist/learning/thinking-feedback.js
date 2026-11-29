@@ -542,6 +542,28 @@ const ratioCoreReflection=(context,fallback)=>{
   return Object.hasOwn(RATIO_CORE_REFLECTIONS,key)?RATIO_CORE_REFLECTIONS[key]:fallback;
 };
 
+// #378: stage-3-main decimal work. Only successful feedback is specialized;
+// adapters still decide source identity and whether the current work is replayable.
+const DECIMAL_CORE_REFLECTIONS=Object.freeze({
+  "decimalscale:0": "0.4中的4原来表示4个十分之一，向右移一格后表示几个百分之一？0.04是0.4的几分之一？",
+  "decimalscale:1": "0.06中的6表示6个百分之一，向左移一格后表示什么？为什么0.6是0.06的10倍？",
+  "decimalscale:2": "6000中的6从千位移到千分位，一共移动了几格？为什么6000是0.006的一百万倍？",
+  "decimalplaces:1": "0.7的7从十分位移到百分位，为什么变成0.07？十分位的0能省掉吗？",
+  "shifttens:0": "把1平均分成10份，每份为什么是0.1？数字1从个位移到了哪个数位？",
+  "shifttens:1": "3.45扩大100倍后，3、4、5分别到了哪个数位？为什么得到345，而不是3.4500？",
+  "shifttens:2": "72除以1000得到0.072，7和2分别表示几个百分之一、几个千分之一？十分位的0有什么作用？",
+  "shifttens:3": "2.5扩大10倍时，2个一变成几个十，5个十分之一变成几个一？怎样合成25？",
+  "shiftfine:0": "3.456乘100得到345.6，原来千分位的6现在在哪个数位？为什么所有数字都要向左移动两格？",
+  "shiftfine:1": "45.2除以1000得到0.0452，原来的2个十分之一变成几个万分之一？十分位为什么要写0？",
+  "shiftfine:2": "3.456除以1000得到0.003456，原来的6个千分之一现在表示几个百万分之一？为什么小数点后先有两个0？",
+  "fdpswitch:0": "3/8的最简分母8可以写成2×2×2。逐行除到0.375时，哪一行的余数变成0？为什么这次能分完？",
+  "fdpswitch:3": "1除以3时，余数1为什么会再次出现？下一位仍然是3吗？为什么不能把0.3当作1/3的精确值？"
+});
+const decimalCoreReflection=(context,fallback)=>{
+  const key=context.sessionId+':'+context.index;
+  return Object.hasOwn(DECIMAL_CORE_REFLECTIONS,key)?DECIMAL_CORE_REFLECTIONS[key]:fallback;
+};
+
 export function thinkingFeedback(task,model,record,context={}){
   // The grid observation describes only the current checked representation.
   // It stays outside the strict source-bound adapters and emits no MP label.
@@ -1466,7 +1488,7 @@ export function thinkingFeedback(task,model,record,context={}){
       `${proof.display.start} ${proof.direction==='times'?'×':'÷'} ${proof.display.factor} = ${proof.display.end}`;
     return {title:'这次作品中的思考线索',
       observation:`从 ${proof.display.start} 出发，记录里有 ${proof.successfulMoves} 次成功移动。每次向左一格乘10，向右一格除10；现在表示 ${proof.display.end}，与你这次填写的数一致。${proof.scientific?'第一部分至少1、小于10，用填写的指数乘回去得到原数：':'合起来的数量关系是：'}${relation}。`,
-      connection:proof.scientific?'第一部分向左放大时，为什么需要负指数把它还原？试着把这个表示乘回原数。':'如果先向左再向右移动，数字所代表的单位怎样变化？试着用原数和现在的数核对总的倍数。',
+      connection:decimalCoreReflection(context,proof.scientific?'第一部分向左放大时，为什么需要负指数把它还原？试着把这个表示乘回原数。':'如果先向左再向右移动，数字所代表的单位怎样变化？试着用原数和现在的数核对总的倍数。'),
       detail,method:null};
   }
   if(task?.type==='x-paperlab'){
@@ -1596,7 +1618,7 @@ export function thinkingFeedback(task,model,record,context={}){
     detail.push('关于10的质因子和重复余数的说明是本次选择的固定选项；独立解释需要另外观察。');
     return {title:'这次作品中的思考线索',
       observation:`你留下的分母因子是 ${proof.factorization.factors.join(' × ')}。逐行商位和余数核对得到 ${task.n}/${task.d} = ${proof.expansion.notation}。`,
-      connection:proof.expansion.kind==='stop'?'为什么要先看最简分母？用每一行余数说明，这次怎样走到了0？':'找一找第一次重复的余数：从它继续计算，哪几步会再次出现？',
+      connection:decimalCoreReflection(context,proof.expansion.kind==='stop'?'为什么要先看最简分母？用每一行余数说明，这次怎样走到了0？':'找一找第一次重复的余数：从它继续计算，哪几步会再次出现？'),
       detail,method:null};
   }
 
