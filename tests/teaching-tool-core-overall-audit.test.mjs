@@ -1,0 +1,109 @@
+// #378: exact 400 native task positions, original first render and diagnostic leads.
+// This is a static presentation audit, not real-browser, human or child acceptance.
+// The original model, task, controls and grading are never changed by this audit.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {inventory} from '../scripts/teaching-tool-inventory.mjs';
+import {LESSONS} from '../dist/learning/catalog.js';
+import {TASKS,PRACTICE,defaultModel,exampleModel,validModel,inspect,voxels} from '../dist/learning/tasks.js';
+import {BRIDGES} from '../dist/learning/bridges.js';
+import {ensureB39Ready} from '../dist/learning/phase4/async-batches.js';
+import {isExtra} from '../dist/learning/phase4/engine.js';
+import {renderExtra} from '../dist/learning/phase4/view-engine.js';
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const root=new URL('../',import.meta.url);
+const load=p=>readFileSync(new URL(p,root),'utf8');
+const coreTypes=new Set(['equivalent','grid','line','match','fill','unit','cube-plan','irregular']);
+function extractFunction(source,name){
+ const marker='function '+name+'(',start=source.indexOf(marker),end=source.indexOf('\nfunction ',start+marker.length);
+ assert.ok(start>=0&&end>start,'original controller function '+name);
+ return source.slice(start,end);
+}
+function makeOriginalRenderer(source){
+ const helpers=['btn','num','entry'].map(name=>{
+  const lines=source.split('\n').filter(line=>line.startsWith('const '+name+'='));
+  assert.equal(lines.length,1,'original helper '+name);return lines[0];
+ }).join('\n');
+ const escLine=source.split('\n').find(line=>line.startsWith('const $=s=>document.querySelector(s),esc='));
+ assert.ok(escLine,'original esc helper');
+ // The arrow referring to document is never invoked by widgets; no DOM is mocked as a real browser.
+ const fn=new Function('isExtra','renderExtra','voxels','a','spread',escLine+'\n'+helpers+'\nreturn ('+extractFunction(source,'widgets')+');');
+ return fn(isExtra,renderExtra,voxels,{view:'task'},0);
+}
+function readControls(html){
+ const rows=[];
+ // Intentionally an HTML attribute inventory, not an accessibility-tree or visual layout claim.
+ for(const match of html.matchAll(/<([a-z][\w:-]*)\b([^<>]*)>/gi)){
+  const tag=match[1].toLowerCase(),attrs=match[2],a=key=>attrs.match(new RegExp('(?:^|\\s)'+key+'="([^"]*)"'))?.[1];
+  const op=a('data-x')??a('data-do'),field=a('data-xfield')??a('data-field'),height=a('data-height'),name=a('data-name');
+  if(op===undefined&&field===undefined&&height===undefined&&name===undefined&&!['button','input','select','textarea'].includes(tag))continue;
+  const label=a('aria-label')??a('title')??null,disabled=/(?:^|\s)disabled(?:\s|=|$)/i.test(attrs)||a('aria-disabled')==='true';
+  rows.push({tag,action:op??null,field:field??(height!==undefined?'height.'+height:name!==undefined?'name.'+name:null),label,disabled});
+ }
+ return rows;
+}
+function distinct(xs){return [...new Set(xs.filter(x=>x!==null))].sort();}
+function inspectMarkup(html){
+ const controls=readControls(html),active=controls.filter(c=>!c.disabled),actions=distinct(active.map(c=>c.action)),fields=distinct(active.map(c=>c.field));
+ const risks=[];
+ // These are leads only. A real graphical, keyboard or staged action may explain them.
+ if(!active.length)risks.push('no-enabled-html-control');
+ if(/\b(?:NaN|Infinity|undefined)\b/.test(html))risks.push('non-finite-or-undefined-token');
+ if(/(?:width|height)[:=]["']?\s*-\d/.test(html))risks.push('negative-dimension-token');
+ if(fields.length>10||actions.length>12)risks.push('many-distinct-inputs-or-actions');
+ return {htmlBytes:Buffer.byteLength(html),controlCount:controls.length,enabledCount:active.length,actions,fields,firstControls:active.slice(0,8),risks};
+}
+test('markup audit keeps disabled controls, repeated tokens and suspicion separate',()=>{
+ const html='<button data-x="step" disabled>wait</button><button data-x="move" aria-label="移动">move</button><input data-xfield="value"><button data-do="move">again</button>';
+ const result=inspectMarkup(html);assert.equal(result.controlCount,4);assert.equal(result.enabledCount,3);assert.deepEqual(result.actions,['move']);assert.deepEqual(result.fields,['value']);assert.deepEqual(result.risks,[]);
+ assert.deepEqual(inspectMarkup('<div>NaN</div>').risks,['no-enabled-html-control','non-finite-or-undefined-token']);
+});
+test('#378 exact core inventory, actual initial and restored markup, static risk leads and independent acceptance',async()=>{
+ await ensureB39Ready();
+ const grade=JSON.parse(load('dist/data/grade-panorama-lite.json')),inv=inventory({lessons:LESSONS,tasks:TASKS,practice:PRACTICE,bridges:BRIDGES,gradeData:grade,thinkingIds:grade.specialRisks?.thinkingNodes?.ids||[]});
+ assert.equal(inv.counts.native,1996);assert.equal(inv.counts.bridge,1552);
+ const core=inv.native.filter(row=>row.scope==='stage3-main');assert.equal(core.length,400);assert.equal(new Set(core.map(row=>row.key)).size,400);
+ const controller=load('dist/learning/learn.js'),original=makeOriginalRenderer(controller);
+ // #438 may not yet be merged on the initial audit branch. Record whether the
+ // current controller has the new read-only presentation; do not synthesize it.
+ const record=controller.includes('function originalOperationRows(')?new Function('voxels','return ('+extractFunction(controller,'originalOperationRows')+');')(voxels):null;
+ const rows=[],hard=[];
+ for(const row of core){
+  const t=TASKS[row.sessionId][row.index],before=JSON.stringify(t),base={...row,prompt:t.prompt??'',taskSha256:sha(before),renderPath:isExtra(t)?'renderExtra':'learn.js widgets',realBrowserVerifiedByThisAudit:false,manualVerified:false,learningThinkingVerified:false};
+  try{
+   if(!isExtra(t))assert.ok(coreTypes.has(t.type),'unexpected original core type '+t.type);
+   const m=defaultModel(t),raw=JSON.stringify(m);
+   assert.ok(validModel(t,m),'fresh model valid');
+   assert.equal(inspect(t,m).correct,false,'fresh work is incomplete');
+   const render=x=>isExtra(t)?renderExtra(t,x):original(t,x);
+   const html=render(m);assert.ok(typeof html==='string'&&html.length>0,'actual first render exists');assert.equal(JSON.stringify(m),raw,'render does not mutate fresh state');
+   const fresh=inspectMarkup(html);
+   const example=exampleModel(t),saved=JSON.stringify(example),restored=JSON.parse(saved);
+   assert.ok(validModel(t,restored),'diagnostic example serializes');
+   const htmlDone=render(restored);assert.ok(typeof htmlDone==='string'&&htmlDone.length>0,'restored diagnostic render exists');
+   assert.equal(JSON.stringify(restored),saved,'render does not mutate restored state');assert.equal(JSON.stringify(t),before,'render does not mutate source task');
+   const done=inspectMarkup(htmlDone),risks=[...fresh.risks];
+   // Completed scenes may intentionally expose no controls. Report, do not classify as initial blockage.
+   if(done.risks.includes('non-finite-or-undefined-token'))risks.push('restored-non-finite-or-undefined-token');
+   if(done.risks.includes('negative-dimension-token'))risks.push('restored-negative-dimension-token');
+   if(record&&!isExtra(t)){
+    const rr=record(t,m,false);assert.equal(JSON.stringify(m),raw,'original read-only record does not mutate model');
+    assert.ok(rr.length,'original core read-only record present');base.originalRecordPresent=true;
+   }else if(!isExtra(t))base.originalRecordPresent=false;
+   rows.push({...base,initial:fresh,restoredDiagnostic:done,risks:distinct(risks),staticStatus:risks.length?'risk-lead':'rendered-no-rule-hit'});
+  }catch(err){const error=String(err?.message??err);hard.push({key:row.key,error});rows.push({...base,staticStatus:'render-or-contract-error',error,risks:[]});}
+ }
+ const statusCounts=Object.fromEntries(['risk-lead','rendered-no-rule-hit','render-or-contract-error'].map(k=>[k,rows.filter(r=>r.staticStatus===k).length]));
+ const byType=Object.fromEntries([...new Set(rows.map(r=>r.type))].sort().map(type=>[type,rows.filter(r=>r.type===type).length]));
+ const head=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),summary={schema:'math-core-static-review/1',checkoutSha:head,inventoryCounts:inv.counts,core:rows.length,types:Object.keys(byType).length,variants:new Set(rows.map(r=>r.variant)).size,statusCounts,originalRecordInstalled:!!record,realBrowserVerifiedByThisAudit:0,manualVerified:0,learningThinkingVerified:0,limits:'Static actual renderer only. The saved example is diagnostic, not student work. Rule hits are leads, not confirmed defects; no rule hit is not UX approval. Scope excludes extension, practice and bridges. Re-run after final candidate merge.'};
+ const out=new URL('verification/teaching-tool-core-overall-review/',root);mkdirSync(out,{recursive:true});
+ writeFileSync(new URL('summary.json',out),JSON.stringify({...summary,byType},null,2)+'\n');
+ writeFileSync(new URL('positions.json',out),JSON.stringify(rows,null,2)+'\n');
+ writeFileSync(new URL('risk-leads.json',out),JSON.stringify(rows.filter(r=>r.staticStatus!=='rendered-no-rule-hit'),null,2)+'\n');
+ console.log('TEACHING_TOOL_CORE_OVERALL_REVIEW '+JSON.stringify(summary));
+ console.log('TEACHING_TOOL_CORE_OVERALL_RISK_LEADS '+JSON.stringify(rows.filter(r=>r.staticStatus!=='rendered-no-rule-hit').map(r=>({key:r.key,type:r.type,risks:r.risks,error:r.error}))));
+ assert.equal(rows.length,400);assert.deepEqual(hard,[],'Actual renderer/contract errors, not heuristic risk flags');
+});
