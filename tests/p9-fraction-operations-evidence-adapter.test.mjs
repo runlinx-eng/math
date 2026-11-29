@@ -438,6 +438,17 @@ test('all ten feedback bindings require the entire latest submitted model and pr
   const feedback=thinkingFeedback(t,m,saved,context(c));assert.ok(feedback);assert.equal(feedback.method,null);
   assert.match(feedback.detail.join(' '),/没有自动评价自由解释或长期掌握/);assert.match(feedback.detail.join(' '),/提示/);
   assert.doesNotMatch(JSON.stringify(feedback),/MP\.\d/);assert.equal(thinkingFeedback(t,m,saved,{}),null);
+  const p=replay(t,m);assert.ok(p);
+  if(c.op==='*'){
+   assert.match(feedback.connection,/交集的小格数/);
+   assert.ok(feedback.connection.includes('每格是 '+p.product.cellArea.join('/')));
+   assert.match(feedback.connection,c.result[0]>c.result[1]?/结果超过1/:/说明乘积/);
+  }else if(c.op==='/'){
+   if(p.division.remainingPieces===0){assert.match(feedback.connection,/没有余量.*乘回/);assert.doesNotMatch(feedback.connection,/商里的零头/);}
+   else assert.match(feedback.connection,/相对原来的整体.*相对一组.*商里的零头/);
+  }else if(c.op==='-')assert.match(feedback.connection,/拿走.*剩下的每个小份/);
+  else if(c.result[0]>=c.result[1])assert.match(feedback.connection,/合成一个整体.*几个整体/);
+  else assert.match(feedback.connection,/只加同样大的小份的个数.*每个小份仍是/);
   const changed=copy(m);changed.answer='999';assert.equal(thinkingFeedback(t,changed,saved,context(c)),null);
   assert.equal(thinkingFeedback(t,changed,{attempts:[{value:changed}]},context(c)),null);
   assert.equal(thinkingFeedback(t,m,{attempts:[{value:m},{value:changed}]},context(c)),null);
