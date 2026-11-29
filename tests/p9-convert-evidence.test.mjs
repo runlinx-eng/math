@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -48,7 +49,7 @@ const save=(task,model)=>doStep(task,model,{action:'m28-convert'});
 
 test('unchanged original source files and exhaustive native, associated and practice positions',()=>{
  for(const [name,sha] of Object.entries(fixture.sourceFiles)){
-  assert.equal(digest(readFileSync(new URL('../'+name,import.meta.url))),sha,name);
+  assert.equal(digest(readFileSync(new URL('../'+name,import.meta.url))),currentReviewedViewHash(name,sha),name);
  }
  const inventory=ids=>ids.flatMap(id=>(sessionTasks(id)||[]).flatMap((task,index)=>task?.type===TYPE?[id+':'+index]:[])).sort();
  assert.deepEqual(inventory(Object.keys(LESSONS)),fixture.cases.map(key).sort());

@@ -56,8 +56,8 @@ function scaleVisual(t){
  }
  if(t.kind==='ruler'){
   let s=`<rect x="70" y="85" width="600" height="65" rx="5" fill="#f7f2d7" stroke="#a49a7b"/>`,width=580/(t.max-t.min);
-  for(let i=0;i<=Math.round((t.max-t.min)/t.minor);i++){const v=t.min+i*t.minor,x=80+(v-t.min)*width,major=Math.abs(v-Math.round(v))<1e-7;s+=`<line x1="${x}" y1="85" x2="${x}" y2="${major?111:98}" stroke="#597667"/>`;if(major)s+=`<text x="${x}" y="137" text-anchor="middle">${fmt(v)}</text>`;}
-  const x=80+(t.value-t.min)*width;s+=`<line x1="${x}" y1="36" x2="${x}" y2="85" stroke="#b65d41" stroke-width="4"/><text x="675" y="135">${esc(t.unit)}</text>`;return svg(s,'标出终点的尺子',200);
+  for(let i=0;i<=Math.round((t.max-t.min)/t.minor);i++){const v=t.min+i*t.minor,x=80+(v-t.min)*width,major=Math.abs(v-Math.round(v))<1e-7,half=!major&&Math.abs(v-Math.floor(v)-.5)<1e-7;s+=`<line data-m28-tick="${major?'major':half?'half':'minor'}" x1="${x}" y1="85" x2="${x}" y2="${major?111:half?105:98}" stroke="#597667"/>`;if(major)s+=`<text x="${x}" y="137" text-anchor="middle">${fmt(v)}</text>`;}
+  const x=80+(t.value-t.min)*width;s+=`<line data-m28-ruler-end x1="${x}" y1="36" x2="${x}" y2="85" stroke="#b65d41" stroke-width="4"/><text x="675" y="135">${esc(t.unit)}</text>`;return svg(s,'标出终点的尺子',200);
  }
  const x=350,y=45,h=250,w=100,level=y+h-(t.value-t.min)/(t.max-t.min)*h;
  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${t.kind==='thermo'?45:12}" fill="#edf2e5" stroke="#6b8d7b" stroke-width="3"/><rect x="${x+7}" y="${level}" width="${w-14}" height="${y+h-level-6}" fill="${t.kind==='thermo'?'#d68169':'#a3cfde'}" opacity=".85"/>`;
@@ -65,9 +65,14 @@ function scaleVisual(t){
  s+=`<line x1="${x-15}" y1="${level}" x2="${x+w+3}" y2="${level}" stroke="#ad5f45" stroke-width="2"/><text x="${x+50}" y="320" text-anchor="middle">${esc(t.unit)}</text>`;return svg(s,t.kind==='thermo'?'温度计上的液面和刻度':'量杯上的液面和刻度');
 }
 function convertVisual(t,b){
- let s='';t.rows.forEach((r,i)=>{const y=25+i*95,x=220,top=320,raw=b.saved?.[i],ratio=raw!==undefined?Math.max(0,number(raw)/r.expected):0,w=Math.min(1.25,ratio)*top;
- s+=`<text x="12" y="${y+16}">${esc(r.label||r.value+' '+r.from)}</text><rect x="${x}" y="${y}" width="${top}" height="20" rx="5" fill="#9ccab4"/><text x="12" y="${y+53}">${esc(r.to)} ${raw!==undefined?esc(raw):'？'}</text><rect x="${x}" y="${y+36}" width="${Number.isFinite(w)?w:0}" height="20" rx="5" fill="#dfb481"/><line x1="${x+top}" y1="${y-5}" x2="${x+top}" y2="${y+65}" stroke="#668b73" stroke-dasharray="4 4"/>`;
- if(ratio>1.25)s+=`<text x="${x+top+12}" y="${y+53}">超出</text>`;
+ let s='';t.rows.forEach((r,i)=>{
+  const y=25+i*95,x=220,top=320,raw=b.saved?.[i],ratio=raw===undefined?null:number(raw)/r.expected;
+  const state=raw===undefined?'empty':!Number.isFinite(ratio)?'invalid':ratio<0?'negative':ratio>1.25?'overflow':'visible';
+  const w=state==='visible'||state==='overflow'?Math.min(1.25,ratio)*top:0;
+  s+=`<g data-m28-convert-row="${i}" data-m28-convert-state="${state}"><text x="12" y="${y+16}">${esc(r.label||r.value+' '+r.from)}</text><rect x="${x}" y="${y}" width="${top}" height="20" rx="5" fill="#9ccab4"/><text x="12" y="${y+53}">${esc(r.to)} ${raw!==undefined?esc(raw):'？'}</text><rect data-m28-convert-bar x="${x}" y="${y+36}" width="${w}" height="20" rx="5" fill="#dfb481"/><line x1="${x+top}" y1="${y-5}" x2="${x+top}" y2="${y+65}" stroke="#668b73" stroke-dasharray="4 4"/>`;
+  if(state==='overflow')s+=`<path d="M${x+w-14} ${y+36} l-8 20 m15 -20 l-8 20" fill="none" stroke="#fff" stroke-width="3"/><text x="${x+w+8}" y="${y+53}">超出画图区</text>`;
+  if(state==='negative'||state==='invalid')s+=`<text x="${x+8}" y="${y+53}">${state==='negative'?'负数不能用长度条表示':'这个数不能画成长度条'}</text>`;
+  s+='</g>';
  });return svg(s,t.approx?'按题目给定近似关系画出的同尺度数量条':'同一尺度比较换单位前后的数量',Math.max(120,t.rows.length*95+10));
 }
 function vesselsVisual(t,b){
@@ -80,7 +85,7 @@ function plotVisual(t,b){
  const count=t.end-t.start,step=580/Math.max(count,1);for(let i=0;i<=count;i++){const xx=105+i*step,v=t.start+i;s+=`<line x1="${xx}" y1="285" x2="${xx}" y2="298" stroke="#537666"/><text x="${xx}" y="320" text-anchor="middle">${esc(tickLabel(v,t.den))}</text>`;for(let j=0;j<b.marks[i];j++)s+=`<circle cx="${xx}" cy="${276-j*20}" r="7" fill="#65977b"/>`;s+=`<rect x="${xx-step*.4}" y="165" width="${step*.8}" height="125" fill="transparent" role="button" tabindex="0" aria-label="在 ${esc(tickLabel(v,t.den))} 加一个点" data-x="m28-mark" data-index="${i}"/>`;}
  return svg(s,'先量物体，再在带分数刻度的点图上放点',345);
 }
-export function visual(t,m){const b=m.board;let v='';if(t.type==='x-m28-compare')v=compareVisual(t,b);if(t.type==='x-m28-units')v=unitsVisual(t,b);if(t.type==='x-m28-refine')v=refineVisual(t,b);if(t.type==='x-m28-ruler')v=rulerVisual(t,b);if(t.type==='x-m28-balance')v=balanceVisual(t,b);if(t.type==='x-m28-scale')v=scaleVisual(t);if(t.type==='x-m28-convert')v=convertVisual(t,b);if(t.type==='x-m28-vessels')v=vesselsVisual(t,b);if(t.type==='x-m28-plot')v=plotVisual(t,b);return `<div class="m28-world">${v}</div>`;}
+export function visual(t,m){const b=m.board;let v='';if(t.type==='x-m28-compare')v=compareVisual(t,b);if(t.type==='x-m28-units')v=unitsVisual(t,b);if(t.type==='x-m28-refine')v=refineVisual(t,b);if(t.type==='x-m28-ruler')v=rulerVisual(t,b);if(t.type==='x-m28-balance')v=balanceVisual(t,b);if(t.type==='x-m28-scale')v=scaleVisual(t)+(b.saved?`<p data-m28-reading>已记下：${esc(b.saved.measure)} ${esc(b.saved.unit||'（未选单位）')}。修改读数后需重新记下。</p>`:'');if(t.type==='x-m28-convert')v=convertVisual(t,b)+(b.saved?'<p data-m28-compare-note>上条是原量，下条是上次提交的换算量；虚线是原量的终点。修改数字后要重新比较。</p>':'');if(t.type==='x-m28-vessels')v=vesselsVisual(t,b);if(t.type==='x-m28-plot')v=plotVisual(t,b);return `<div class="m28-world">${v}</div>`;}
 export function controls(t,m){
  const b=m.board;let s='<div class="m28-controls">';
  if(['x-m28-compare','x-m28-ruler'].includes(t.type)&&t.mode!=='indirect')s+=`<label class="m28-range">移动起点 <input type="range" min="-3" max="3" step="1" data-xfield="offset" value="${esc(m.offset)}" aria-label="移动起点"></label>`;

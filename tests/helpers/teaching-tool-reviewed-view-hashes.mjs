@@ -26,6 +26,14 @@ const changes=new Map([
       "de08a146049e9ed8a13f4b229b06a6a9e0a571e9e90f8aefc119bf79f3a909ee"
     ]
   ],
+  // PR #412: task-supplied measurement drawing, saved-reading note and submitted conversion bars; historical sources remain pinned.
+  [
+    "dist/learning/phase5/b28-view.js",
+    [
+      "6fc48e49db9ce7c67e88c52db9740b602f42d95cd6a5756d3f2b8b3e8adb77d7",
+      "1285a545e6fe055ae6dab5f8f9d8368486cae83993f0e9887efb2226c5183f33"
+    ]
+  ],
   [
     "dist/learning/phase5/b37-view.js",
     [
