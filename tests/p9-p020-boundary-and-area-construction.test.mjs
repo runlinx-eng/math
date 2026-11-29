@@ -1,3 +1,7 @@
+
+import {ISSUE341_FORMAL_MANIFEST} from '../dist/learning/issue341-formal-admissions.js';
+import {createIssue341ManifestGatedRouting} from '../dist/learning/issue341-formal-source-routing.js';
+const feedbackRoute=createIssue341ManifestGatedRouting(ISSUE341_FORMAL_MANIFEST);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -40,6 +44,16 @@ for (const source of P020_SOURCES) {
     play(model, correctSteps(task));
     const accepted = replay(model);
     assert.ok(accepted);
+    if(sessionId==='triArea'){
+      const record={attempts:[{value:failed},{value:structuredClone(model)}]},before=JSON.stringify(record);
+      const note=feedbackRoute.feedback(task,model,record,context);
+      assert.ok(note);assert.equal(note.method,null);
+      assert.match(note.observation,new RegExp(String(accepted.area)+' cm²'));
+      assert.match(note.connection,/面积|垂直高/);
+      assert.doesNotMatch(note.observation,/保存记录符合本题/);
+      assert.equal(feedbackRoute.feedback(task,model,{attempts:[{value:failed}]},context),null);
+      assert.equal(JSON.stringify(record),before);
+    }
     assert.equal(submit(model, failed), null);
     assert.deepEqual(submit(model, structuredClone(model)), accepted);
     const forged = structuredClone(model);

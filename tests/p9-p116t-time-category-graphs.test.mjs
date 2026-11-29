@@ -1,3 +1,7 @@
+
+import {ISSUE341_FORMAL_MANIFEST} from '../dist/learning/issue341-formal-admissions.js';
+import {createIssue341ManifestGatedRouting} from '../dist/learning/issue341-formal-source-routing.js';
+const feedbackRoute=createIssue341ManifestGatedRouting(ISSUE341_FORMAL_MANIFEST);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -17,6 +21,15 @@ for (const {sessionId, index, taskHash} of P116T_SOURCES) {
     const correct = example(task);
     assert.ok(inspect(task, correct).correct);
     assert.deepEqual(replay(correct)?.points, task.points);
+    if(sessionId==='timebuilder'){
+      const record={attempts:[{value:structuredClone(correct)}]},before=JSON.stringify(record);
+      const note=feedbackRoute.feedback(task,correct,record,context);
+      assert.ok(note);assert.equal(note.method,null);
+      assert.match(note.observation,[/5 个点.*13 时 19℃/,/每小时升温 2℃.*只能按直线估计/,/改变了纵轴刻度.*实际|改变了纵轴刻度.*增加 4℃/][index]);
+      assert.doesNotMatch(note.observation,/保存记录符合本题/);
+      assert.equal(feedbackRoute.feedback(task,correct,{attempts:[]},context),null);
+      assert.equal(JSON.stringify(record),before);
+    }
     assert.equal(replayP116TTimeCategoryGraphsEvidence(task, correct, {sessionId, index:-1}), null);
     const wrong = structuredClone(correct);
     wrong.history=[];

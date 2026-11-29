@@ -1,3 +1,7 @@
+
+import {ISSUE341_FORMAL_MANIFEST} from '../dist/learning/issue341-formal-admissions.js';
+import {createIssue341ManifestGatedRouting} from '../dist/learning/issue341-formal-source-routing.js';
+const feedbackRoute=createIssue341ManifestGatedRouting(ISSUE341_FORMAL_MANIFEST);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -22,6 +26,15 @@ for (const {sessionId,index,taskHash} of P093N_SOURCES) {
     const replay=m=>replayP093NCubeNetsEvidence(task,m,context);
     const proof=replay(good);
     assert.equal(proof?.foldable,good.guess);
+    if(sessionId==='foldprism'&&index===0){
+      const record={attempts:[{value:structuredClone(good)}]},before=JSON.stringify(record);
+      const note=feedbackRoute.feedback(task,good,record,context);
+      assert.ok(note);assert.equal(note.method,null);
+      assert.match(note.observation,/六块方格.*同一处.*不能围成/);
+      assert.match(note.connection,/六个不同的面/);
+      assert.equal(feedbackRoute.feedback(task,good,{attempts:[]},context),null);
+      assert.equal(JSON.stringify(record),before);
+    }
     assert.equal(replayP093NCubeNetsEvidence(task,good,{sessionId,index:-1}),null);
     const open=structuredClone(good);
     act(task,open,'unfold',{});
