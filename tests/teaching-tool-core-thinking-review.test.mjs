@@ -474,6 +474,36 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    }
   }
  }
+ // B14/B15 exact core division sources: preserve the place-value and
+ // capacity/precision distinctions without claiming independent allocation.
+ const divisionReflections={
+  "divide16:0": "3648÷16从千位开始，3个千分不到1份时怎样换成百？最后余数为0说明什么？怎样用228乘回除数核对总量？",
+  "divide16:1": "商240的个位为什么要留下0？最后余数为0时，怎样用240乘回除数核对4080？",
+  "divide16:2": "5米平均分给16人，把余量换成更小的单位时，商的每一位表示什么？为什么最后余数为0说明结果精确？",
+  "longdivide:0": "4752÷13得到365余7；把这7继续平均分给13份，每份是多少？为什么要加在整数商365上，而不是写成365.7？",
+  "longdivide:1": "80人坐每辆15座的车，余量也要安排。5辆能坐多少人？怎样用少一份的容量和当前容量说明6辆才够？",
+  "longdivide:2": "34米绳每段5米，只留下完整份。为什么不能把余量当作另一整份？怎样用6×5加上剩下的长度核对原长？",
+  "roundanswers:0": "59÷16逐位记到百分位，题目要求保留到哪里？怎样用百分位的8判断近似值，为什么3.7不是精确值？",
+  "roundanswers:1": "10元平均分3份，题目要求保留到哪里？千分位上的3怎样决定近似值？为什么3.33元不是精确值？",
+  "roundanswers:2": "80÷15的整数商是5，余量也要安排。为什么不能按最接近的整数来选车数？怎样用少一份的容量和当前容量核对？",
+  "roundanswers:3": "34÷5=6.8，题目只留下完整份。为什么不能把余量当作另一整份？0.8段对应多少米？",
+  "estimatecheck:3": "估得80÷15接近5，余量也要安排。为什么估得接近不能保证每人有座？怎样用少一份的容量和6辆的容量核对？"
+ };
+ assert.equal(Object.keys(divisionReflections).length,11);
+ const divisionReviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter==='division');
+ assert.deepEqual(divisionReviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(divisionReflections).sort());
+ for(const [key,reflection] of Object.entries(divisionReflections)){
+  const review=divisionReviews.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed,'reviewed division source '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific division reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  assert.ok(review.feedback.detail.some(line=>line.includes('不据此评价独立画图、逐物分配或长期掌握')),'division tool evidence boundary '+key);
+  assert.ok(review.feedback.detail.some(line=>line.includes('提交的倒算核对了整数商、除数和原单位余数')),'inverse relation '+key);
+  if(['longdivide:1','longdivide:2','roundanswers:2','roundanswers:3','estimatecheck:3'].includes(key))
+   assert.ok(review.feedback.detail.some(line=>line.includes('容器示意由工具按份数自动填充')),'container preview is not individual allocation '+key);
+  if(['roundanswers:0','roundanswers:1'].includes(key))
+   assert.ok(review.feedback.detail.some(line=>line.includes('近似值按精确分数')&&line.includes('实际逐位操作范围')),'rounded result is not exact '+key);
+ }
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};
