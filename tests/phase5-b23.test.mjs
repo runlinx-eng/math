@@ -21,3 +21,57 @@ test('actual bisector points are equidistant, angle and perpendicular constructi
 test('real frame uses eight vertices and 12 rods; pyramid has square base and four triangular faces',()=>{const c=solid('cube'),p=solid('pyramid');assert.deepEqual([c.vertices.length,c.edges.length,c.faces.length],[8,12,6]);assert.deepEqual([p.vertices.length,p.edges.length,p.faces.length],[5,8,5]);assert.deepEqual(p.faces.map(f=>f.length).sort(),[3,3,3,3,4]);assert.match(TASKS.shapedraw[5].prompt,/四棱锥/);});
 test('first failed arc and inputs survive correction, reset and replay',()=>{const t=TASKS.compasswork[0],m=M.initial(t,123);m.center='A';m.radius='0';M.act(t,m,'g23-arc');assert.ok(m.issue);m.radius='5';M.act(t,m,'g23-arc');M.act(t,m,'g23-reset');assert.equal(m.board.first.arc.radius,'0');assert.equal(m.history[0].f.radius,'0');assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));});
 test('free text remains escaped and is not inferred to mean understanding',()=>{const t=TASKS.shapehello[0],m=M.example(t);m.prose='<img src=x onerror=alert(1)>';assert.ok(!V.render(t,m).includes('<img src=x'));assert.equal(M.inspect(t,m).evidence.freeTextMeaningAssessed,false);assert.equal(M.inspect(t,m).evidence.generalMasteryAssessed,false);});
+
+test('B23 shapeaxes seven native tasks show only tested angles and learner marks, including none and reset',()=>{
+ assert.equal(TASKS.shapeaxes.length,7);
+ for(const t of TASKS.shapeaxes){
+  const m=M.initial(t,1),html=()=>V.visual(t,m);
+  assert.match(html(),/data-g23-tested>实际试过：还没有/);
+  assert.match(html(),/data-g23-marked>自己留下：还没有选择/);
+  M.act(t,m,'g23-test',{index:1});M.act(t,m,'g23-test',{index:1});
+  assert.deepEqual(m.board.tested,[1]);
+  assert.ok(html().includes('data-g23-tested>实际试过：'+t.candidates[1]+'°</p>'));
+  assert.match(html(),/data-g23-marked>自己留下：还没有选择/);
+  M.act(t,m,'g23-mark',{index:0});
+  assert.ok(html().includes('data-g23-marked>自己留下：'+t.candidates[0]+'°</p>'));
+  assert.match(V.controls(t,m),/data-index="0" aria-pressed="true"/);
+  M.act(t,m,'g23-mark',{index:0});
+  assert.match(html(),/data-g23-marked>自己留下：还没有选择/);
+  M.act(t,m,'g23-none');
+  assert.match(html(),/data-g23-marked>自己留下：一条也没有/);
+  M.act(t,m,'g23-mark',{index:1});
+  assert.equal(m.board.none,false);
+  assert.ok(html().includes('data-g23-marked>自己留下：'+t.candidates[1]+'°</p>'));
+  assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+  assert.equal(V.visual(t,JSON.parse(JSON.stringify(m))),html());
+  M.act(t,m,'g23-reset');
+  assert.match(html(),/data-g23-tested>实际试过：还没有/);
+  assert.match(html(),/data-g23-marked>自己留下：还没有选择/);
+  assert.ok(M.inspect(t,M.example(t)).correct);
+ }
+});
+test('B23 circleparts three native tasks show actual constructed lines, invalid draw and redraw do not invent records',()=>{
+ assert.equal(TASKS.circleparts.length,3);
+ for(const t of TASKS.circleparts){
+  const m=M.initial(t,1),html=()=>V.visual(t,m);
+  assert.doesNotMatch(html(),/data-g23-circle-record|data-g23-radius|data-g23-diameter/);
+  m.radius='0';M.act(t,m,'g23-circle');assert.ok(m.issue);
+  assert.doesNotMatch(html(),/data-g23-circle-record/);
+  m.radius=String(t.radius);M.act(t,m,'g23-circle');
+  assert.match(html(),/还没有画辅助线或描圆周/);
+  assert.doesNotMatch(html(),/data-g23-radius|data-g23-diameter/);
+  M.act(t,m,'g23-radial');assert.match(html(),/data-g23-radius="drawn"/);
+  assert.doesNotMatch(html(),/data-g23-diameter/);
+  M.act(t,m,'g23-diameter');assert.match(html(),/data-g23-diameter="drawn"/);
+  M.act(t,m,'g23-rim');assert.match(html(),/已描圆周/);
+  if(t.turn){M.act(t,m,'g23-turn');assert.match(html(),/data-g23-circle-turn>直径已转动 1 次/);}
+  assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+  assert.equal(V.visual(t,JSON.parse(JSON.stringify(m))),html());
+  m.radius='0';M.act(t,m,'g23-circle');assert.ok(m.issue);assert.match(html(),/data-g23-diameter="drawn"/);
+  m.radius=String(t.radius);M.act(t,m,'g23-circle');
+  assert.doesNotMatch(html(),/data-g23-radius|data-g23-diameter|data-g23-circle-turn/);
+  assert.match(html(),/还没有画辅助线或描圆周/);
+  M.act(t,m,'g23-reset');assert.doesNotMatch(html(),/data-g23-circle-record/);
+  assert.ok(M.inspect(t,M.example(t)).correct);
+ }
+});
