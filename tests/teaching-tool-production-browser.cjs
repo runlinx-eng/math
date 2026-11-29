@@ -37,8 +37,53 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  json('candidates.json',candidates);
  json('potential-shared-view-impact.json',{checkoutSha:sha,rows:affected,limits:'Type match is a potential view impact, not compatibility or approval.'});
  console.log('TEACHING_TOOL_INVENTORY '+JSON.stringify({checkoutSha:sha,counts:inv.counts,candidates:candidates.counts,possibleNative:affected.filter(r=>r.kind==='native').length,possibleBridge:affected.filter(r=>r.kind==='bridge').length,possiblePractice:affected.filter(r=>r.kind==='practice').length}));
+ // Model/view contract sweep of every usage of the five affected task types.
+ // This is separate from real-browser Check/Retry/Next evidence. No new migration admission.
+ const views=new Map(await Promise.all([16,17,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-view.js')])));
+ const candidateKeys=new Set(candidates.review.map(r=>r.key));
+ const scopeCounts={native:53,bridge:66,practice:16};
+ for(const [kind,count] of Object.entries(scopeCounts))assert.equal(affected.filter(r=>r.kind===kind).length,count,'shared-view '+kind+' baseline');
+ assert.equal(affected.filter(r=>candidateKeys.has(r.key)).length,37,'candidate subset of impact');
+ const sharedContracts=[];
+ const seed=314159;
+ function sweepSharedView(row){
+  const label=row.key,task=row.kind==='native'?TASKS[row.sessionId][row.index]:row.kind==='practice'?PRACTICE[row.sessionId]:BRIDGES[row.sessionId].tasks[row.index];
+  assert.ok(task,label+' original registration');
+  assert.deepEqual([task.type,task.op||'',task.mode||''],[row.type,row.op,row.mode],label+' original variant');
+  const b=types.get(task.type),M=models.get(b),V=views.get(b);
+  assert.ok(M?.TYPES.has(task.type)&&V,label+' original model/view pair');
+  const taskBefore=JSON.stringify(task),m=M.initial(task,seed);
+  function renderState(phase){
+   const before=structuredClone(m),html=V.render(task,m);
+   assert.ok(typeof html==='string'&&html.includes('id="extra-controls"'),label+' '+phase+' original controls rendered');
+   assert.deepEqual(m,before,label+' '+phase+' rendering does not mutate model');
+   assert.equal(JSON.stringify(task),taskBefore,label+' '+phase+' rendering does not mutate task');
+  }
+  assert.ok(M.valid(task,m),label+' original initial model valid');
+  renderState('initial');
+  const steps=M.solveSteps(task,seed);
+  for(const [i,s] of steps.entries()){
+   if(s.field){
+    const [key,index]=s.field.split('.');
+    if(index===undefined)m[key]=s.value;else m[key][Number(index)]=s.value;
+    M.field(task,m,s.field);
+   }else M.act(task,m,b===27&&s.action==='turn-extra'?'g27-turn':s.action,s.data||{});
+   renderState('step '+(i+1));
+  }
+  assert.deepEqual(m,M.example(task),label+' replay matches original example');
+  const restored=JSON.parse(JSON.stringify(m));
+  assert.ok(M.valid(task,restored),label+' serialized replay valid');
+  assert.ok(M.inspect(task,restored).correct,label+' original grader accepts replay');
+  return {...row,candidate:candidateKeys.has(row.key),steps:steps.length,initialRender:true,allReplayStatesRendered:true,originalGrade:true,serializedModelValid:true,realBrowserControls:false};
+ }
  let browser;
  try{
+  for(const row of affected){
+   try{sharedContracts.push(sweepSharedView(row));}
+   catch(error){throw Error('Shared-view contract failed '+row.key,{cause:error});}
+  }
+  assert.equal(sharedContracts.length,affected.length);
+  console.log('TEACHING_TOOL_SHARED_VIEW_CONTRACT '+JSON.stringify({checkoutSha:sha,counts:scopeCounts,total:sharedContracts.length,candidateSubset:37,additional:sharedContracts.length-37,realBrowserControls:false}));
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   {
    const {width,height}=STANDARD_DESKTOP_VIEWPORT;
@@ -186,6 +231,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  console.log('TEACHING_TOOL_COVERAGE '+JSON.stringify({representatives:7,similarVariants:30,realControls:observations.length,manualVerified:false}));
  }catch(e){errors.push(String(e.stack||e));throw e}
  finally{
+  json('shared-view-contract.json',{checkoutSha:sha,expectedCounts:scopeCounts,observations:sharedContracts,complete:sharedContracts.length===affected.length,limits:'Original model replay, server-side view rendering and serialization only. Not actual bridge/practice browser acceptance, not migration approval.'});
   json('results.json',{checkoutSha:sha,checks,errors,remote,observations,childTrial:false,manualVerified:false,seededCorrectWork:false});
   if(browser)await browser.close();
  }
