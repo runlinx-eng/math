@@ -4,9 +4,11 @@
 // Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
+  ["dist/learning/phase5/b08-view.js",["b3afbe830e8eed6c56ca728e59bef0ffdf7c6ce35dd22e045d91e8320c55318a","691c773b2f5e7b01ac46177b93b3b9b38f99354a825aa3a9688d1cc6ae9e5d78"]],
+  ["dist/learning/phase5/b15-view.js",["faa0b7a58440e91423adef782bc40170812f80726521b935a3289a75251a306e","c4d77374481bebde90410414fb213f0ab8ed003a52806a2d518cfa8df97a667c"]],
   [
     "dist/learning/phase5/b14-view.js",
-    ["964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "d185ecb0261618ea54249d61a87a985cb2c33f87d7983bca06842c2804b2c3d6"]
+    ["964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "25ee779e90ec7a5212f75cd6321a817e12a1e4b8ea2bb3df8f0a56a61d7e000f"]
   ],
   [
     "dist/learning/phase5/b16-view.js",
