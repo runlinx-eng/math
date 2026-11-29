@@ -119,3 +119,43 @@ test('B18 mixed-number source notation and non-minimal common denominator stay a
  FC.act(plus,p,'b18-op-combine');p.work.answer='23/12';p.work.reason='same-parts';p.simple='23/12';p.inside='yes';assert.ok(FC.valid(plus,p)&&FC.inspect(plus,p).correct);
  assert.equal(matches(FCV.visual(plus,p),/data-b18-result-piece="second"/g),30);
 });
+
+test('B18 product and quotient mother templates follow live selections and fitted groups on all 16 B18 native sources',()=>{
+ const targets=Object.entries(FCT).flatMap(([id,tasks])=>tasks.map((t,index)=>({id,index,t}))).filter(({t})=>t.type==='x-fractioncase'&&['*','/'].includes(t.op));
+ assert.deepEqual(targets.filter(({t})=>t.op==='*').map(({id,index})=>id+':'+index),['fractionarea:0','fractionarea:1','fractionarea:2','productfractions:0','productfractions:1','productfractions:2','fractionrecipe:0','fractionrecipe:1','fractionrecipe:2']);
+ assert.deepEqual(targets.filter(({t})=>t.op==='/').map(({id,index})=>id+':'+index),['countsmallgroups:0','countsmallgroups:1','countsmallgroups:2','fractiondividewords:1','fractionquotient:0','fractionquotient:1','fractionquotient:2']);
+ for(const {id,index,t} of targets){
+  const key=id+':'+index,m=FC.initial(t),source=structuredClone(t);
+  const render=()=>{const before=structuredClone(m),html=FCV.visual(t,m),w=m.work.board;
+   assert.deepEqual(m,before,key+' render read only');assert.deepEqual(t,source,key+' source unchanged');
+   if(t.op==='*'){
+    assert.equal(matches(html,/data-b18-area-selection/g),w.forms?1:0,key);
+    if(w.forms){assert.ok(html.includes('data-columns="'+w.columns.length+'" data-rows="'+w.rows.length+'"'),key);
+     assert.equal(matches(html,/background:#c98d55/g),w.columns.length*w.rows.length,key);}
+   }else{
+    assert.equal(matches(html,/data-b18-quotient-selection/g),w.denom?1:0,key);
+    assert.equal(matches(html,/data-b18-quotient-packed/g),w.fits||w.rest?1:0,key);
+    assert.equal(matches(html,/data-b18-quotient-remainder/g),w.rest?1:0,key);
+    if(w.denom){assert.ok(html.includes('原来的量已选 '+w.left.length+' 份，每组的量已选 '+w.right.length+' 份'),key);
+     if(w.fits||w.rest){assert.ok(html.includes('已装 '+w.fits*w.right.length+' 小份，尚余 '+(w.left.length-w.fits*w.right.length)+' 小份'),key);}
+    }
+   }return html;};
+  const act=(action,data={})=>{FC.act(t,m,action,data);render();};
+  render();
+  for(const s of FC.solveSteps(t)){
+   if(s.field){if(s.field.startsWith('work.'))m.work[s.field.slice(5)]=s.value;else m[s.field]=s.value;FC.field(t,m,s.field);render();}
+   else act(s.action,s.data||{});
+  }
+  assert.ok(FC.inspect(t,m).correct&&FC.valid(t,JSON.parse(JSON.stringify(m))),key);
+  assert.deepEqual(m,FC.example(t),key+' original example remains unchanged');
+  if(t.op==='*'){
+   const i=m.work.board.columns[0];act('b18-op-column',{index:i});assert.equal(FC.inspect(t,m).correct,false,key);act('b18-op-column',{index:i});assert.ok(FC.inspect(t,m).correct,key);
+  }else{
+   const i=m.work.board.left[0];act('b18-op-shade',{row:'left',index:i});assert.equal(m.work.board.fits,0,key);assert.equal(m.work.board.rest,false,key);
+   act('b18-op-fit');assert.equal(m.work.board.fits,0,key);assert.ok(m.issue,key);
+   assert.equal(FC.inspect(t,m).correct,false,key);
+  }
+  act('b18-reset');assert.doesNotMatch(render(),/data-b18-area-selection|data-b18-quotient-(selection|packed|remainder)/);
+  assert.ok(FC.valid(t,JSON.parse(JSON.stringify(m))),key+' reset retains valid history');
+ }
+});

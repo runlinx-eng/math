@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -62,7 +63,7 @@ test('17 original area-family bindings, 26 exclusions from area replay and 44 as
    assert.equal(!!thinkingFeedback(t,m,saved(m),c),areaReviewed||edgeReviewed||tileProven);
   if(excludedCases.includes(c))rejected(t,m);
  }
- for(const [path,hash]of Object.entries(fixture.sourceFiles))assert.equal(createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex'),hash,path+' remains unchanged');
+ for(const [path,hash]of Object.entries(fixture.sourceFiles))assert.equal(createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex'),currentReviewedViewHash(path,hash),path+' current reviewed bytes');
 });
 
 test('exact geometry, areas, perimeters and current retained records agree with independent literal results',()=>{

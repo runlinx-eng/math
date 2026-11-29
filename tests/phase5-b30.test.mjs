@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {TASKS,LESSONS,BRIDGES} from '../dist/learning/phase5/b30.js';
 import {initial,act,field,inspect,valid,example,solveSteps} from '../dist/learning/phase5/b30-model.js';
 import {rectangle,perimeter,perimeterEdges,boundaryRuns,connected,hasHoles,isRectangle,polygonArea} from '../dist/learning/phase5/b30-geometry.js';
-import {visual} from '../dist/learning/phase5/b30-view.js';
+import {visual,controls} from '../dist/learning/phase5/b30-view.js';
 import {sourceBridge} from '../dist/learning/bridges.js';
 import atlas from '../dist/data/atlas.json' with {type:'json'};
 const put=(t,m,k,v)=>{const p=k.split('.');if(p.length===2)m[p[0]][+p[1]]=String(v);else m[k]=String(v);field(t,m,k);};
@@ -30,3 +30,41 @@ test('pyramid slant height and vertical height are different but geometrically c
 test('contact surfaces are subtracted and composite volume is additive',()=>{const t=TASKS.solidSurface[1],m=example(t);assert.ok(inspect(t,m).correct);assert.equal(t.surface,80);assert.equal(t.volume,40);put(t,m,'area',88);assert.equal(inspect(t,m).correct,false);put(t,m,'area',80);go(t,m,'split');assert.equal(inspect(t,m).correct,false);});
 test('triangle prism and cylinder have correct base areas and volumes',()=>{const p=TASKS.solidSurface[0],c=TASKS.prismFormulas[2];assert.equal(p.faces.reduce((s,f)=>s+f.area,0),132);assert.equal(p.baseArea*10,p.volume);assert.ok(Math.abs(c.baseArea-3.14*2*2)<1e-8);assert.ok(Math.abs(c.volume-c.baseArea*4)<1e-8);});
 test('fabricated board edits fail replay validation',()=>{const t=TASKS.rectsplit[0],m=example(t);m.board.rects[0].cells.pop();assert.equal(valid(t,m),false);});
+
+test('teaching tool: eight core area-piece positions show only accepted part records and current transformation',()=>{
+ const keys=['triArea:0','triArea:1','triArea:2','triArea:3','polyArea:0','polyArea:1','polyArea:2','prismFormulas:0'];
+ const actual=Object.entries(TASKS).flatMap(([id,ts])=>ts.flatMap((t,i)=>t.type==='x-a30-pieces'?[id+':'+i]:[]));
+ assert.deepEqual([...actual].sort(),[...keys].sort());
+ for(const id of keys){
+  const [session,index]=id.split(':'),t=TASKS[session][Number(index)],m=initial(t);
+  const record=(i)=>controls(t,m).match(new RegExp('data-a30-part-record="'+i+'">([^<]*)</li>'))?.[1];
+  for(let i=0;i<t.pieces.length;i++)assert.ok(record(i)?.endsWith('未记录'),id);
+  if(t.transform){
+   assert.ok(visual(t,m).includes('原图：还未移拼'),id);
+   go(t,m,'transform');
+   assert.ok(visual(t,m).includes(t.after.length>t.before.length?'已复制拼合：仍计算原来的一块':'已移拼：仍计算原来的整块'),id);
+   go(t,m,'transform');
+   assert.ok(visual(t,m).includes('原图：还未移拼'),id);
+  }else assert.ok(visual(t,m).includes(t.mode==='subtract'?'外框减去选出的外部部分':'分块相加：每块只算一次'),id);
+  for(const [i,p] of t.pieces.entries()){
+   go(t,m,'active',i);
+   assert.ok(controls(t,m).includes('当前计算：'+p.name),id);
+   if(!t.transform)assert.match(visual(t,m),new RegExp('data-index="'+i+'" aria-label="[^"]+" aria-pressed="true"'));
+   put(t,m,'part',-1);go(t,m,'part');
+   assert.equal(m.board.values[i],null,id);assert.ok(record(i)?.endsWith('未记录'),id);
+   const correct=p.area??polygonArea(p.points);
+   put(t,m,'part',correct);
+   assert.ok(record(i)?.endsWith('未记录'),id+' unsubmitted input');
+   go(t,m,'part');
+   assert.equal(m.board.values[i],correct,id);assert.ok(record(i)?.endsWith(correct+' '+t.unit+'²'),id);
+   put(t,m,'part',-2);go(t,m,'part');
+   assert.ok(record(i)?.endsWith(correct+' '+t.unit+'²'),id+' preserve accepted record');
+  }
+  assert.ok(valid(t,m),id);
+  const stored=JSON.parse(JSON.stringify(m)),before=JSON.stringify(stored);
+  assert.equal(controls(t,stored),controls(t,m));visual(t,stored);
+  assert.equal(JSON.stringify(stored),before,id+' read-only view');
+  const reset=initial(t);assert.ok(controls(t,reset).includes('（0/'+t.pieces.length+'）'),id);
+  assert.ok(inspect(t,example(t)).correct,id+' original grading');
+ }
+});

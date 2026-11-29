@@ -23,11 +23,12 @@ function compare(t,b){const a=b.rectangles||[0,0,0,0],scale=23;let s='';[[a[0],a
 function pieceSvg(t,b){const view=t.view||[-1,-1,18,12],vx=view[0],vy=view[1],scale=Math.min(610/view[2],250/view[3]),x=60,y=20,map=points=>points.map(([a,c])=>[x+(a-vx)*scale,y+(c-vy)*scale]);let s='';
  if(t.enclosing)s+=`<polygon points="${pointList(map(t.enclosing))}" fill="#f0ead9" stroke="#899b8c" stroke-width="2"/>`;
  const layers=t.transform?(b.transformed?t.after:t.before):t.pieces;
- layers.forEach((p,i)=>{const pts=map(p.points);s+=`<polygon points="${pointList(pts)}" fill="${colors[i%colors.length]}" fill-opacity=".85" stroke="#547560" stroke-width="2" ${!t.transform?`role="button" tabindex="0" data-x="a30-active" data-index="${i}" aria-label="选择${esc(t.pieces[i].name)}"`:''}/>`;});
+ layers.forEach((p,i)=>{const pts=map(p.points);s+=`<polygon points="${pointList(pts)}" fill="${colors[i%colors.length]}" fill-opacity=".85" stroke="${!t.transform&&b.active===i?'#425e50':'#547560'}" stroke-width="${!t.transform&&b.active===i?4:2}" ${!t.transform?`role="button" tabindex="0" data-x="a30-active" data-index="${i}" aria-label="选择${esc(t.pieces[i].name)}" aria-pressed="${b.active===i}"`:''}/>`;});
  if(t.outline)s+=`<polygon points="${pointList(map(t.outline))}" fill="none" stroke="#425e50" stroke-width="3" pointer-events="none"/>`;
  for(const l of t.lines||[]){const a=map([l.a])[0],c=map([l.b])[0];s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="#b5674c" stroke-width="2" stroke-dasharray="6 4"/>`;}
  for(const l of t.labels||[]){const p=map([[l.x,l.y]])[0];s+=`<text x="${p[0]}" y="${p[1]}">${esc(l.text)}</text>`;}
- return svg(s,'按同一尺度显示图形和可选部分',300);}
+ const phase=t.transform?(b.transformed?(t.after.length>t.before.length?'已复制拼合：仍计算原来的一块':'已移拼：仍计算原来的整块'):'原图：还未移拼'):(t.mode==='subtract'?'外框减去选出的外部部分':'分块相加：每块只算一次');
+ return `<p class="a30-caption" data-a30-piece-phase>${esc(phase)}</p>`+svg(s,'按同一尺度显示图形和可选部分',300);}
 function circle(t,b){const r=58,x=200,y=115;let s='';if(t.kind==='circle'){
   s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#b8d6c2" stroke="#60866f" stroke-width="3"/><line x1="${x-r}" y1="${y}" x2="${x+r}" y2="${y}" stroke="#c57352" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="#526e5d"/><text x="${x+8}" y="${y-8}">${t.given==='diameter'?'直径 '+(2*t.radius):'半径 '+t.radius} ${esc(t.unit)}</text><text x="${x-r}" y="${y+90}">直径横穿圆心</text>`;
   if(b.unrolled)s+=`<line x1="70" y1="250" x2="${70+Math.PI*2*r}" y2="250" stroke="#c57352" stroke-width="5"/><line x1="70" y1="276" x2="${70+2*r}" y2="276" stroke="#6c997b" stroke-width="5"/><text x="70" y="235">圆周拉直（上）与直径（下），比例约 3.14</text>`;
@@ -47,7 +48,9 @@ export function controls(t,m){const b=m.board;let s='<div class="a30-controls">'
  if(t.type==='x-a30-compare')s+=field('w1','第一块长',m.w1)+field('h1','第一块宽',m.h1)+field('w2','第二块长',m.w2)+field('h2','第二块宽',m.h2)+btn('build','把两块摆出来');
  if(t.type==='x-a30-pieces'){
   if(t.transform)s+=btn('transform',b.transformed?'移回去':'移动或复制这一块');
-  s+=`<div class="a30-buttons">${t.pieces.map((p,i)=>btn('active',(b.values[i]!==null?'✓ ':'')+p.name,i,b.active===i)).join('')}</div>`+field('part','这一块的面积',m.part)+btn('part','记下这一块')+field('area',t.mode==='subtract'?'外框减去这些角后，里面多少':'合起来的面积',m.area)+unit('unit','面积单位',m.unit,t.unit);
+  s+=`<div class="a30-buttons">${t.pieces.map((p,i)=>btn('active',(b.values[i]!==null?'✓ ':'')+p.name,i,b.active===i)).join('')}</div>`;
+  s+=`<div class="a30-caption" data-a30-piece-records><p>当前计算：${esc(t.pieces[b.active].name)}</p><p>${t.mode==='subtract'?'已核对的外部部分':'已核对的原图各部分'}（${b.values.filter(v=>v!==null).length}/${t.pieces.length}）：</p><ul>${t.pieces.map((p,i)=>`<li data-a30-part-record="${i}">${esc(p.name)}：${b.values[i]===null?'未记录':esc(b.values[i])+' '+esc(t.unit)+'²'}</li>`).join('')}</ul></div>`;
+  s+=field('part','这一块的面积',m.part)+btn('part','记下这一块')+field('area',t.mode==='subtract'?'外框减去这些角后，里面多少':'合起来的面积',m.area)+unit('unit','面积单位',m.unit,t.unit);
  }
  if(t.type==='x-a30-circle'){
   s+=btn('unroll',b.unrolled?'把线收回':'把圆周拉直');
