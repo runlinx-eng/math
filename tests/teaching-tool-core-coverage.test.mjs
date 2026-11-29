@@ -104,11 +104,11 @@ const receipts=[
   }
 ];
 
-// Snapshot of reviewed batches at main 28eb2589, not a claim of fresh browser
+// Snapshot of reviewed batches at main 384c4de3, not a claim of fresh browser
 // execution, exhaustive learning paths, migration approval or human acceptance.
 // Historical real-control receipts remain an independent, stronger evidence category.
 // Each selector is constrained to the runtime stage3-main inventory and an expected count.
-const reviewSnapshot='28eb2589702feda44021206c434bb3a52d1ac648';
+const reviewSnapshot='384c4de345f17016c35c44e1bfd8c022fe180d9e';
 const typeIn=(r,...types)=>types.includes(r.type);
 const keys=(...groups)=>new Set(groups.flatMap(([id,indices])=>indices.map(i=>'native:'+id+':'+i)));
 const selects=set=>r=>set.has(r.key);
@@ -137,11 +137,14 @@ const batches=[
  ))},
  {pr:432,head:'5e37e2d02a8dc92eff13b9114cecc0136b2bf20b',run:46255190460,expected:13,select:selects(keys(
  ['ownstudy',[1,2]],['studyplan',[0,2]],['mirrorfold',[0,1,2]],['triangleangles',[0,1,2]],['solidpictures',[0,1,2]]
+ ))},
+ {pr:433,head:'21bdecb77e51a54f3dc7e7b1daea0c92d9ae4e2b',run:46256304463,expected:16,select:selects(keys(
+ ['bigproduct',[0,1,2]],['factorcode',[0,1,2,3]],['factoruse',[3,4]],['primetest',[3]],['decimalproduct',[0,1,2]],['decimaldivide',[0,1,2]]
  ))}
 ];
 // New candidate positions remain separate from passed/merged evidence.
-const pendingBatch={expected:16,select:selects(keys(
- ['bigproduct',[0,1,2]],['factorcode',[0,1,2,3]],['factoruse',[3,4]],['primetest',[3]],['decimalproduct',[0,1,2]],['decimaldivide',[0,1,2]]
+const pendingBatch={expected:18,select:selects(keys(
+ ['nonunitamount',[0,1,2]],['sharewholes',[0,1,2]],['twostep35',[0,2]],['proportion37',[3]],['proportionGraph37',[0]],['tenthtohundred',[1,3]],['fdpswitch',[0,1,3]],['mixedrename',[2]],['pctCalculate37',[0,2]]
 ))};
 
 test('stage-3 core template review ledger: exact registered positions and independent historical browser receipts',async()=>{
@@ -182,7 +185,7 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const outside423=inv.native.filter(r=>/^native:fractionarea:[012]$/.test(r.key));
  assert.equal(outside423.length,3);
  assert.ok(outside423.every(r=>r.scope!=='stage3-main'));
- assert.equal(reviewed.size,243);
+ assert.equal(reviewed.size,259);
  const pendingRows=core.filter(pendingBatch.select);
  assert.equal(pendingRows.length,pendingBatch.expected);
  const pendingKeys=pendingRows.map(r=>r.key),pendingSet=new Set(pendingKeys);
@@ -207,7 +210,7 @@ test('stage-3 core template review ledger: exact registered positions and indepe
  const partition=[...seen.keys(),...reviewed.keys(),...pendingKeys,...remainingKeys];
  assert.equal(pendingKeys.length,pendingCandidates);
  assert.equal(remainingKeys.length,remaining);
- assert.equal(remaining,73);
+ assert.equal(remaining,55);
  assert.equal(new Set(partition).size,core.length,'Evidence, merged review, pending and review queue must be disjoint');
  assert.deepEqual([...partition].sort(),[...byKey.keys()].sort(),'Every registered core position belongs to exactly one ledger category');
  console.log('TEACHING_TOOL_CORE_QUEUE_SUMMARY '+JSON.stringify(rows.filter(r=>r.remainingKeys.length).map(({type,op,mode,remainingKeys})=>({type,op,mode,remaining:remainingKeys.length,firstKeys:remainingKeys.slice(0,3)}))));

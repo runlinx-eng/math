@@ -16,7 +16,38 @@ function operations(t,m){const b=m.board;const op={'+':'+','-':'−','*':'×','/
  if(!b.denom)return`<div class="b17-number">${ftext(aa)}　${op}　${ftext(bb)}</div>`;
  const A=aa[0]*b.denom/aa[1],B=bb[0]*b.denom/bb[1],wholeCount=Math.ceil(Math.max(A,B,t.op==='+'?A+B:A)/b.denom);return`<div class="b17-operation-bars"><span>${ftext(aa)}</span>${pieces(b.denom,A,b.left,'shade','data-row="left"',wholeCount)}<span>${ftext(bb)}</span>${pieces(b.denom,B,b.right,'shade','data-row="right"',wholeCount)}</div>${b.combined?`<div class="b17-result-parts">${t.op==='+'?'把两段接起来':'从第一段拿走第二段'}${pieces(b.denom,Math.max(1,t.op==='+'?A+B:A),Array.from({length:t.op==='+'?A+B:A-B},(_,i)=>i),'none','',wholeCount)}</div>`:''}${t.op==='/'?`<div class="b17-fit">${Array.from({length:b.fits},(_,i)=>`<span>第${i+1}组：${B}小份</span>`).join('')}${b.rest?`<span>还余 ${A-b.fits*B} 小份，每整组有 ${B} 小份</span>`:''}</div>`:''}`;}
 function angle(t,m){const a=m.board.angle??(Number(m.angle)||0),p=d=>[340+200*Math.cos(d*Math.PI/180),240-200*Math.sin(d*Math.PI/180)],sector=(s,e)=>`M340,240 L${p(s)} A200,200 0 0 0 ${p(e)} Z`;return`<svg class="b17-angle" viewBox="0 0 700 300"><path d="${sector(0,t.known)}" fill="#e5b98c" stroke="#846a4e"/><path d="${sector(t.known,t.known+a)}" fill="#8eb8ae" fill-opacity=".7" stroke="#507f75"/><path d="M100 240H590" stroke="#57452e" stroke-width="3"/><text x="490" y="210">${t.known}°</text><text x="225" y="165">你补 ${a}°</text><text x="320" y="275">一条直线</text></svg>`;}
-export function visual(t,m){const b=m.board;switch(t.type){case'x-fracorder':return order(t,m);case'x-fracrename':return rename(t,m);case'x-decimalcompare':return compare(t,m);case'x-decimalzoom':return zoom(t,m);case'x-hundredcombine':return hundred(t,m);case'x-complementpair':return`<div class="b17-joinline">${b.left!==null?`<i style="width:${50*numeric(b.left)}%">${esc(b.left)}</i><i style="width:${50*numeric(b.right)}%">${esc(b.right)}</i>`:''}<em></em></div><div class="b17-zoomends"><span>0</span><span>1</span><span>2</span></div>`;case'x-decimalengine':return decimalEngine(t,m);case'x-percentkit':return`<p class="b17-note">整体 ${t.total} 元</p>${row(1,1)}<div class="b17-percentparts">${b.pieces.map((n,i)=>`<i style="width:${n}%">${n}%</i>`).join('')}</div>${b.tenth!==null?`<p>你分出10%：${esc(b.tenth)}元${b.fifth!==null?'；再分出5%：'+esc(b.fifth)+'元':''}</p>`:''}`;case'x-rulejump':return`<div class="b17-number">${esc(t.context)}</div>${b.rule?`<p class="b17-rule">（输入 × ${b.rule[0]} ＋ ${b.rule[1]}）÷ ${b.rule[2]}</p>`:''}<div class="b17-cards">${b.records.map(r=>`<span>${r.n} → ${esc(r.result)}</span>`).join('')}</div>`;case'x-fracoperations':return operations(t,m);case'x-fdprecall':return b.index<t.cases.length?`<div class="b17-number">${ftext(t.cases[b.index])}</div>`:`<div class="b17-done">${b.records.map(r=>`${ftext(r.fraction)} = ${esc(r.decimal)} = ${esc(r.percent)}%`).join('<br>')}</div>`;case'x-straightgap':return angle(t,m);}}
+function representationRecord(t,m){
+ const b=m.board,rows=[];
+ if(t.type==='x-hundredcombine'){
+  const first=b.cells.filter(x=>x===0).length,second=b.cells.filter(x=>x===1).length;
+  rows.push('第一部分实际占 '+first+' 个百分之一；第二部分占 '+second+' 个百分之一。');
+  rows.push('两部分共占 '+(first+second)+' 个小格；未占 '+(100-first-second)+' 格。');
+ }
+ if(t.type==='x-decimalengine'){
+  if(!b.simple)rows.push('尚未留下化简后的分数。');
+  else rows.push('已留下的化简：'+ftext(b.simple)+'；当前因子 '+(b.factors.join(' × ')||'尚未拆出')+(b.factorLeft>1?'；还需拆 '+b.factorLeft:'')+'。');
+  if(b.first)rows.push('第一次猜想：'+(b.first==='stop'?'会分完':'会重复')+'。');
+  if(b.prediction)rows.push('当前猜想：'+(b.prediction==='stop'?'会分完':'会重复')+'。');
+  rows.push('实际记录 '+b.rows.length+' 行。');
+  if(b.rows.length)rows.push('最近余数 '+b.rows.at(-1).rem+'；'+(b.stop?(b.cycle===null?'余数为零。':'出现已记录过的余数。'):'还未观察到停止或重复。'));
+ }
+ if(t.type==='x-percentkit'){
+  rows.push('已经核对留下的10%金额：'+(b.tenth??'尚未留下')+'；5%金额：'+(b.fifth??'尚未留下')+'。');
+  rows.push('实际拼出：'+(b.pieces.map(n=>n+'%').join(' ＋ ')||'尚未拼')+'；合计 '+b.pieces.reduce((n,x)=>n+x,0)+'%。');
+ }
+ if(t.type==='x-fracoperations'&&['+','-'].includes(t.op)){
+  rows.push(b.denom?'当前共同单位 1/'+b.denom+'；左边摆了 '+b.left.length+' 份，右边摆了 '+b.right.length+' 份。':'尚未留下共同的小份单位。');
+  rows.push(b.combined?'已记录合并或移去的操作；还需核对最后的量。':'尚未完成合并或移去的操作。');
+ }
+ if(t.type==='x-fdprecall'){
+  rows.push('已留下 '+b.records.length+' / '+t.cases.length+' 组同值表示。');
+  b.records.forEach(r=>rows.push(ftext(r.fraction)+'：'+r.decimal+'；'+r.percent+'%'));
+  rows.push('这是本次有限的回忆记录，不代表长期熟练。');
+ }
+ return rows.length?'<div class="b17-note" data-b17-representation-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>以上是当前操作记录，不是整题检查结果。</p></div>':'';
+}
+export function visual(t,m){return representationVisual(t,m)+representationRecord(t,m);}
+function representationVisual(t,m){const b=m.board;switch(t.type){case'x-fracorder':return order(t,m);case'x-fracrename':return rename(t,m);case'x-decimalcompare':return compare(t,m);case'x-decimalzoom':return zoom(t,m);case'x-hundredcombine':return hundred(t,m);case'x-complementpair':return`<div class="b17-joinline">${b.left!==null?`<i style="width:${50*numeric(b.left)}%">${esc(b.left)}</i><i style="width:${50*numeric(b.right)}%">${esc(b.right)}</i>`:''}<em></em></div><div class="b17-zoomends"><span>0</span><span>1</span><span>2</span></div>`;case'x-decimalengine':return decimalEngine(t,m);case'x-percentkit':return`<p class="b17-note">整体 ${t.total} 元</p>${row(1,1)}<div class="b17-percentparts">${b.pieces.map((n,i)=>`<i style="width:${n}%">${n}%</i>`).join('')}</div>${b.tenth!==null?`<p>你分出10%：${esc(b.tenth)}元${b.fifth!==null?'；再分出5%：'+esc(b.fifth)+'元':''}</p>`:''}`;case'x-rulejump':return`<div class="b17-number">${esc(t.context)}</div>${b.rule?`<p class="b17-rule">（输入 × ${b.rule[0]} ＋ ${b.rule[1]}）÷ ${b.rule[2]}</p>`:''}<div class="b17-cards">${b.records.map(r=>`<span>${r.n} → ${esc(r.result)}</span>`).join('')}</div>`;case'x-fracoperations':return operations(t,m);case'x-fdprecall':return b.index<t.cases.length?`<div class="b17-number">${ftext(t.cases[b.index])}</div>`:`<div class="b17-done">${b.records.map(r=>`${ftext(r.fraction)} = ${esc(r.decimal)} = ${esc(r.percent)}%`).join('<br>')}</div>`;case'x-straightgap':return angle(t,m);}}
 export function controls(t,m){const b=m.board;switch(t.type){
  case'x-fracorder':if(!b.committed)return btn('predict','留下预测，再摆一摆');if(!b.aligned)return btn('align','先让两边的整体一样长');return f('position',`把 ${t.cards[b.selected]} 放在什么位置（可写分数）`,m.position)+btn('place','放到线上')+(t.common?f('denom','每个整体都细分成多少份',m.denom)+btn('common','画出共同小份')+(b.common?f('fraction',`给 ${t.cards[b.selected]} 换成新的分数名字`,m.fraction)+btn('rename','记录这个新名字'):''):'')+(t.gaps?f('answer',`${t.cards[b.selected]} 离1还差多少`,m.answer)+btn('landmark','留下这段距离'):'')+(t.benchmark?select('relation',`${t.cards[b.selected]} 与1/2相比`,m.relation,choices)+btn('landmark','留下这个位置关系'):'');
  case'x-fracrename':if(!b.opened)return f('fraction','先按最后一位的小份写成分数',m.fraction)+btn('open-decimal','把这个量展开');return f('factor','每份再分几份，或把几份合成一组',m.factor)+btn('split','每份都继续分')+btn('merge','每组都合起来')+btn('rewind','回到最初分法')+f('fraction','现在选中的量怎样写',m.fraction)+btn('remember','留下这个名字')+(t.testAdd?btn('test-add','试试上下各加1')+(b.tested?select('relation','加1后，量有没有变',m.relation,[['same','没变'],['changed','变了']]):''):'')+(b.saved.length?select('reason','刚才分或合时，什么保持不变',m.reason,[['recut','整个和选中的量都没变'],['top','只保证上面的数一样']])+(t.hcf?f('hcf','两边能一起除的最大整数是几',m.hcf):'')+(t.decimal?f('decimal','同一个量写成小数',m.decimal):''):'');
