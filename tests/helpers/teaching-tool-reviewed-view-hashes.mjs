@@ -7,7 +7,7 @@ const changes=new Map([
   // #378: B30 area pieces and B23 symmetry/circle display-only revisions; historical fixture pins retained.
   ["dist/learning/phase5/b30-view.js",["09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","c690f839cf1f7a6b2ffed69baed56d5bf56cec74dc125f9032783d877b6550c1"]],
   ["dist/learning/phase5/b23-view.js",["aeb8697a51bbd6354e5512d61ff34af9ad5eed3ed8a00176522b0bd199306f5f","8b26ae5c0f8dde4cf7f88d2b20246d5d27e29cd749f6412ae774844237bca928"]],
-  ["dist/learning/phase5/b08-view.js",["b3afbe830e8eed6c56ca728e59bef0ffdf7c6ce35dd22e045d91e8320c55318a","691c773b2f5e7b01ac46177b93b3b9b38f99354a825aa3a9688d1cc6ae9e5d78"]],
+  ["dist/learning/phase5/b08-view.js",["b3afbe830e8eed6c56ca728e59bef0ffdf7c6ce35dd22e045d91e8320c55318a","e9bd3257d79c784bae220af15746e0d0fbe3c0676f9a35101db2188808d63c97"]],
   ["dist/learning/phase5/b15-view.js",["faa0b7a58440e91423adef782bc40170812f80726521b935a3289a75251a306e","2b7a372a279e2949d53c9288045f66f72f6c442384d0d2399f526e3724a7f159"]],
   [
     "dist/learning/phase5/b14-view.js",
@@ -45,7 +45,7 @@ const changes=new Map([
     "dist/learning/phase5/b28-view.js",
     [
       "6fc48e49db9ce7c67e88c52db9740b602f42d95cd6a5756d3f2b8b3e8adb77d7",
-      "1285a545e6fe055ae6dab5f8f9d8368486cae83993f0e9887efb2226c5183f33"
+      "a0b3ae6be06508ebec1a8accc6b28291552a3ae166e84a065c3a9cf5afa4cab0"
     ]
   ],
   [
@@ -59,7 +59,8 @@ const changes=new Map([
   ["dist/learning/phase5/b29-view.js",["9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"]],
   ["dist/learning/phase5/b11-view.js",["76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"]],
   ["dist/learning/phase5/b07-view.js",["09d4f209a4459b425f6c24edc79179b4d6ce4a6ea50d86b7bbd5c16a9e3f6d82","6ff900b756e1bf439b6432747dc926ee8cdaa5c9927ede6fa94ead076ff84dc5"]],
-  ["dist/learning/phase4/b03-view.js",["ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"]]
+  ["dist/learning/phase4/b03-view.js",["ca980b03cc9f7610b6709dae3506ae371cd9715cf347d1059d6e5406ca32b8f3","c74b6a78c796aca46e73d0dc8c23af41b11627437ffc9feb921f9e8001f38fa4"]],
+  ["dist/learning/phase5/b13-view.js",["1cece24dc00f47b3d54bb1e0405d5f05270e625cd23841872cf38c96c024b6a8","4b6dbc43403d756ff34d8c1a3b90e7acdffe83d8614ca224dc8f4f8350e99164"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);

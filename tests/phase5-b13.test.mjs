@@ -24,3 +24,19 @@ test('B13 any first pair in a three-factor product is accepted, undo retains fir
 test('B13 division reversal supports exact fractions and decimals but not reversed arithmetic',()=>{const t=TASKS.turnarray[2],m=example(t);assert.ok(inspect(t,m).correct);m.result='0.25';assert.ok(inspect(t,m).correct);m.result='4';assert.equal(inspect(t,m).correct,false);for(const s of['1/4','3/12','0.25'])assert.ok(rationalEquals(s,3,12));for(const s of['1/0','eval(1)','0.250001'])assert.equal(rationalEquals(s,3,12),false);});
 test('B13 forged quantities or accepted steps cannot pass the action replay validator',()=>{for(const t of[TASKS.sharegroups[0],TASKS.arraystart[0],TASKS.tables2510[2],TASKS.factorpairs[0],TASKS.mentalproducts[4]]){const m=example(t);m.history=[];assert.equal(valid(t,m),false);}const t=TASKS.sharegroups[0],m=example(t);m.board.homes[0]=8;assert.equal(valid(t,m),false);});
 test('B13 text fields are outside the redrawn visuals and child strings are escaped',()=>{const t=TASKS.arraystart[0],m=example(t);m.equation='<img onerror=evil>';assert.doesNotMatch(visual(t,m),/data-xfield/);assert.match(controls(t,m),/&lt;img/);assert.doesNotMatch(controls(t,m),/<img/);});
+
+import {TASKS as B14_TASKS} from '../dist/learning/phase5/b14.js';
+test('#378 final three multiplication-family positions distinguish actual shares, fact help and saved factor pairs',()=>{
+ const cases=[TASKS.evenhalves[1],TASKS.evenhalves[3],B14_TASKS.factorlab[0]];
+ for(const t of cases){
+  const m=initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b13-multiplication-record/);assert.match(h,/不是整题检查结果/);return h;};check();
+  if(t.type==='x-mulfacts'){act(t,m,'b13-fact-help');assert.match(check(),/当前已打开图示帮助/);}
+  if(t.type==='x-factorrects'){set(t,m,'rows','1');set(t,m,'cols','1');set(t,m,'answer','1');act(t,m,'b13-pair-save');assert.equal(m.board.pairs.length,0);assert.match(check(),/已经留下 0 种/);}
+  for(const step of solveSteps(t)){if(step.field)set(t,m,step.field,step.value);else act(t,m,step.action,step.data);check();}
+  assert.ok(valid(t,m)&&inspect(t,m).correct,t.prompt);
+  if(t.type==='x-mulgroups'){assert.match(check(),/还在桌上 0 颗/);act(t,m,'b13-drop',{token:0,bucket:-1});assert.match(check(),/还在桌上 1 颗/);assert.equal(inspect(t,m).correct,false);}
+  if(t.type==='x-mulfacts'){assert.match(check(),/借图找回后留下/);assert.match(check(),/不代表已经长期熟练/);}
+  if(t.type==='x-factorrects'){const n=m.board.pairs.length,[r,c]=m.board.pairs[0];set(t,m,'rows',String(c));set(t,m,'cols',String(r));set(t,m,'answer',String(t.n));act(t,m,'b13-pair-save');assert.equal(m.board.pairs.length,n);assert.ok(check().includes('已经留下 '+n+' 种'));}
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m))));assert.equal(visual(t,m),visual(t,JSON.parse(JSON.stringify(m))));
+ }
+});

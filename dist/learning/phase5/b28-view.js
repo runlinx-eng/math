@@ -64,6 +64,16 @@ function scaleVisual(t){
  for(let v=t.min;v<=t.max+1e-8;v+=t.major){const Y=y+h-(v-t.min)/(t.max-t.min)*h;s+=`<line x1="${x+w}" y1="${Y}" x2="${x+w+16}" y2="${Y}" stroke="#557665"/><text x="${x+w+24}" y="${Y+5}">${fmt(v)}</text>`;}
  s+=`<line x1="${x-15}" y1="${level}" x2="${x+w+3}" y2="${level}" stroke="#ad5f45" stroke-width="2"/><text x="${x+50}" y="320" text-anchor="middle">${esc(t.unit)}</text>`;return svg(s,t.kind==='thermo'?'温度计上的液面和刻度':'量杯上的液面和刻度');
 }
+function conversionRecord(t,m){
+ const b=m.board,rows=[];
+ if(!b.saved)rows.push('尚未提交换算量，下面的条形还没有实际提交的长度。');
+ else{
+  rows.push('最近一次提交：'+t.rows.map((r,i)=>r.value+' '+r.from+' → '+b.saved[i]+' '+r.to).join('；')+'。');
+  if(m.values.some((v,i)=>v!==b.saved[i]))rows.push('当前填写已修改；下方条形仍表示上次提交的数量，请重新比较。');
+  else rows.push('当前填写与上次提交一致；两条的末端是否对齐还需要核对。');
+ }
+ return '<div class="m28-note" data-m28-conversion-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>这是实际提交记录，不是整题检查结果。</p></div>';
+}
 function convertVisual(t,b){
  let s='';t.rows.forEach((r,i)=>{
   const y=25+i*95,x=220,top=320,raw=b.saved?.[i],ratio=raw===undefined?null:number(raw)/r.expected;
@@ -85,7 +95,7 @@ function plotVisual(t,b){
  const count=t.end-t.start,step=580/Math.max(count,1);for(let i=0;i<=count;i++){const xx=105+i*step,v=t.start+i;s+=`<line x1="${xx}" y1="285" x2="${xx}" y2="298" stroke="#537666"/><text x="${xx}" y="320" text-anchor="middle">${esc(tickLabel(v,t.den))}</text>`;for(let j=0;j<b.marks[i];j++)s+=`<circle cx="${xx}" cy="${276-j*20}" r="7" fill="#65977b"/>`;s+=`<rect x="${xx-step*.4}" y="165" width="${step*.8}" height="125" fill="transparent" role="button" tabindex="0" aria-label="在 ${esc(tickLabel(v,t.den))} 加一个点" data-x="m28-mark" data-index="${i}"/>`;}
  return svg(s,'先量物体，再在带分数刻度的点图上放点',345);
 }
-export function visual(t,m){const b=m.board;let v='';if(t.type==='x-m28-compare')v=compareVisual(t,b);if(t.type==='x-m28-units')v=unitsVisual(t,b);if(t.type==='x-m28-refine')v=refineVisual(t,b);if(t.type==='x-m28-ruler')v=rulerVisual(t,b);if(t.type==='x-m28-balance')v=balanceVisual(t,b);if(t.type==='x-m28-scale')v=scaleVisual(t)+(b.saved?`<p data-m28-reading>已记下：${esc(b.saved.measure)} ${esc(b.saved.unit||'（未选单位）')}。修改读数后需重新记下。</p>`:'');if(t.type==='x-m28-convert')v=convertVisual(t,b)+(b.saved?'<p data-m28-compare-note>上条是原量，下条是上次提交的换算量；虚线是原量的终点。修改数字后要重新比较。</p>':'');if(t.type==='x-m28-vessels')v=vesselsVisual(t,b);if(t.type==='x-m28-plot')v=plotVisual(t,b);return `<div class="m28-world">${v}</div>`;}
+export function visual(t,m){const b=m.board;let v='';if(t.type==='x-m28-compare')v=compareVisual(t,b);if(t.type==='x-m28-units')v=unitsVisual(t,b);if(t.type==='x-m28-refine')v=refineVisual(t,b);if(t.type==='x-m28-ruler')v=rulerVisual(t,b);if(t.type==='x-m28-balance')v=balanceVisual(t,b);if(t.type==='x-m28-scale')v=scaleVisual(t)+(b.saved?`<p data-m28-reading>已记下：${esc(b.saved.measure)} ${esc(b.saved.unit||'（未选单位）')}。修改读数后需重新记下。</p>`:'');if(t.type==='x-m28-convert')v=convertVisual(t,b)+(b.saved?'<p data-m28-compare-note>上条是原量，下条是上次提交的换算量；虚线是原量的终点。修改数字后要重新比较。</p>':'');if(t.type==='x-m28-vessels')v=vesselsVisual(t,b);if(t.type==='x-m28-plot')v=plotVisual(t,b);return `<div class="m28-world">${v}${t.type==='x-m28-convert'?conversionRecord(t,m):''}</div>`;}
 export function controls(t,m){
  const b=m.board;let s='<div class="m28-controls">';
  if(['x-m28-compare','x-m28-ruler'].includes(t.type)&&t.mode!=='indirect')s+=`<label class="m28-range">移动起点 <input type="range" min="-3" max="3" step="1" data-xfield="offset" value="${esc(m.offset)}" aria-label="移动起点"></label>`;
