@@ -1,5 +1,6 @@
 // #378 batch8: exact source diagnostic submissions, not child evidence.
 import test from 'node:test';
+import {assertBatchCoverage} from './core-thinking-feedback-ledger.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sessionTaskFor} from '../dist/learning/bridges.js';
@@ -48,3 +49,5 @@ for(const [sessionId,index,adapter,expected] of specs)test('#378 batch8 '+sessio
 test('#378 batch8 exact 15 distinct formal core positions',()=>{
  assert.equal(specs.length,15);assert.equal(new Set(specs.map(([id,i])=>id+':'+i)).size,15);
 });
+
+test('#378 batch 8 exact cross-batch ledger membership',()=>assertBatchCoverage(8,specs.map(([id,index])=>id+':'+index)));
