@@ -8,14 +8,14 @@ const changes=new Map([
     "dist/learning/phase5/b16-view.js",
     [
       "2f319e0c77dcbd612cbbb71e21b728fad5e9dc7c257cbd94a6808c7ec4f459e7",
-      "c917236562e6d66100fef96bb6bc5d1aa7ea43daa157e95b3b333a42fa0861a7"
+      "c6a10177d6b86567a38a2fef5c179aa64c31e197cf0eeae2afbb7feade22252b"
     ]
   ],
   [
     "dist/learning/phase5/b17-view.js",
     [
       "7ae3320116fc5d75cc4d576794c207d1d1ea54b490f46f406403d21b1e0c5d27",
-      "1d3ff7fe37b5c9f390e9a9cc7508e72a3cb1fa3bac63652b5267623033723e65"
+      "cd331d225358aa617bddd1490532a56f5fe3a52631d8e129e94d0dcc6f6021e4"
     ]
   ],
   // #378: B18 original-amount strips and submitted count comparison; original evidence sources remain pinned.
@@ -43,7 +43,7 @@ const changes=new Map([
     "dist/learning/phase5/b37-view.js",
     [
       "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
-      "e4d1ed2af1d6f5aa4029443f9c10a805c9ab247067f840e445f330229d26bbeb"
+      "2e02545ab8bb3b49e33db893c80cac868b9c38735007a9c1be248e6bed0e7e08"
     ]
   ]
 ]);

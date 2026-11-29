@@ -422,6 +422,8 @@ jobs:
             tests/teaching-tool-dot-records.test.mjs
             tests/teaching-tool-investigation-records.test.mjs
             tests/teaching-tool-core-coverage.test.mjs
+            tests/teaching-tool-r37-records.test.mjs
+            tests/teaching-tool-fdp-order-records.test.mjs
           )
 
           for candidate in \
