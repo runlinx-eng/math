@@ -7,6 +7,11 @@ import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-has
 test('#378 current reviewed view pins are exact and limited to known historical fingerprints',()=>{
  const rows=[
   [
+    "dist/learning/phase5/b24-view.js",
+    "7781da0fe9047f0a6324b6d7035c3edcec43d82a3b8829a1af628a4e6c5919ef",
+    "16984ee5f41a22497fe58772ad1bd3751ff94411191e8616176f0c6a0af997ec"
+  ],
+  [
     "dist/learning/phase5/b16-view.js",
     "2f319e0c77dcbd612cbbb71e21b728fad5e9dc7c257cbd94a6808c7ec4f459e7",
     "c6a10177d6b86567a38a2fef5c179aa64c31e197cf0eeae2afbb7feade22252b"
