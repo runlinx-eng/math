@@ -1,0 +1,149 @@
+// #378: real native production controls for the seven stage-3 main reference positions.
+// No solved model, attempts, grades, or history are injected. Only the empty position is seeded.
+// Run through the existing targeted Chromium CI; not a child or Mac acceptance claim.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/teaching-tool-production');
+const base='http://127.0.0.1:43827/';
+const checks=[],errors=[],observations=[],remote=[];
+const check=(v,label)=>{assert.ok(v,label);checks.push(label)};
+const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(value,null,2)+'\n');
+(async()=>{
+ fs.mkdirSync(out,{recursive:true});
+ const [{inventory},{reference,buildTemplateCandidates,verifyReferenceBlobs},{LESSONS},{TASKS,PRACTICE},{BRIDGES},{ensureB39Ready}]=await Promise.all([
+  import('../scripts/teaching-tool-inventory.mjs'),import('../scripts/teaching-tool-template-candidates.mjs'),
+  import('../dist/learning/catalog.js'),import('../dist/learning/tasks.js'),import('../dist/learning/bridges.js'),
+  import('../dist/learning/phase4/async-batches.js')
+ ]);
+ await ensureB39Ready();verifyReferenceBlobs();
+ const gradeData=JSON.parse(fs.readFileSync(path.join(root,'dist/data/grade-panorama-lite.json'),'utf8'));
+ const inv=inventory({lessons:LESSONS,tasks:TASKS,practice:PRACTICE,bridges:BRIDGES,gradeData,thinkingIds:gradeData.specialRisks?.thinkingNodes?.ids||[]});
+ for(const [k,v] of Object.entries({nodes:587,native:1996,bridgeSessions:776,bridge:1552}))assert.equal(inv.counts[k],v,k);
+ const candidates=buildTemplateCandidates({...inv,checkoutSha:sha});
+ assert.equal(candidates.counts.stage3Representatives,7);
+ const models=new Map(await Promise.all([16,17,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
+ const types=new Map([['x-unitwalk',16],['x-fracrename',17],['x-p22-order',22],['x-g27-net',27],['x-r37-share',37]]);
+ // Potential shared-view impact: scope and usage are kept separate from seven explicitly tested positions.
+ const affected=[...inv.native,...inv.practice,...inv.bridges].filter(r=>types.has(r.type));
+ json('inventory.json',{...inv,checkoutSha:sha});
+ json('candidates.json',candidates);
+ json('potential-shared-view-impact.json',{checkoutSha:sha,rows:affected,limits:'Type match is a potential view impact, not compatibility or approval.'});
+ console.log('TEACHING_TOOL_INVENTORY '+JSON.stringify({checkoutSha:sha,counts:inv.counts,candidates:candidates.counts,possibleNative:affected.filter(r=>r.kind==='native').length,possibleBridge:affected.filter(r=>r.kind==='bridge').length,possiblePractice:affected.filter(r=>r.kind==='practice').length}));
+ let browser;
+ try{
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  for(const [width,height] of [[1440,900],[1280,720]]){
+   const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'allow'});
+   ctx.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(base))remote.push(r.url())});
+   const page=await ctx.newPage();page.setDefaultTimeout(20000);
+   page.on('pageerror',e=>errors.push(String(e)));
+   await page.goto(base+'learn.html#equivalent');
+   const wait=({sessionId,index})=>page.waitForFunction(({sessionId,index})=>{
+    const s=window.mathLesson?.snapshot();return s?.id===sessionId&&s.index===index&&s.view==='task';
+   },{sessionId,index});
+   const reveal=async el=>{
+    for(let i=0;i<10&&!await el.isVisible();i++){
+     const closed=el.locator('xpath=ancestor::details[not(@open) and not(ancestor::details[not(@open)])]');
+     assert.equal(await closed.count(),1,'control is hidden without one closed disclosure');
+     await closed.locator(':scope > summary').click();
+    }
+    assert.ok(await el.isVisible(),'original control is visible');
+   };
+   const action=async(name,data={})=>{
+    const selector='[data-x="'+name+'"]'+Object.entries(data).map(([k,v])=>'[data-'+k+'="'+v+'"]').join('');
+    const el=page.locator(selector);assert.equal(await el.count(),1,selector);
+    await reveal(el);await el.click();
+   };
+   const field=async(key,value)=>{
+    const el=page.locator('[data-xfield="'+key+'"]');assert.equal(await el.count(),1,key);
+    await reveal(el);
+    if(await el.evaluate(e=>e.tagName)==='SELECT')await el.selectOption(String(value));
+    else await el.fill(String(value));
+   };
+   const submit=()=>page.locator('#actions [data-do="check"]').click();
+   const next=()=>page.locator('#actions [data-do="next"]').click();
+   const saved=id=>page.evaluate(id=>JSON.parse(localStorage.getItem('math-explorer-v2')).lessons[id],id);
+   const steps=async ss=>{for(const s of ss){if(s.field)await field(s.field,s.value);else await action(s.action,s.data)}};
+   for(const row of candidates.review.filter(r=>r.previewId)){
+    const id=row.sessionId,index=row.index,task=TASKS[id][index],b=types.get(task.type),M=models.get(b);
+    const label=width+'x'+height+'-'+id+'-'+index;
+    assert.ok(M&&M.TYPES.has(task.type),label+' original model');
+    // Only the empty lesson cursor is set. All mathematical events use visible native controls.
+    await page.evaluate(async({id,index})=>{
+     const [{KEY,fresh},{freshLesson},{ensureB39Ready}]=await Promise.all([
+      import('./exploration-core.js'),import('./learning/state.js'),import('./learning/phase4/async-batches.js')
+     ]);
+     await ensureB39Ready();const state=fresh(),lesson=freshLesson(id);
+     lesson.index=index;lesson.view='task';state.lessons[id]=lesson;
+     localStorage.setItem(KEY,JSON.stringify(state));
+    },{id,index});
+    await page.goto(base+'learn.html#'+id);await page.reload();await wait(row);
+    const empty=await saved(id);
+    check(!(empty.cases[index]?.attempts||[]).length,label+' no injected attempts');
+    const shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
+    await shot('initial');
+    const ss=M.solveSteps(task);
+    if(b===22){
+     check(await page.locator('[data-bag-color="red"]').count()===9&&await page.locator('[data-bag-color="other"]').count()===7,label+' original compositions');
+     check(await page.locator('[data-x="p22-put"]').count()===0,label+' ordering not shown before prediction and both draws');
+     await steps(ss.slice(0,3));
+     check(await page.locator('[data-x="p22-put"]').count()===0,label+' ordering not shown after only one draw');
+     await steps(ss.slice(3));
+     await field('answers.1','redo');
+    }else if(b===27){
+     for(let i=0;i<4;i++)await action('g27-piece',{index:i});
+     await action('g27-predict',{index:'no'});
+     await action('g27-fold');
+     check(await page.locator('[data-x="g27-piece"]:disabled').count()===4,label+' folded paper cannot be edited');
+     if(task.rotate)await action('turn-extra');
+    }else{
+     await steps(ss);
+     if(b===16)await field('remainder','0');
+     else if(b===17)await field('reason','top');
+     else await field('answers.0','0');
+    }
+    await submit();
+    let wrong=await saved(id),attempts=wrong.cases[index].attempts;
+    check(attempts.length===1&&!M.inspect(task,attempts[0].value).correct,label+' genuine wrong Check stored');
+    check((await page.evaluate(()=>mathLesson.snapshot())).index===index,label+' wrong Check does not advance');
+    await shot('wrong');
+    if(b===16)await field('remainder',ss.find(x=>x.field==='remainder').value);
+    else if(b===17)await field('reason','recut');
+    else if(b===22)await field('answers.1','vary');
+    else if(b===37)await field('answers.0',ss.find(x=>x.field==='answers.0').value);
+    else{
+     await action('g27-unfold');
+     check(await page.locator('[data-x="g27-piece"]:disabled').count()===0,label+' unfolded paper is editable');
+     await action('g27-predict',{index:'yes'});await action('g27-fold');
+     if(task.rotate)await action('turn-extra');
+    }
+    await submit();let correct=await saved(id);
+    check(correct.cases[index].attempts.length===2,label+' wrong and corrected attempts retained');
+    assert.deepEqual(correct.cases[index].attempts[0],wrong.cases[index].attempts[0],label+' earlier wrong attempt unchanged');
+    check(M.valid(task,correct.models[index])&&M.inspect(task,correct.cases[index].attempts[1].value).correct,label+' original replay and grader accept corrected model');
+    await shot('correct');
+    await page.reload();await wait(row);
+    let restored=await saved(id);
+    assert.deepEqual(restored.cases[index].attempts,correct.cases[index].attempts,label+' attempt history survives reload');
+    assert.deepEqual(restored.models[index],correct.models[index],label+' exact model survives reload');
+    if(b===22){
+     check(restored.models[index].board.drawA.length===50&&restored.models[index].board.drawB.length===50,label+' both actual draws retained');
+    }
+    await next();
+    await page.waitForFunction(({id,index})=>{
+     const s=window.mathLesson?.snapshot();return s?.id===id&&(s.index===index+1||s.view==='reflect');
+    },{id,index});
+    observations.push({label,id,index,type:row.type,attempts:correct.cases[index].attempts,model:correct.models[index],next:await page.evaluate(()=>mathLesson.snapshot())});
+    console.log('TEACHING_TOOL_CASE '+label+' passed');
+   }
+   await ctx.close();
+  }
+  assert.equal(observations.length,14);assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
+ }catch(e){errors.push(String(e.stack||e));throw e}
+ finally{
+  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,childTrial:false,manualVerified:false,seededCorrectWork:false});
+  if(browser)await browser.close();
+ }
+})().catch(e=>{console.error(e.stack||e);process.exitCode=1});
