@@ -219,6 +219,31 @@ function coreSampleObservation({adapter,binding},proof,task){
  }
 
 
+ // Sixth batch: signed quantities, distance, mass, time and length.
+ if(adapter.id==='issue341-P095'&&id==='temperaturechange'&&[0,1].includes(i)&&proof.distance===Math.abs(task.end-task.start)){
+  const a=Math.abs(task.start),b=Math.abs(task.end);
+  return {observation:'这次从 '+proof.start+' 到 '+proof.end+'，先走 '+a+' '+proof.unit+' 到0，再走 '+b+' '+proof.unit+' 到终点，相差 '+a+' + '+b+' = '+proof.distance+' '+proof.unit+'。',connection:i===0?'为什么从3℃降到−5℃是降了8度，而不是2度？':'为什么从欠款到有余额时，要把零两边的距离相加？'};
+ }
+ if(adapter.id==='issue341-P063'&&id==='temperaturechange'&&i===2&&proof.orderedValues?.length===5)
+  return {observation:'这次从小到大排列的温度是 '+proof.orderedValues.join(' < ')+'（℃）。越靠左的数越小，负数在0左边。',connection:'为什么−7比−3小，尽管7比3大？'};
+ if(adapter.id==='issue341-B126-p095i'&&id==='temperaturechange'&&i===3&&proof.span===Math.abs(task.end-task.start))
+  return {observation:'这次从 '+task.start+' 走到 '+task.end+'，经过0，总共走了 '+Math.abs(task.start)+' + '+Math.abs(task.end)+' = '+proof.span+' 格。',connection:'为什么0是一个位置，而不是额外的一格？'};
+ if(adapter.id==='issue341-P016'&&id==='temperaturechange'&&i===4&&proof.difference===Math.abs(task.end-task.start))
+  return {observation:'这次温度从 '+task.start+'℃ 降到 '+task.end+'℃，两个数都在0的左边，相差 '+proof.difference+'℃。',connection:'同在0的左边时，怎样从数轴上找出两点之间的距离？'};
+ if(adapter.id==='issue341-P017'&&['negativefirst','negativecontext'].includes(id)&&i===(id==='negativefirst'?0:2)&&proof.points?.length){
+  return {observation:'这次从 '+task.start+' 开始，每次减1，依次经过 '+proof.points.join('、')+'，共走 '+proof.points.length+' 步；经过0后继续向负数方向走。',connection:id==='negativefirst'?'为什么从0再向左一步是−1，而不是1？':'在这条模拟楼层数轴上，地面0与地下两层之间相隔几步？'};
+ }
+ if(adapter.id==='issue341-B126-p095s'&&id==='practicalmeasure'&&[1,4].includes(i)&&proof.shares?.length===task.people){
+  const g=proof.gramsPerShare;
+  return {observation:'这次把 '+task.total+' g 平均分成 '+proof.shares.length+' 份，每份 '+task.total+' ÷ '+proof.shares.length+' = '+g+' g，也就是 '+g/1000+' kg。',connection:i===1?'为什么换成千克后，每份面粉的实际质量不变？':'份数相同，为什么面粉总质量增加后每份也会增加？'};
+ }
+ if(adapter.id==='issue341-P012'&&id==='practicalmeasure'&&i===2&&proof.hops?.length&&proof.arrival){
+  return {observation:'这次从09:20出发，保存的时间增量为 '+proof.hops.join(' + ')+' 分钟，合计105分钟，也就是1小时45分钟，到达 '+proof.arrival+'。',connection:'为什么1小时45分钟不能写成1.45小时？'};
+ }
+ if(adapter.id==='issue341-B126-p099c'&&id==='practicalmeasure'&&i===3&&proof.parts?.length===3&&proof.scale===100)
+  return {observation:'这次按同一尺度接起三条带子，长度为 '+proof.parts.map(p=>p/proof.scale).join(' + ')+' = '+proof.total/proof.scale+' '+proof.unit+'。',connection:'为什么相加时必须先让三段长度使用同一个单位？'};
+
+
  return null;
 }
 export function createIssue341ManifestGatedRouting(formalManifest){
