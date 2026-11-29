@@ -21,7 +21,7 @@ const specs=[
  ['formula36',1,'issue341-P042','6 × 4 ÷ 2 = 12 cm²；6 × 5 ÷ 2 = 15 cm²'],
  ['formula36',2,'issue341-B126-p109s','3 × 2 + 2 = 8；3 × 5 + 2 = 17'],
  ['twostep35',0,'issue341-B218-p109b','21 ÷ 3 = 7。代回原关系：3 × 7 + 5 = 26'],
- ['twostep35',1,'issue341-B126-p111t','3 × 10 + 5 = 35，比26大；最后试 7，等式两边都是 26',trials],
+ ['twostep35',1,'issue341-B126-p111t','3 × 7 + 5 = 26，等式两边都是 26',trials],
  ['twostep35',2,'issue341-B218-p109b','16 ÷ 2 = 8。代回原关系：2 × 8 + 4 = 20'],
  ['bigproduct',2,'issue341-P062','0 和 60800，相加得到 60800'],
  ['rateWords37',3,'issue341-P051','千米/小时（每小时多少千米）、元/千克（每千克多少元）、克/立方厘米（每立方厘米多少克）'],
@@ -51,4 +51,14 @@ for(const [sessionId,index,adapter,expected,make=exampleModel] of specs)test('#3
 });
 test('#378 batch7 exact 15 distinct formal core positions',()=>{
  assert.equal(specs.length,15);assert.equal(new Set(specs.map(([id,i])=>id+':'+i)).size,15);
+});
+
+test('#378 batch7 equation feedback does not invent a prior trial',()=>{
+ const ctx={sessionId:'twostep35',index:1},task=sessionTaskFor(ctx.sessionId,ctx.index);
+ for(const model of [exampleModel(task),trials(task)]){
+  const record={attempts:[{value:structuredClone(model)}],support:false};
+  const note=route.feedback(task,model,record,ctx);
+  assert.ok(note?.observation.includes('3 × 7 + 5 = 26，等式两边都是 26'));
+  assert.doesNotMatch(note.observation,/试10|35，比26大/);
+ }
 });
