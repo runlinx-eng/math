@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -36,7 +37,7 @@ function build(c,m=M.initial(at(c)),raw=c.math.raw){save(c,m,raw);if(c.math.answ
 const reject=(t,m)=>assert.equal(replay(t,m),null),oldOnly=(t,m)=>{assert.equal(M.valid(t,m),true);assert.equal(M.inspect(t,m).correct,true);reject(t,m);};
 
 test('complete source inventory is eight native, two associated and two actual practice instruments',()=>{
- for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file);
+ for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
  for(const c of all){assert.deepEqual(at(c),c.task);assert.equal(hash(at(c)),c.taskHash);}
  const inventory=ids=>ids.flatMap(id=>sessionTasks(id).flatMap((t,index)=>t.type==='x-m28-scale'?[id+':'+index]:[])).sort();
  assert.deepEqual(inventory(Object.keys(LESSONS)),fixture.cases.map(c=>c.id+':'+c.index).sort());
@@ -69,8 +70,16 @@ test('full original task and native context are required, including B29 question
  for(const[id,index]of [['weightstart',0],['weightstart',1],['measurecalc',0],['measurecalc',2],['precisionunits',0]]){const t=sessionTaskFor(id,index);assert.notEqual(t.type,'x-m28-scale');assert.equal(binding(t,{sessionId:id,index}),null);reject(t,exampleModel(t));}
 });
 
-test('all original drawings are supplied by the task and stay identical through wrong and corrected records',()=>{
- for(const c of fixture.cases){const t=at(c),m=M.initial(t),svg=V.visual(t,m);save(c,m,'0');assert.equal(V.visual(t,m),svg);build(c,m);assert.equal(V.visual(t,m),svg);assert.equal(m.board.first.measure,'0');assert.equal(m.board.bad,true);assert.ok(replay(t,m));assert.match(V.controls(t,m),/记下读数/);}
+test('original instrument drawings stay identical through wrong and corrected records; only the actual saved reading is appended',()=>{
+ for(const c of fixture.cases){
+  const t=at(c),m=M.initial(t),initial=V.visual(t,m);
+  assert.doesNotMatch(initial,/data-m28-reading/);
+  const expected=raw=>initial.replace(/<\/div>$/,`<p data-m28-reading>已记下：${raw} ${t.unit}。修改读数后需重新记下。</p></div>`);
+  save(c,m,'0');assert.equal(V.visual(t,m),expected('0'));
+  field(t,m,'measure',c.math.raw);assert.equal(V.visual(t,m),expected('0'),'editing does not change the last recorded reading');
+  build(c,m);assert.equal(V.visual(t,m),expected(c.math.raw));
+  assert.equal(m.board.first.measure,'0');assert.equal(m.board.bad,true);assert.ok(replay(t,m));assert.match(V.controls(t,m),/记下读数/);
+ }
 });
 
 test('literal saved spelling needs a new visible record even when the quantity is equivalent',()=>{

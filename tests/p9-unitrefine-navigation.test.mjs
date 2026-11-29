@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 // Read-only investigation: execute unchanged original callbacks in Node.
 // These are DOM stubs, not Chromium or trusted user input.
 import test from 'node:test';
@@ -128,7 +129,7 @@ function proofHarness(env){
 }
 
 test('the two literal prerequisite routes use the actual spoon and equal-unit buttons, fields and all 21 source pins',()=>{
- for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(new URL(file,root))),sha,file);
+ for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(new URL(file,root))),currentReviewedViewHash(file,sha),file);
  assert.deepEqual(controllerSourceHashes,navigationFixture.controllerSourceHashes);const targets=flows.orderedUnitrefineTargets(),needed=[];assert.equal(targets.length,4);assert.equal(new Set(targets.map(c=>c.id)).size,2);
  for(const id of new Set(targets.map(c=>c.id))){const group=targets.filter(c=>c.id===id);for(let i=0;i<=Math.max(...group.map(c=>c.index));i++)if(!group.some(c=>c.index===i))needed.push(id+':'+i);}
  assert.deepEqual(needed.sort(),navigationFixture.navigation.map(c=>c.id+':'+c.index).sort());assert.equal(needed.length,2);
