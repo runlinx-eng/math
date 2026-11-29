@@ -259,7 +259,7 @@ function coreSampleObservation({adapter,binding},proof,task){
   return {observation:'这次从总量 '+task.total+' 中去掉额外的 '+task.fixed+'，得到 '+proof.difference+'，再平均分成 '+proof.shares+' 份：'+proof.difference+' ÷ '+proof.shares+' = '+value+'。代回原关系：'+proof.shares+' × '+value+' + '+task.fixed+' = '+task.total+'。',connection:'为什么要先去掉额外的数量，再把剩下的量平均分？'};
  }
  if(adapter.id==='issue341-B126-p111t'&&id==='twostep35'&&i===1&&proof.trial?.equal)
-  return {observation:'这次试10时，3 × 10 + 5 = 35，比26大；最后试 '+proof.trial.x+'，等式两边都是 '+proof.trial.right+'。',connection:'为什么把找到的数代回原式，比只写出这个数更能帮助核对结果？'};
+  return {observation:'这次代回原式：3 × '+proof.trial.x+' + 5 = '+proof.trial.left+'，等式两边都是 '+proof.trial.right+'。',connection:'为什么把找到的数代回原式，比只写出这个数更能帮助核对结果？'};
  if(adapter.id==='issue341-P062'&&id==='bigproduct'&&i===2&&proof.rows?.length===2&&proof.product===60800)
   return {observation:'这次保留的两行部分积是 '+proof.rows.join(' 和 ')+'，相加得到 '+proof.product+'。20表示2个十，因此3040乘20是3040乘2后再乘10。',connection:'如果漏掉乘数20的个位0，最后得到的积会是原来的多少？'};
  if(adapter.id==='issue341-P051'&&id==='rateWords37'&&i===3&&proof.expected?.join(',')==='speed,price,density')
