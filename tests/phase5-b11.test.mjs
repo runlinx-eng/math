@@ -32,3 +32,25 @@ test('B11 written tasks need correctly positioned result digits, beyond the fina
 test('B11 written decimal and zero results preserve internal and trailing zero places',()=>{const t=place([350,250],'+',{scale:100,written:true}),m=replay(t);assert.deepEqual(m.columnAnswers,['0','0','6','']);m.columnAnswers[0]='';assert.equal(inspect(t,m).correct,false);const z=place([500,500],'-',{written:true}),n=replay(z);assert.equal(n.columnAnswers[0],'0');n.columnAnswers[0]='';assert.equal(inspect(z,n).correct,false);});
 test('B11 old prototype writing drafts retain operation history but do not inherit writing evidence',()=>{const t=place([512,278],'-',{written:true}),m=replay(t),before=structuredClone(m.history);delete m.columnAnswers;assert.ok(valid(t,m));assert.equal(inspect(t,m).correct,false);assert.match(controls(t,m),/columnAnswers\.0/);assert.deepEqual(m.columnAnswers,['','','','']);assert.deepEqual(m.history,before);assert.equal(inspect(t,m).correct,false);m.columnAnswers=['12','','',''];assert.equal(valid(t,m),false);});
 test('B11 efficient one-hop routes are valid unless the task explicitly asks for a split',()=>{for(const t of[route(45000,8000),route(300,298,'-',{countup:true})]){const m=initial(t);m.guess=String(answer(t));act(t,m,'b11-route-start');const delta=t.countup?t.a-t.b:t.op==='+'?t.b:-t.b,from=t.countup?t.b:t.a;m.jump=String(delta);m.landing=String(from+delta);act(t,m,'b11-hop');m.answer=String(answer(t));assert.ok(inspect(t,m).correct);assert.equal(inspect({...t,minSteps:2},m).correct,false);m.answer='0';assert.equal(inspect(t,m).correct,false);}});
+
+import {TASKS as CORE_TASKS} from '../dist/learning/phase5/b11.js';
+test('#378 ten native decimal and ledger positions distinguish retained operations from attempts',()=>{
+ const keys=['decimalsum:0','decimalsum:1','decimalsum:2','decimalsum:3','decimalsum:4','storylarger:0','storylarger:1','storylarger:2','storylarger:3','storylarger:4'];
+ for(const key of keys){
+  const [id,index]=key.split(':'),t=CORE_TASKS[id][+index],m=initial(t),tag=/data-b11-operation-record/;
+  assert.doesNotMatch(visual(t,m),tag,key);
+  if(t.type==='x-placecalc'){set(t,m,'guess','0');act(t,m,'b11-place-start');assert.equal(m.started,false);assert.match(visual(t,m),/尚未摆好相同单位/);}
+  else if(t.type==='x-storyledger'){act(t,m,'b11-event');assert.equal(m.cursor,0);assert.match(visual(t,m),/尚未留下结果/);}
+  else{act(t,m,'b11-estimate');assert.equal(m.locked,null);assert.match(visual(t,m),/还没有留下符合/);}
+  for(const step of solveSteps(t)){
+   step.field?set(t,m,step.field,step.value):act(t,m,step.action,step.data);
+   const raw=JSON.stringify(m),html=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.ok(valid(t,m),key);
+   if(t.type==='x-placecalc'&&m.started)assert.match(html,/不是检查结果/);
+   if(t.type==='x-storyledger'&&m.cursor)assert.ok(html.includes('已核对并留下第 '+m.cursor+' 件事'));
+   if(t.type==='x-estimatecheck'&&m.locked)assert.match(html,/不等于精确答案/);
+  }
+  assert.ok(inspect(t,m).correct,key);assert.match(visual(t,m),tag,key);
+  assert.equal(visual(t,JSON.parse(JSON.stringify(m))),visual(t,m));
+  assert.doesNotMatch(visual(t,initial(t)),tag,key);
+ }
+});

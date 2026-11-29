@@ -29,7 +29,8 @@ test('#378 current reviewed view pins are exact and limited to known historical 
     "dist/learning/phase5/b37-view.js",
     "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
     "2e02545ab8bb3b49e33db893c80cac868b9c38735007a9c1be248e6bed0e7e08"
-  ]
+  ],
+  ["dist/learning/phase5/b11-view.js","76a245f5c9b12100e26eb4e21579f556e3592c2f4570063cb04712e03677add5","367aa3a44cba2e02b8c0e56e359bb68d99a81bcde57074c6d5aec3effc292cdc"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);

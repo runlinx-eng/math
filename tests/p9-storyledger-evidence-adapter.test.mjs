@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import fixture from './fixtures/p9-storyledger-cases.cjs';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import planner from './fixtures/p9-storyledger-controls.cjs';
 import * as M from '../dist/learning/phase5/b11-model.js';
 import * as V from '../dist/learning/phase5/b11-view.js';
@@ -28,7 +29,7 @@ const record=m=>({support:false,attempts:[{value:clone(m)}]});
 
 test('fixed 8 native and 5 associated sources match every task fingerprint and unchanged source modules',()=>{
  assert.equal(fixture.cases.length,8);assert.equal(fixture.associatedCases.length,5);assert.equal(new Set(fixture.cases.map(c=>c.nodeId)).size,3);
- for(const [file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),sha);
+ for(const [file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha));
  for(const c of [...fixture.cases,...fixture.associatedCases]){assert.deepEqual(task(c),c.task);assert.equal(hash(task(c)),c.taskHash);}
  for(const [catalog,expected]of [[LESSONS,fixture.cases],[BRIDGES,fixture.associatedCases]]){const found=[];for(const id of Object.keys(catalog))sessionTasks(id).forEach((t,index)=>{if(t.type==='x-storyledger')found.push(id+':'+index);});assert.deepEqual(found.sort(),expected.map(c=>c.id+':'+c.index).sort());}
 });
