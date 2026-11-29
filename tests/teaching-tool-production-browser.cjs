@@ -9,7 +9,7 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext,STANDARD_DESKTOP_VIEWPORT}=require('./helpers/standard-desktop-viewport.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/teaching-tool-production');
 const base='http://127.0.0.1:43827/';
-const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[];
+const checks=[],errors=[],observations=[],remote=[],timeplotObservations=[],timeplotContracts=[],transformObservations=[],transformContracts=[];
 const check=(v,label)=>{assert.ok(v,label);checks.push(label)};
 const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(value,null,2)+'\n');
@@ -29,7 +29,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  assert.equal(candidates.counts.similarVariantLeads,30);
  assert.equal(candidates.review.length,37);
  assert.equal(new Set(candidates.review.map(r=>r.key)).size,37);
- const models=new Map(await Promise.all([14,15,16,17,20,22,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
+ const models=new Map(await Promise.all([14,15,16,17,20,22,24,27,37].map(async b=>[b,await import('../dist/learning/phase5/b'+b+'-model.js')])));
  const types=new Map([['x-unitwalk',16],['x-fracrename',17],['x-p22-order',22],['x-g27-net',27],['x-r37-share',37]]);
  // Potential shared-view impact: scope and usage are kept separate from seven explicitly tested positions.
  const affected=[...inv.native,...inv.practice,...inv.bridges].filter(r=>types.has(r.type));
@@ -80,8 +80,43 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  const timeplotMain=timeplotRows.filter(r=>r.kind==='native'&&r.scope==='stage3-main');
  assert.deepEqual(timeplotMain.map(r=>r.key).sort(),['native:linequestions:0','native:linequestions:1','native:linequestions:2','native:timebuilder:0','native:timebuilder:1','native:timebuilder:2']);
  const timeplotV=await import('../dist/learning/phase5/b20-view.js'),timeplotM=models.get(20);
+ const transformRows=[...inv.native,...inv.practice,...inv.bridges].filter(r=>r.type==='x-p24-transform');
+ const transformMain=transformRows.filter(r=>r.kind==='native'&&r.scope==='stage3-main');
+ assert.deepEqual(transformMain.map(r=>r.key).sort(),['axisrules','flipandmove','gridmotion','pointmove'].flatMap(id=>[0,1,2].map(i=>'native:'+id+':'+i)).sort());
+ const transformM=models.get(24),transformV=await import('../dist/learning/phase5/b24-view.js');
  let browser;
  try{
+  // Original model replay and visual state for every shared transform registration.
+  for(const row of transformRows){
+   const t=row.kind==='native'?TASKS[row.sessionId][row.index]:row.kind==='practice'?PRACTICE[row.sessionId]:BRIDGES[row.sessionId].tasks[row.index];
+   const m=transformM.initial(t,seed),before=JSON.stringify(t);
+   const render=()=>{
+    const copy=structuredClone(m),html=transformV.render(t,m),b=m.board,g=b.image?b.op:t.goal;
+    assert.deepEqual(m,copy,row.key+' view is read-only');
+    assert.equal(JSON.stringify(t),before,row.key+' task unchanged');
+    if(g.kind==='mirror'||g.center){
+     const guide=g.kind==='mirror'?g.line:g.center.join(',');
+     assert.ok(html.includes('data-p24-guide="'+guide+'" data-p24-guide-source="'+(b.image?'operation':'task')+'"'),row.key+' actual guide');
+    }else assert.doesNotMatch(html,/data-p24-guide=/,row.key+' no unrelated guide');
+    if(b.prediction){
+     const x=Number(b.prediction.x),y=Number(b.prediction.y),[xmin,xmax,ymin,ymax]=t.domain;
+     if(x>=xmin&&x<=xmax&&y>=ymin&&y<=ymax)assert.ok(html.includes('data-p24-prediction="'+[x,y].join(',')+'"'),row.key+' saved prediction remains visible');
+    }else assert.doesNotMatch(html,/data-p24-prediction=/,row.key+' no premature prediction');
+   };
+   assert.ok(transformM.valid(t,m),row.key+' valid initial');
+   render();
+   for(const step of transformM.solveSteps(t,seed)){
+    if(step.field){const [k,i]=step.field.split('.');if(i===undefined)m[k]=step.value;else m[k][+i]=step.value;transformM.field(t,m,step.field);}
+    else transformM.act(t,m,step.action,step.data||{});
+    render();
+   }
+   assert.deepEqual(m,transformM.example(t),row.key+' original example unchanged');
+   const restored=JSON.parse(JSON.stringify(m));
+   assert.ok(transformM.valid(t,restored)&&transformM.inspect(t,restored).correct,row.key+' original grader/replay');
+   transformContracts.push({...row,goalKind:t.goal.kind,originalGrade:true,realBrowserControls:false});
+  }
+  console.log('TEACHING_TOOL_TRANSFORM_CONTRACT '+JSON.stringify({checkoutSha:sha,total:transformRows.length,main:transformMain.length}));
+
   // Review all registrations of this chart mechanism, without admitting extension/bridge/practice to migration.
   for(const row of timeplotRows){
    const t=row.kind==='native'?TASKS[row.sessionId][row.index]:row.kind==='practice'?PRACTICE[row.sessionId]:BRIDGES[row.sessionId].tasks[row.index];
@@ -359,6 +394,57 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
     console.log('TEACHING_TOOL_TIMEPLOT_CASE '+label+' passed');
    }
    assert.deepEqual(timeplotObservations.map(r=>r.key).sort(),timeplotMain.map(r=>r.key).sort());
+   // All 12 core transform positions: retained guess, wrong real operation, correction, reload and Next.
+   for(const row of transformMain){
+    const id=row.sessionId,index=row.index,t=TASKS[id][index],M=transformM,label=width+'x'+height+'-transform-'+id+'-'+index;
+    const finalPosition=index===TASKS[id].length-1,startIndex=finalPosition?0:index;
+    await page.evaluate(async({id,index})=>{
+     const [{KEY,fresh},{freshLesson},{ensureB39Ready}]=await Promise.all([import('./exploration-core.js'),import('./learning/state.js'),import('./learning/phase4/async-batches.js')]);
+     await ensureB39Ready();const state=fresh(),lesson=freshLesson(id);lesson.index=index;lesson.view='task';state.lessons[id]=lesson;localStorage.setItem(KEY,JSON.stringify(state));
+    },{id,index:startIndex});
+    await page.goto(base+'learn.html#'+id);await page.reload();await wait({sessionId:id,index:startIndex});
+    for(let earlier=startIndex;earlier<index;earlier++){
+     const prior=TASKS[id][earlier];assert.equal(prior.type,'x-p24-transform',label+' prerequisite type');
+     await steps(M.solveSteps(prior));await submit();
+     const attempts=(await saved(id)).cases[earlier].attempts;
+     check(attempts.length===1&&M.inspect(prior,attempts[0].value).correct,label+' prerequisite '+earlier);
+     await next();await wait({sessionId:id,index:earlier+1});
+    }
+    check(!((await saved(id)).cases[index]?.attempts||[]).length,label+' no injected attempts');
+    const ss=M.solveSteps(t),prediction=page.locator('[data-p24-prediction]'),guide=page.locator('[data-p24-guide]');
+    const shot=name=>page.screenshot({path:path.join(out,label+'-'+name+'.png'),fullPage:true});
+    await shot('initial');assert.equal(await prediction.count(),0,label+' no premature guess');
+    const op=t.goal.kind==='move'?'dx':t.goal.kind==='mirror'?'axis':'angle';
+    const correct=ss.find(s=>s.field===op);assert.ok(correct,label+' original operation field');
+    const wrong=op==='dx'?String(Number(correct.value)+1):op==='axis'?(correct.value==='x'?'y':'x'):'-90';
+    assert.notEqual(wrong,correct.value,label+' distinct incorrect operation');
+    for(const step of ss)await steps([step.field===op?{...step,value:wrong}:step]);
+    const guess=[Number(ss.find(s=>s.field==='predX').value),Number(ss.find(s=>s.field==='predY').value)].join(',');
+    assert.equal(await prediction.getAttribute('data-p24-prediction'),guess,label+' guess retained after wrong operation');
+    if(op==='axis'){assert.equal(await guide.getAttribute('data-p24-guide'),wrong,label+' wrong mirror actually shown');assert.equal(await guide.getAttribute('data-p24-guide-source'),'operation');}
+    await submit();const first=await saved(id),attempts=first.cases[index].attempts;
+    check(attempts.length===1&&!M.inspect(t,attempts[0].value).correct,label+' real wrong Check retained');
+    await shot('wrong');
+    await field(op,correct.value);await action('p24-operate');
+    if(t.needsMeasure)await action('p24-measure');
+    await steps(ss.filter(s=>s.field?.startsWith('answers.')));
+    assert.equal(await prediction.getAttribute('data-p24-prediction'),guess,label+' original guess retained after repair');
+    if(op==='axis')assert.equal(await guide.getAttribute('data-p24-guide'),correct.value,label+' corrected actual mirror');
+    await submit();const repaired=await saved(id),record=repaired.cases[index].attempts;
+    check(record.length===2&&M.inspect(t,record[1].value).correct,label+' original grader accepts repair');
+    assert.deepEqual(record[0],attempts[0],label+' wrong attempt unchanged');
+    assert.ok(M.valid(t,repaired.models[index]),label+' original replay');
+    await shot('correct');await page.reload();await wait(row);
+    const restored=await saved(id);assert.deepEqual(restored.models[index],repaired.models[index],label+' model survives reload');
+    assert.deepEqual(restored.cases[index].attempts,record,label+' attempts survive reload');
+    assert.equal(await prediction.getAttribute('data-p24-prediction'),guess,label+' guess restored');
+    if(finalPosition)check((await page.evaluate(()=>mathLesson.snapshot())).summary.completed,label+' real prerequisite completion');
+    await next();const expected={id,index:finalPosition?index:index+1,view:finalPosition?'summary':'task'};
+    await page.waitForFunction(({id,index,view})=>{const s=window.mathLesson?.snapshot();return s?.id===id&&s.index===index&&s.view===view;},expected);
+    transformObservations.push({...row,goalKind:t.goal.kind,attempts:record,model:repaired.models[index],next:await page.evaluate(()=>mathLesson.snapshot()),realBrowserControls:true});
+    console.log('TEACHING_TOOL_TRANSFORM_CASE '+label+' passed');
+   }
+   assert.deepEqual(transformObservations.map(r=>r.key).sort(),transformMain.map(r=>r.key).sort());
    await ctx.close();
   }
   assert.equal(observations.length,37);assert.equal(observations.filter(o=>o.reference).length,7);
@@ -368,7 +454,7 @@ const json=(name,value)=>fs.writeFileSync(path.join(out,name),JSON.stringify(val
  }catch(e){errors.push(String(e.stack||e));throw e}
  finally{
   json('shared-view-contract.json',{checkoutSha:sha,expectedCounts:scopeCounts,observations:sharedContracts,complete:sharedContracts.length===affected.length,limits:'Original model replay, server-side view rendering and serialization only. Not actual bridge/practice browser acceptance, not migration approval.'});
-  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,childTrial:false,manualVerified:false,seededCorrectWork:false});
+  json('results.json',{checkoutSha:sha,checks,errors,remote,observations,timeplotObservations,timeplotContracts,transformObservations,transformContracts,childTrial:false,manualVerified:false,seededCorrectWork:false});
   if(browser)await browser.close();
  }
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});

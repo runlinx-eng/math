@@ -87,7 +87,10 @@ test('fractional and signed mixed predictions draw the same finite coordinates a
   const picture=drawing(x,y);assert.doesNotMatch(picture,/NaN|Infinity/);assert.match(picture,/你的猜想/);assert.equal(picture,drawing(decimalX,decimalY));
  }
  const corrupt=b24.initial(task,314159);corrupt.board.prediction={x:'1/0',y:'3'};
- assert.doesNotMatch(visual(task,corrupt),/NaN|Infinity|你的猜想/);
+ assert.doesNotMatch(visual(task,corrupt),/NaN|Infinity|你的猜想|data-p24-prediction=/);
+ const outside=drawing(String(task.domain[1]+1),'3');
+ assert.match(outside,/你的猜想点在当前网格范围外/);
+ assert.doesNotMatch(outside,/NaN|Infinity|data-p24-prediction=/);
 });
 
 test('new negative predictions and negative movement remain genuine legal exploration, while a negative scale is rejected',()=>{

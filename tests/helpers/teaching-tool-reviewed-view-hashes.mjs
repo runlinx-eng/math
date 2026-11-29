@@ -18,6 +18,14 @@ const changes=new Map([
       "1d3ff7fe37b5c9f390e9a9cc7508e72a3cb1fa3bac63652b5267623033723e65"
     ]
   ],
+  // PR #411: actual operation guide and finite prediction overlay; historical task/control fixtures stay unchanged.
+  [
+    "dist/learning/phase5/b24-view.js",
+    [
+      "7781da0fe9047f0a6324b6d7035c3edcec43d82a3b8829a1af628a4e6c5919ef",
+      "de08a146049e9ed8a13f4b229b06a6a9e0a571e9e90f8aefc119bf79f3a909ee"
+    ]
+  ],
   [
     "dist/learning/phase5/b37-view.js",
     [
