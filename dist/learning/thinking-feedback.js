@@ -1799,7 +1799,23 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.resets.length)detail.push(`你按过 ${proof.resets.length} 次重新摆；之前的事件仍保留，当前分组按最后留下的物品位置核对。`);
     return {title:'这次作品中的思考线索',
       observation:`这次的 ${proof.total} 颗物品最终分成 ${proof.partitions} 组，每组 ${proof.each} 颗。你当前选中了 ${proof.selectedGroups.length} 组，包含 ${proof.selectedTotal} 颗；未选中的还有 ${proof.unselectedTotal} 颗。每颗物品只有一个位置；每次分放后，各组里的物品加上尚未分放的物品，总量保持一致。`,
-      connection:'如果整体的物品变多，仍取相同的分数，取出的颗数会怎样变化？试着用组数和物品数分别解释。',
+      // These native source positions are already verified by portionGroupsBinding.
+      // Match the reflection to their actual mathematical goals, not just the shared widget.
+      connection:({
+        'halfpaper:0':'如果8颗分成3颗和5颗两组，为什么都不能叫整个的一半？怎样分才一样多？',
+        'quarterpaper:1':'12颗平均分4组和每4颗装一组，有什么不同？哪一种分法的一组是整个的四分之一？',
+        'setfractions:0':'10÷2与1/2×10为什么都能表示取一半？算式里的2和图上的两组怎样对应？',
+        'setfractions:2':'15的三分之一与10的二分之一都是5颗。为什么分数不同，取出的颗数却可以一样多？',
+        'unitsets:0':'为什么一组是整个的四分之一，而不只是任意3颗？另外三组和这一组合起来是多少颗？',
+        'unitsets:1':'同样是12颗分四等份，取一份和取三份有什么不同？为什么取三份的颗数是一份的3倍？',
+        'unitsets:2':'按组数写成1/4，按颗数写成3/12，为什么是同一个分数？分母为什么不是没选中的9颗？',
+        'unitsets:3':'12颗取四分之三是9颗，20颗取四分之三是15颗。为什么分数相同，取出的颗数不同？',
+        'nonunitamount:0':'20÷5求出的4表示什么？为什么还要把3个这样的份接起来，才是20的3/5？',
+        'nonunitamount:1':'18÷3×2中的3和2分别对应图上的什么？怎样用每份6颗解释最后的12颗？',
+        'nonunitamount:2':'24÷8只找到了哪一份？3份八分之一为什么是3×3颗，而不是3颗？',
+        'precise38:0':'三份四分之一和四分之三为什么是同一个量？请用全部四组和选中的三组说明。',
+        'multiShape38:2':'20的一半是10颗。为什么3/5比1/2大，所以取出的12颗应该比10颗多？'
+      })[context.sessionId+':'+context.index]||'为什么选中的组数与全部组数的比，等于选中的颗数与全部颗数的比？',
       detail,method:null};
   }
   if(task?.type==='x-estimatecheck'){

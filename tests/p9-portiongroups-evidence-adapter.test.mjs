@@ -326,6 +326,26 @@ test('feedback names the observed whole, selected groups and selected objects wi
   assert.ok(detail.includes(`整体都是全部 ${c.total} 颗物品`));
   assert.match(detail,/不能只把未选中的物品当作整体/);
   assert.match(detail,/没有自动评价自由解释、独立计算步骤或长期掌握/);
+  const reflectionMarkers={
+   'halfpaper:0':['3颗和5颗','一半'],
+   'quarterpaper:1':['平均分4组','每4颗装一组'],
+   'setfractions:0':['10÷2','1/2×10'],
+   'setfractions:2':['15的三分之一','10的二分之一'],
+   'unitsets:0':['四分之一','任意3颗'],
+   'unitsets:1':['取一份和取三份','3倍'],
+   'unitsets:2':['1/4','3/12','没选中的9颗'],
+   'unitsets:3':['12颗','20颗','分数相同'],
+   'nonunitamount:0':['20÷5','20的3/5'],
+   'nonunitamount:1':['18÷3×2','每份6颗'],
+   'nonunitamount:2':['24÷8','3份八分之一'],
+   'precise38:0':['三份四分之一','四分之三'],
+   'multiShape38:2':['一半是10颗','3/5比1/2大']
+  };
+  const markers=reflectionMarkers[c.id+':'+c.index];assert.ok(markers);
+  assert.equal(Object.keys(reflectionMarkers).length,cases.length);
+  for(const marker of markers)assert.ok(feedback.connection.includes(marker),c.id+':'+c.index+' '+marker);
+  assert.equal(thinkingFeedback(task,model,record,{...c,index:999}),null);
+  assert.deepEqual(record.attempts,[{value:JSON.parse(before)}]);
   assert.equal(proof.selectedTotal+proof.unselectedTotal,c.total);assert.equal(JSON.stringify(model),before);
   const edited=structuredClone(model);edited.answer=String(c.answer+1);
   assert.equal(thinkingFeedback(task,edited,record,c),null);
