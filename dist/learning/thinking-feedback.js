@@ -630,6 +630,25 @@ const FDP_RATIO_CORE_REFLECTIONS=Object.freeze({
   "ratioNotation37:1": "把0.5:1.5的两项同时乘2，为什么得到1:3而对应关系不变？如果只把前项乘2，还能保持原来的比吗？",
   "ratioNotation37:2": "1/2与3/4都乘4后，前项和后项各是多少？为什么得到2:3，且2和3没有大于1的公因数？"
 });
+// #378: exact native core division positions, after source/replay gates.
+const DIVISION_CORE_REFLECTIONS=Object.freeze({
+  "divide16:0": "3648÷16从千位开始，3个千分不到1份时怎样换成百？最后余数为0说明什么？怎样用228乘回除数核对总量？",
+  "divide16:1": "商240的个位为什么要留下0？最后余数为0时，怎样用240乘回除数核对4080？",
+  "divide16:2": "5米平均分给16人，把余量换成更小的单位时，商的每一位表示什么？为什么最后余数为0说明结果精确？",
+  "longdivide:0": "4752÷13得到365余7；把这7继续平均分给13份，每份是多少？为什么要加在整数商365上，而不是写成365.7？",
+  "longdivide:1": "80人坐每辆15座的车，余量也要安排。5辆能坐多少人？怎样用少一份的容量和当前容量说明6辆才够？",
+  "longdivide:2": "34米绳每段5米，只留下完整份。为什么不能把余量当作另一整份？怎样用6×5加上剩下的长度核对原长？",
+  "roundanswers:0": "59÷16逐位记到百分位，题目要求保留到哪里？怎样用百分位的8判断近似值，为什么3.7不是精确值？",
+  "roundanswers:1": "10元平均分3份，题目要求保留到哪里？千分位上的3怎样决定近似值？为什么3.33元不是精确值？",
+  "roundanswers:2": "80÷15的整数商是5，余量也要安排。为什么不能按最接近的整数来选车数？怎样用少一份的容量和当前容量核对？",
+  "roundanswers:3": "34÷5=6.8，题目只留下完整份。为什么不能把余量当作另一整份？0.8段对应多少米？",
+  "estimatecheck:3": "估得80÷15接近5，余量也要安排。为什么估得接近不能保证每人有座？怎样用少一份的容量和6辆的容量核对？"
+});
+const divisionCoreReflection=(context,fallback)=>{
+  const key=context.sessionId+':'+context.index;
+  return Object.hasOwn(DIVISION_CORE_REFLECTIONS,key)?DIVISION_CORE_REFLECTIONS[key]:fallback;
+};
+
 const fdpRatioCoreReflection=(context,fallback)=>{
   const key=context.sessionId+':'+context.index;
   return Object.hasOwn(FDP_RATIO_CORE_REFLECTIONS,key)?FDP_RATIO_CORE_REFLECTIONS[key]:fallback;
@@ -1878,7 +1897,7 @@ export function thinkingFeedback(task,model,record,context={}){
     if(proof.resets.length)detail.push(`历史保留了 ${proof.resets.length} 次重新做；上面的逐位步骤对应最近一轮。`);
     return {title:'这次作品中的思考线索',
       observation:`你为 ${proof.dividend} ÷ ${proof.divisor} 逐位填写了商、乘回量和余数。当前商的逐位记录为 ${proof.calculated.written}${proof.steps.some(s=>s.quotientDigit===0)?'，其中的0也保留在相应数位':''}。每一步的单位和数量关系已核对。`,
-      connection:proof.answer.role==='up'?
+      connection:divisionCoreReflection(context,proof.answer.role==='up'?
         '本题的余量也要安排，为什么整数商还不够？怎样用少一份的容量和当前容量核对？':
         proof.answer.role==='down'?
         '本题只留下完整份，为什么不能把余量当作另一整份？怎样核对当前完整份和剩余量？':
@@ -1890,7 +1909,7 @@ export function thinkingFeedback(task,model,record,context={}){
         '逐位记录到哪里，题目要求保留到哪里？怎样用下一位和仍有的余量判断近似值，而不把它当作精确值？':
         proof.remainingOriginal===0?
         '最后余数为0说明什么？怎样用整数商乘回除数，核对原来的总量？':
-        '整数商与余数分别表示什么？为什么余数必须小于除数，怎样用商乘除数再加余数核对原量？',detail,method:null};
+        '整数商与余数分别表示什么？为什么余数必须小于除数，怎样用商乘除数再加余数核对原量？'),detail,method:null};
   }
   if(task?.type==='x-fractioncase'){
     const source=fractionCaseBinding(task,context);if(!source)return null;
