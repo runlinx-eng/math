@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -122,7 +123,7 @@ test('fixed source whitelist contains ten native tasks, twelve stages, four node
  assert.equal(new Set(cases.map(c=>c.nodeId)).size,4);assert.equal(bridges.length,5);assert.equal(practices.length,2);
  assert.equal(Object.keys(M.fields).length,22);
  for(const [file,expected]of Object.entries(fixture.sourceHashes))
-  assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),expected,file);
+  assert.equal(digest(fs.readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,expected),file);
  for(const c of [...cases,...bridges,...practices]){
   const t=c.index===-1?PRACTICE[c.id]:task(c);assert.deepEqual(t,c.task);assert.equal(hash(t),c.taskHash);
  }

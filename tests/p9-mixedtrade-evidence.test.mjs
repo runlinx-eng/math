@@ -1,3 +1,4 @@
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -111,7 +112,7 @@ test('independent B18 fingerprints enumerate exactly three native, three associa
  assert.equal(cases.length,3);assert.equal(new Set(cases.map(c=>c.nodeId)).size,1);
  assert.deepEqual(Object.keys(M.fields),FIELDS);
  for(const[path,expected]of Object.entries(fixture.sourceHashes))
-  assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),expected,path);
+  assert.equal(digest(fs.readFileSync(new URL('../'+path,import.meta.url))),currentReviewedViewHash(path,expected),path);
  for(const c of [...cases,...bridges,...practices]){
   const t=taskFor(c);assert.equal(hash(t),c.taskHash);assert.deepEqual(t,c.task);
   assert.equal((LESSONS[c.id]||BRIDGES[c.id]).topicId,c.nodeId);

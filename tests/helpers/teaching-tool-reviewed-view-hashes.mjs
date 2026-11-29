@@ -5,6 +5,10 @@
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
   [
+    "dist/learning/phase5/b14-view.js",
+    ["964a738353548589afa95ce39eeac6b03a2e07e925b25362f567b481b273b007", "d185ecb0261618ea54249d61a87a985cb2c33f87d7983bca06842c2804b2c3d6"]
+  ],
+  [
     "dist/learning/phase5/b16-view.js",
     [
       "2f319e0c77dcbd612cbbb71e21b728fad5e9dc7c257cbd94a6808c7ec4f459e7",
@@ -17,6 +21,11 @@ const changes=new Map([
       "7ae3320116fc5d75cc4d576794c207d1d1ea54b490f46f406403d21b1e0c5d27",
       "cd331d225358aa617bddd1490532a56f5fe3a52631d8e129e94d0dcc6f6021e4"
     ]
+  ],
+  // #378: B18 original-amount strips and submitted count comparison; original evidence sources remain pinned.
+  [
+    "dist/learning/phase5/b18-view.js",
+    ["65b37faa851efc0d2f1b50a4f928b73a3be9aadda5fa29659c5e13475987fff9","0bf348282b7dc61229653e585e7cf167554e4aef72772e734767e2f708f72cc5"]
   ],
   // PR #411: actual operation guide and finite prediction overlay; historical task/control fixtures stay unchanged.
   [

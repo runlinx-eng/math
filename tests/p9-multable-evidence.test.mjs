@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
 import fixture from './fixtures/p9-multable-cases.cjs';
 import * as M from '../dist/learning/phase5/b14-model.js';
 import * as V from '../dist/learning/phase5/b14-view.js';
@@ -41,7 +42,7 @@ const oldOnly=(t,m)=>{assert.equal(M.valid(t,m),true);assert.equal(M.inspect(t,m
 const retryTags=a=>{const host={innerHTML:''};renderP3Flow(host,{atlas,id:a.id,record:a});return [...host.innerHTML.matchAll(/<button\b[^>]*>/g)].map(x=>x[0]).filter(x=>attrs(x)['data-do']==='p3-retry');};
 
 test('all current original positions, complete fingerprints and seventeen source file hashes are fixed',()=>{
- for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file);
+ for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
  assert.equal(Object.keys(fixture.sourceHashes).length,17);
  for(const c of [...fixture.cases,...fixture.excluded,...fixture.associated,...fixture.practice]){assert.deepEqual(at(c),c.task);assert.equal(hash(at(c)),c.taskHash);}
  const native=Object.keys(LESSONS).flatMap(id=>sessionTasks(id).flatMap((t,index)=>t.type==='x-multable'?[id+':'+index]:[]));

@@ -105,6 +105,13 @@ if(require.main===module)(async()=>{
      else{const s=after.board.steps.at(-1);ok(after.board.steps.length===before.board.steps.length+1&&s.used===s.q*task.d&&s.used+s.r===s.current&&s.r>=0&&s.r<task.d,
       activeLabel+' entered quotient product and remainder conserve this place');}
     }
+    if(['b14-method','b14-bring','b14-div-step','b14-reset'].includes(name)){
+     const records=await page.locator('#extra-visual [data-b14-div-record]').allTextContents();
+     ok(records.length===after.board.steps.length,activeLabel+' displayed rows match confirmed steps only');
+     ok(after.board.steps.every((s,i)=>records[i].includes(s.q+'×'+task.d+'='+s.used+'；'+s.current+'−'+s.used+'='+s.r)),activeLabel+' actual DOM product and subtraction records match the saved operation');
+     const stage=!after.board.method?'method':after.board.steps.length===F.divDigits(task).length?'complete':after.board.ready?'working':'bring';
+     ok(await page.locator('#extra-visual [data-b14-div-stage]').getAttribute('data-b14-div-stage')===stage,activeLabel+' actual DOM distinguishes pending and committed work');
+    }
     if(name==='b14-container'){
      const requested=before.board.containers+Number(data.value),expected=requested>200?before.board.containers:requested;
      ok(after.board.containers===expected,activeLabel+' this enabled container request follows the original 200-container limit');
