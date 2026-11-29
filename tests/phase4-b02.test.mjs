@@ -27,3 +27,28 @@ test('net views share stable face identity and follow prediction, not the known 
  n.pair=foldedNet(n.cells).opposite[0];act(good,n,'fold',{});n.counts={faces:6,edges:12,vertices:8};
  assert.ok(inspect(good,n).correct);assert.ok(valid(good,JSON.parse(JSON.stringify(n))));
 });
+
+import {TASKS as B27_TASKS} from '../dist/learning/phase5/b27.js';
+import {render as recordRender} from '../dist/learning/phase4/b02-view.js';
+test('#378 eight core net, solid and capacity positions distinguish current construction from prior attempts',()=>{
+ const cases=[...TASKS.nets,B27_TASKS.foldprism[0],B27_TASKS.foldprism[2],...TASKS.capacity];assert.equal(cases.length,8);
+ for(const t of cases){
+  const m=initial(t),done=example(t),check=()=>{const raw=JSON.stringify(m),h=recordRender(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-b02-geometry-record/);assert.match(h,/不是整题检查结果/);return h;};
+  const a=(name,data={})=>{act(t,m,name,data);check();assert.ok(valid(t,m),t.prompt);};check();
+  if(t.type==='x-net'){
+   if(!t.preset)for(const [col,row]of done.cells)a('net-cell',{col,row});
+   a('fold');assert.equal(m.runs.length,0);
+   a('guess',{value:String(!done.guess)});m.pair=[...done.pair];a('fold');assert.equal(m.fold,100);assert.match(check(),/已提交 1 次试折/);assert.equal(inspect(t,m).correct,false);
+   a('unfold');assert.match(check(),/当前摊开/);a('guess',{value:String(done.guess)});m.pair=[...done.pair];a('fold');m.counts={...done.counts};m.reason=done.reason;assert.ok(inspect(t,m).correct);
+   a('unfold');assert.equal(inspect(t,m).correct,false);
+   if(!t.preset){const [col,row]=m.cells[0];a('net-cell',{col,row});assert.match(check(),/上次试折不代表当前纸片/);}
+  }else if(t.type==='x-solid'){
+   for(const value of ['faces','edges','vertices']){a('solid-mode',{value});for(const index of done.marks[value])a('solid-mark',{index});m.counts[value]=done.counts[value];}
+   assert.ok(inspect(t,m).correct);a('solid-mark',{index:0});assert.equal(inspect(t,m).correct,false);
+  }else{
+   assert.match(check(),/还没有留下估计/);a('pour',{delta:1});assert.equal(m.poured,0);m.guess=1;a('estimate');while(m.poured<done.poured)a('pour',{delta:1});assert.ok(check().includes('当前水量 '+m.poured+' mL'));m.total=done.total;m.contents=done.contents;assert.ok(inspect(t,m).correct);
+   a('pour',{delta:-1});assert.match(check(),/当前没有装满/);assert.equal(inspect(t,m).correct,false);
+  }
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m))));assert.equal(recordRender(t,JSON.parse(JSON.stringify(m))),recordRender(t,m));
+ }
+});

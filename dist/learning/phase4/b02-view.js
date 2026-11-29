@@ -27,6 +27,30 @@ function netPaper(t,m){
   return button('net-cell',face,`data-col="${x}" data-row="${y}" ${t.preset||frozen?'disabled':''} class="${j>=0?'on':''}" aria-label="${face?'纸片 '+face+'，':''}位置 ${x},${y}" ${attrs}`);
  }).join('')}</div><p class="x-net-count">已选 ${m.cells.length}/6 片</p></section>`;
 }
+// Report the student's actual paper and observation states; do not reveal net validity.
+function geometryRecord(t,m){
+ const rows=[];
+ if(t.type==='x-net'){
+  const last=m.runs.at(-1),samePaper=last&&JSON.stringify(last.cells)===JSON.stringify(m.cells);
+  const pair=r=>r.pair.every(i=>i!==null&&i<r.cells.length)?r.pair.map(i=>String.fromCharCode(65+i)).join('、'):'尚未选齐';
+  rows.push('当前有 '+m.cells.length+' 张纸片；已提交 '+m.runs.length+' 次试折。');
+  if(last){
+   rows.push('上次提交：猜'+(last.guess?'能合成':'不能合成')+'；相对面猜想 '+pair(last)+'。');
+   if(!samePaper)rows.push('纸片已修改，上次试折不代表当前纸片。');
+  }
+  rows.push(!m.fold?'当前摊开；可重新留下猜想再试。':samePaper?'当前折合位置 '+m.fold+'%；继续观察同一张纸。':'当前仅为折合预览。');
+ }
+ if(t.type==='x-solid')rows.push('实际标记：'+Object.entries(names).map(([k,l])=>l+' '+m.marks[k].length+' 处').join('；')+'。转动看背面；不要把同一处重复计数。');
+ if(t.type==='x-capacity'){
+  if(m.prediction===null)rows.push('还没有留下估计，先估再倒水。');
+  else{
+   rows.push('已留下的估计：'+m.prediction+' mL；当前水量 '+m.poured+' mL。');
+   rows.push(m.poured===t.capacity?'当前已经倒满；现在的水量也是这个模拟容器的容量。':'当前没有装满；装水多少不等于能装满多少。');
+   if(t.reference)rows.push('与旁边标准瓶比较时，两边使用同样的 mL 刻度。');
+  }
+ }
+ return rows.length?'<div class="note-line" data-b02-geometry-record>'+rows.map(v=>'<p>'+esc(v)+'</p>').join('')+'<p>这是操作记录，不是整题检查结果。</p></div>':'';
+}
 function netQuestions(t,m){
  const frozen=m.fold>0,validRun=m.runs.at(-1)&&JSON.stringify(m.runs.at(-1).cells)===JSON.stringify(m.cells);
  const options=m.cells.map((_,i)=>[i,String.fromCharCode(65+i)]);
@@ -35,9 +59,10 @@ function netQuestions(t,m){
  // original fields reachable, even on the "cannot fold" branch.
  const pairBody=`<div class="x-fields">${pairFields}</div>`;
  const pair=m.guess===true?`<div data-net-pair-primary><p>你猜能合成：哪两面会相对？</p>${pairBody}</div>`:`<details class="x-net-pair-optional" data-net-pair-optional><summary>相对面预测（猜能合成时使用）</summary>${pairBody}</details>`;
- return `<div class="x-net-questions"><p class="x-net-step">先判断，再试折</p><div class="choice-line">${button('guess','能合成',`data-value="true" aria-pressed="${m.guess===true}" ${frozen?'disabled':''}`)}${button('guess','不能合成',`data-value="false" aria-pressed="${m.guess===false}" ${frozen?'disabled':''}`)}</div>${pair}${input('why','先说说为什么（可选）',m.why)}<div class="choice-line">${button('fold','试着合起来',m.guess===null||m.cells.length!==6||frozen?'disabled':'')}${button('unfold','摊开重试')}${button('turn-extra','↻ 转一转')}</div>${range('fold','展开到合拢',m.fold,0,100,1,!validRun)}${m.runs.length&&m.fold===100?`<div class="x-fields">${foldedNet(m.cells).valid?Object.entries(names).map(([k,l])=>number('counts.'+k,l+'有几处',m.counts[k])).join(''):select('reason','哪里对不上',m.reason,[['overlap','有两面落到同一处'],['few','只有五张纸'],['six','只要六张就一定行']])}</div>`:''}</div>`;
+ return `<div class="x-net-questions"><p class="x-net-step">先判断，再试折</p><div class="choice-line">${button('guess','能合成',`data-value="true" aria-pressed="${m.guess===true}" ${frozen?'disabled':''}`)}${button('guess','不能合成',`data-value="false" aria-pressed="${m.guess===false}" ${frozen?'disabled':''}`)}</div>${pair}${input('why','先说说为什么（可选）',m.why)}<div class="choice-line">${button('fold','试着合起来',m.guess===null||m.cells.length!==6||frozen?'disabled':'')}${button('unfold','摊开重试')}${button('turn-extra','↻ 转一转')}</div>${range('fold','展开到合拢',m.fold,0,100,1,!validRun)}${m.runs.length&&m.fold===100?`<div class="x-fields">${foldedNet(m.cells).valid?Object.entries(names).map(([k,l])=>number('counts.'+k,l+'有几处',m.counts[k])).join(''):select('reason','哪里对不上',m.reason,[['overlap','有两面落到同一处'],['few','只有五张纸'],['six','只要六张就一定行']])}</div>`:''}${geometryRecord(t,m)}</div>`;
 }
-export function controls(t,m){switch(t.type){
+export function controls(t,m){return geometryControls(t,m)+(t.type==='x-net'?'':geometryRecord(t,m));}
+function geometryControls(t,m){switch(t.type){
  case'x-floor':return `${t.draw?range('w','板有多宽',m.w,1,10)+range('h','板有多高',m.h,1,10):''}${t.partition?range('cols','每行分几格',m.cols,1,10)+range('rows','分成几行',m.rows,1,10):''}<div class="choice-line">${button('row','＋ 铺下一排')}${button('clear-tiles','拿走方片')}</div><div class="x-fields">${t.factors||t.partition?number('rowsWritten','共有几行',m.rowsWritten)+number('columnsWritten','每行几格',m.columnsWritten):''}${number('total','一共铺了多少',m.total)}${unit(m)}${t.compare?select('comparison','和 14 平方厘米相比',m.comparison,[['more','更大'],['less','更小'],['equal','一样大']]):''}</div>`;
  case'x-rectangle':return `${t.draw?`<div class="x-fields">${range('w','长',m.w,1,12,1,!!t.fixedW)}${range('h','宽',m.h,1,12)}</div>`:''}<div class="x-fields">${number('total','铺地面积',m.total)}${unit(m)}${t.perimeter?number('perimeter','围边长度',m.perimeter)+select('borderUnit','围边单位',m.borderUnit,['cm','m','cm²','m²']):''}</div>`;
  case'x-pond':return `<div class="x-fields">${number('total','估计面积',m.total)}${unit(m,['cm²','cm'])}</div>`;

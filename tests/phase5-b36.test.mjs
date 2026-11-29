@@ -31,3 +31,20 @@ test('approximate roots allow reasonable estimates but reject wrong signs',()=>{
 test('rise and run are measured in axis units and both points must be selected',()=>{const t=TASKS.plot36[2],m=M.example(t);assert.deepEqual(m.answers,['8','4','2']);assert.ok(M.inspect(t,m).correct);act(t,m,'select',0);assert.equal(M.inspect(t,m).correct,false);});
 test('altering reconstructed graph state fails replay validation',()=>{const t=TASKS.quadratic36[0],m=M.example(t);m.board.points[0][1]=999;assert.equal(M.valid(t,m),false);});
 test('structured completion does not assess proof or free explanation',()=>{const t=TASKS.quadratic36[0],e=M.inspect(t,M.example(t)).evidence;assert.equal(e.freeExplanationAssessed,false);assert.equal(e.generalProofAssessed,false);assert.equal(e.generalMasteryAssessed,false);});
+
+import {TASKS as B37_CORE_TASKS} from '../dist/learning/phase5/b37.js';
+test('#378 four core formula and live graph positions retain actual trials and saved parameter views',()=>{
+ const cases=[...TASKS.formula36,B37_CORE_TASKS.proportionGraph37[1]];assert.equal(cases.length,4);
+ for(const t of cases){
+  const m=M.initial(t),check=()=>{const raw=JSON.stringify(m),h=visual(t,m);assert.equal(JSON.stringify(m),raw);assert.match(h,/data-f36-formula-record/);assert.match(h,/不是整题检查结果/);return h;};check();
+  if(t.type==='x-f36-live')assert.match(check(),/当前参数尚未留下记录/);
+  else{m.value='0';act(t,m,'trial');assert.match(check(),/第一次填写：0/);assert.match(check(),/待订正/);}
+  for(const step of M.solveSteps(t)){
+   if(step.field){if(step.field.startsWith('answers.'))m.answers[+step.field.split('.')[1]]=step.value;else m[step.field]=step.value;M.field(t,m,step.field);}else M.act(t,m,step.action,step.data);check();
+  }
+  assert.ok(M.inspect(t,m).correct,t.prompt);
+  if(t.type==='x-f36-live'){assert.match(check(),/当前参数已经留下记录/);const n=m.board.views.length;act(t,m,'save');assert.equal(m.board.views.length,n);act(t,m,'change','m,1');assert.match(check(),/当前参数尚未留下记录/);}
+  else{m.value='999';M.field(t,m,'value');assert.match(check(),/当前条件或填写有变化/);assert.equal(M.inspect(t,m).correct,false);}
+  assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+ }
+});
