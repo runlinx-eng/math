@@ -16,3 +16,30 @@ test('error intervals include the lower tie and exclude upper tie; both endpoint
 test('Roman canonical combinations and Chinese myriad grouping preserve zero positions',()=>{assert.equal(roman(1999),'MCMXCIX');assert.equal(roman(2024),'MMXXIV');assert.equal(romanValue('XLIV'),44);assert.equal(roman(0),'');assert.equal(roman(4000),'');assert.equal(chinese(403072),'四十万三千零七十二');assert.equal(chinese(4302561),'四百三十万二千五百六十一');assert.equal(chinese(10000001),'');const t=TASKS.romanyears[2],m=example(t);m.roman='IIII';assert.equal(inspect(t,m).correct,false);const r=TASKS.romanyears[0],n=example(r);n.cuts=[];assert.equal(inspect(r,n).correct,false);});
 test('malformed imported arrays, forged shift history and overlarge inputs cannot become evidence',()=>{for(const tasks of Object.values(TASKS))for(const t of tasks){const m=example(t);if(m.rows)m.rows[0][0]=100;if(m.trace)m.trace.push(1);if(m.steps)m.steps[0].mark=1001;if(m.trials)m.trials.push({value:'bad',inside:true});if(m.roman)m.roman+='Z';assert.equal(valid(t,m),false,t.prompt);} });
 test('valid Chinese two-thousand variants are accepted without accepting a missing zero',()=>{const t=TASKS.millionwords[0],m=example(t);m.words[0]='四百三十万两千五百六十一';assert.ok(inspect(t,m).correct);const a=TASKS.sixdigits[0],n=example(a);n.words[0]='四十万三千七十二';assert.equal(inspect(a,n).correct,false);});
+
+import {TASKS as WIDE14} from '../dist/learning/phase5/b14.js';
+import {visual as wideVisual} from '../dist/learning/phase5/b08-view.js';
+import {rowValue} from '../dist/learning/phase5/b08-model.js';
+test('15 stage-3 place-value positions reflect real current tokens and reversible shifts, not edited answers',()=>{
+ const targets=[[TASKS,'decimalscale',[0,1,2]],[TASKS,'decimalplaces',[0,1,2]],[TASKS,'decimalwords',[0,2]],[WIDE14,'shifttens',[0,1,2,3]],[WIDE14,'shiftfine',[0,1,2]]];
+ let count=0;for(const [bank,id,indices] of targets)for(const i of indices){
+  const t=bank[id][i],m=initial(t),key=id+':'+i;
+  const render=()=>{const before=structuredClone(m),s=wideVisual(t,m);assert.deepEqual(m,before,key);return s;};
+  if(t.type==='x-wideboard'){
+   assert.equal(t.mode,'build');assert.match(render(),/还没有摆筹码/);
+   act(t,m,'wide-add',{index:0,delta:1});assert.ok(render().includes('已摆 1 枚筹码'));
+   assert.ok(render().includes('现在表示 '+decimal(rowValue(m.rows[m.active],columns(t)))));
+   m.answers[0]='999';assert.match(render(),/不是检查结果/);
+   act(t,m,'wide-add',{index:0,delta:-1});assert.match(render(),/还没有摆筹码/);
+  }else{
+   assert.equal(t.type,'x-wideshift');
+   act(t,m,'wide-move',{delta:1});assert.equal(m.trace.length,0);assert.doesNotMatch(render(),/data-b8-shift-record/);
+   m.guess='bad';act(t,m,'wide-predict');assert.equal(m.committed,null);m.guess='0';act(t,m,'wide-predict');
+   const d=Math.sign(t.step);act(t,m,'wide-move',{delta:d});assert.equal(m.trace.length,1,key);
+   assert.match(render(),/data-b8-shift-record/);assert.ok(render().includes(decimal(shifted(t.start,m.shift))));
+   act(t,m,'wide-move',{delta:-d});assert.match(render(),/回到原位/);assert.equal(m.shift,0);
+  }
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m))),key);assert.ok(inspect(t,example(t)).correct,key);count++;
+ }
+ assert.equal(count,15);
+});
