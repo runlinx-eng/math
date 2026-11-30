@@ -93,6 +93,11 @@ function decimalEstimateCorrection(task,model){
  return null;
 }
 export function correctionGuidance({task,model,checked,sessionId,index}={}){
+ // #378 Mac screenshot: a typed letter is not an accepted multiplication sign.
+ // Explain the input syntax after the failed Check, without translating the
+ // saved answer or relaxing the original fraction inspector.
+ if(checked?.status==='revise'&&sessionId==='sharesmallpart'&&index===0&&task?.type==='x-fracshare'&&task.n===1&&task.d===3&&task.people===4&&/\d\s*[xX]\s*\d/.test(String(model?.equation??'')))
+  return {title:'先核对乘号写法',observation:'等式中用了字母 X 或 x；这个输入栏不能把它识别为乘号。',action:'把字母改成乘号 ×，或用键盘上的 *，保留自己写的数量和等号，再检查。',method:'这是输入格式提示，还需要按原题检查分配与数量关系。'};
  if(checked?.status==='revise'&&sessionId==='decimalsum'&&index===0&&task?.type==='x-estimatecheck'&&task.op==='+'&&task.a===345&&task.b===278&&task.scale===100)return decimalEstimateCorrection(task,model);
  if(checked?.status!=='revise'||task?.type!=='grid'||!Array.isArray(model?.selected))return null;
  const whole=100,selected=model.selected.length,target=task.n+'/'+task.d,
