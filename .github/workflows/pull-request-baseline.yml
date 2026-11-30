@@ -635,6 +635,14 @@ jobs:
           name: targeted-result-${{ matrix.id }}-attempt-${{ github.run_attempt }}
           path: verification/targeted-results/*.json
           if-no-files-found: error
+      - name: Preserve stage-3 extension risk browser evidence
+        if: ${{ always() && matrix.script == 'tests/stage3-extension-risk-browser.cjs' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage3-extension-risk-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: verification/stage3-extension-risk/
+          if-no-files-found: error
+          retention-days: 7
       # #378: retain exact inventory, candidate and replay evidence for the shared teaching-tool audit.
       - name: Preserve teaching-tool contract evidence
         if: ${{ success() && matrix.script == 'tests/teaching-tool-production-browser.cjs' }}
