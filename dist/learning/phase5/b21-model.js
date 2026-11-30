@@ -88,8 +88,8 @@ function statBriefCheckHint(t,m){
  if(p.unit!==t.unit)return '先核对「使用的单位」是否与原记录一致。修改后重新生成摘要。';
  if(!(t.allowedPairs||[t.pair]).includes(p.pair))return '先选择适合这份记录的统计量，再重新生成摘要。';
  const s=stats(t.values),medianPair=p.pair==='median',centerName=medianPair?'中位数':'平均数',spreadName=medianPair?'四分位距（IQR）':'平均绝对离差（MAD）';
- if(!near(p.center,medianPair?s.median:s.mean))return (p.center.trim()===''?'请填写':'请核对')+'「'+centerName+'」；对照上面的原记录和计算方法，重新生成摘要。';
- if(!near(p.spread,medianPair?s.iqr:s.mad))return (p.spread.trim()===''?'请填写':'请核对')+'「'+spreadName+'」；'+(medianPair?'先求下四分位数 Q1 和上四分位数 Q3，再算 Q3 − Q1。':'求每份记录到平均数的绝对差，再把所有绝对差取平均。')+'修改后重新生成摘要。';
+ if(!near(p.center,medianPair?s.median:s.mean))return (p.center.trim()===''?'请填写':'请核对')+'「'+centerName+'」；可展开「查看本组统计量参考值（可选）」核对，再重新生成摘要。';
+ if(!near(p.spread,medianPair?s.iqr:s.mad))return (p.spread.trim()===''?'请填写':'请核对')+'「'+spreadName+'」；'+'可展开「查看本组统计量参考值（可选）」核对'+(medianPair?'四分位距':'平均绝对离差')+'，需要时查阅计算方法。修改后重新生成摘要。';
  return '交代几份、量了什么、怎么量和单位，再核对所选的中心位置与离散程度统计量，以及结论适用的范围。';
 }
 export function inspect(t,m){const b=m.board;let ok=false,hint='让操作、原记录和这次结论互相对得上。';

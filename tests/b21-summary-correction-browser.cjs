@@ -88,18 +88,38 @@ async function run(){
     same(await summary.locator('[data-b21-quartile-group="下半组"] [data-b21-middle]').count(),2,tag+' two lower middle candidates');
     same(await summary.locator('[data-b21-quartile-group="整体中间"] [data-b21-middle]').count(),1,tag+' overall middle separate');
     same(await summary.locator('[data-b21-quartile-group="上半组"] [data-b21-middle]').count(),2,tag+' two upper middle candidates');
-    mark(await summary.locator('[data-b21-quartile-ruler]').isVisible(),tag+' quartile distance visual visible');
+    const reference=summary.locator('[data-b21-stat-reference]'),medianGuide=summary.locator('[data-b21-method-view="median"]'),meanGuide=summary.locator('[data-b21-method-view="mean"]');
+    mark(!await reference.evaluate(el=>el.open),tag+' reference collapsed by default');
+    mark(!await medianGuide.evaluate(el=>el.open),tag+' calculation collapsed by default');
+    mark(!await summary.locator('[data-b21-quartile-ruler]').isVisible(),tag+' detailed ruler not on main path');
+    await reference.locator('summary').click();
+    mark(await reference.locator('table').isVisible(),tag+' reference accessible on request');
+    mark((await reference.innerText()).includes('不是你已填写或独立计算的结果'),tag+' reference source clearly distinguished');
+    const expectedStats=b21.stats(task.values);
+    for(const value of [expectedStats.median,expectedStats.iqr,expectedStats.mean,expectedStats.mad]){
+     mark((await reference.innerText()).includes(String(Math.round(value*1e8)/1e8)+' '+task.unit),tag+' reference matches actual statistics');
+    }
+    await shot(tag+'-reference');
+    await reference.locator('summary').click();
     same(await spread.inputValue(),'',tag+' original answer not prefilled');
     await field('pair','mean');
-    mark(await summary.locator('[data-b21-method-view="mean"]').isVisible(),tag+' mean guide selected');
+    mark(await meanGuide.isVisible(),tag+' mean guide selected');
+    mark(!await meanGuide.evaluate(el=>el.open),tag+' mean calculation also collapsed by default');
+    await meanGuide.locator('summary').click();
+    mark(await meanGuide.locator('[data-b21-mean-rank]').first().isVisible(),tag+' mean calculation accessible on request');
+    await meanGuide.locator('summary').click();
     mark(await spread.locator('..').getByText('平均绝对离差（MAD）',{exact:true}).isVisible(),tag+' actual mean field label');
     mark(!await summary.locator('[data-b21-method-view="median"]').isVisible(),tag+' other method hidden');
     await field('pair','median');
-    mark(await summary.locator('[data-b21-method-view="median"]').isVisible(),tag+' median guide selected');
+    mark(await medianGuide.isVisible(),tag+' median guide selected');
+    await medianGuide.locator('summary').click();
+    mark(await summary.locator('[data-b21-quartile-ruler]').isVisible(),tag+' quartile distance available on request');
+    await shot(tag+'-quartile-calculation');
+    await medianGuide.locator('summary').click();
     mark(await spread.locator('..').getByText('四分位距（IQR）',{exact:true}).isVisible(),tag+' actual quartile field label');
     await field('pair','');
     same(await spread.inputValue(),'',tag+' switching methods does not fill answer');
-    await shot(tag+'-quartile-calculation');
+    mark(!await medianGuide.evaluate(el=>el.open),tag+' return to compact summary');
    }
    await shot(tag+'-initial');
    await check();
@@ -150,6 +170,10 @@ async function run(){
    same(good.attempts.slice(0,2),wrong.attempts,tag+' both previous attempts retained');
    if(index===0)mark(!inspect(task,good.attempts[2].value).correct,tag+' missing quartile attempt retained');
    mark((await snap()).summary.cases[index].complete,tag+' correct Check completes target');
+   const thought=page.locator('#thinking-feedback');
+   await thought.waitFor({state:'visible'});
+   mark((await thought.innerText()).includes('离散程度统计量'),tag+' formal reflection uses standard terminology');
+   mark(!(await thought.innerText()).includes('散开程度'),tag+' old reflection wording absent');
    await shot(tag+'-correct');
    await page.reload();await wait(id,index);
    const reloaded=await record(row,'correct-reload');

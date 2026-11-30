@@ -46,7 +46,7 @@ export const issue341FeedbackForProof=({adapter,binding},proof,task,model,record
   ];
   if(record.attempts.length>1)detail.push('此前提交的记录保持原样；本次只描述最新一致的完整快照。');
   if(record.support)detail.push('这次学习记录显示曾查看可选提示或反馈。');
-  return {title:'这次作品中的思考线索',observation,connection:binding.question,
+  return {title:'这次作品中的思考线索',observation,connection:adapter.id==='issue341-P081'?'为什么统计摘要不能只写一个平均数？你选择的中心位置与离散程度统计量怎样说明观察到的现象？这份结论能描述哪些记录？':binding.question,
    detail,method:null,proposalStatus:ISSUE341_INTEGRATION_STATUS,
    candidateFamily:adapter.id};
  };

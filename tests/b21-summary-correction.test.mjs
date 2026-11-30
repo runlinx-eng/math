@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TASKS,PRACTICE,BRIDGES} from '../dist/learning/phase5/b21.js';
+import {TASKS,PRACTICE,BRIDGES,LESSONS} from '../dist/learning/phase5/b21.js';
 import * as M from '../dist/learning/phase5/b21-model.js';
 import * as V from '../dist/learning/phase5/b21-view.js';
 import {b06PresentationPrompt} from '../dist/learning/phase5/b06-view.js';
@@ -98,4 +98,23 @@ test('B21 summary names precise measures and supports deriving them from actual 
  }
  assert.equal(b06PresentationPrompt({type:'x-counttrail',recount:true,prompt:'old'}),'先数一次。换个起点或顺序再数，比较两次总数。');
  assert.equal(b06PresentationPrompt({type:'other',prompt:'散开程度'}),'散开程度');
+});
+
+test('summary prioritizes interpretation; reference and calculation are optional and do not alter answers',()=>{
+ for(const t of TASKS.datasummary){
+  const m=M.initial(t),before=structuredClone(m),html=V.render(t,m),s=M.stats(t.values);
+  assert.match(html,/本题要说明为什么选择这组统计量/);
+  assert.match(html,/<details class="b21-card b21-calculation" data-b21-stat-reference>/);
+  assert.match(html,/<details class="b21-card b21-calculation" data-b21-method-view="median">/);
+  assert.match(html,/<details class="b21-card b21-calculation" data-b21-method-view="mean">/);
+  assert.doesNotMatch(html,/<details open[^>]*data-b21-(stat-reference|method-view)/);
+  const ref=html.split('data-b21-stat-reference>')[1].split('</details>')[0];
+  for(const x of [s.median,s.iqr,s.mean,s.mad])assert.ok(ref.includes(String(Math.round(x*1e8)/1e8)+' '+t.unit));
+  assert.match(ref,/不是你已填写或独立计算的结果/);
+  assert.equal(m.center,'');assert.equal(m.spread,'');assert.deepEqual(m,before);
+  assert.equal(M.inspect(t,m).correct,false);
+  assert.equal(M.inspect(t,M.example(t)).correct,true);
+ }
+ assert.match(LESSONS.datasummary.summary,/离差/);
+ assert.doesNotMatch(LESSONS.datasummary.summary,/散开程度/);
 });

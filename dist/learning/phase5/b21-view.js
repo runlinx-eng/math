@@ -26,13 +26,20 @@ function reactionSummaryGuide(t){
  return '<section class="b21-card" data-b21-reaction-guide><b>先看看发生了什么</b><p>想象屏幕亮起信号，25位模拟参与者看见后就按键。每人用同一计时程序记录一次。每个点代表一位参与者的一次反应时间；点越靠右，反应时间越长。</p>'
  +'<p><b>1. 观察全部记录（0～5秒）</b>：哪些点靠在一起，哪一个离其他点很远？</p><div data-b21-reaction-all>'+dots(t.values,null,t.unit,{domain:[0,5],labels:['记录'],ariaLabel:'全部反应时间记录，0至5秒'})+'</div>'
  +'<p><b>2. 放大近处（0.20～0.50秒）</b>：这只是同一批记录的一部分，其他点仍在上面的完整图中；两图刻度不同。大多数反应时间集中在哪里？</p><div data-b21-reaction-near>'+dots(near,null,t.unit,{domain:[.2,.5],labels:['记录'],ariaLabel:'近处局部反应时间记录，0.20至0.50秒，不包括范围外的点'})+'</div>'
- +'<p><b>3. 比一比</b>：最远的点说明什么？能只凭这些时间知道那位参与者为什么反应慢吗？如果把全部时间加起来平均分，远处的点会怎样影响结果？排队中间的位置会不会受同样的影响？</p>'
- +'<p><b>4. 把发现说清楚</b>：点图能帮助我们观察集中与分散，但还不能直接读出精确的离散程度。下面用中位数和四分位距，或平均数和平均绝对离差来计算。先选统计量，再对照原记录和计算图填写摘要。</p></section>';
+ +'<p><b>3. 比一比</b>：最远的点说明什么？能只凭这些时间知道那位参与者为什么反应慢吗？想描述大多数人的反应时间时，平均数和中位数哪一个更容易受这个远值影响？</p>'
+ +'<p><b>4. 把发现说清楚</b>：假如别人没看过这两张图，你怎样说明记录来自哪里、典型反应时间是多少、数据有多分散，以及还有一个特别远的记录？本题重点是选择统计量并表达观察结果；需要具体数值时，可以查阅下方的统计量参考值。</p></section>';
 }
 // Display-only calculation aids. Use the same lower/upper-half convention as five().
 function statBriefField(key,value,medianLabel,meanLabel){
  const label='<span data-b21-stat-label="fallback">'+(key==='center'?'中位数或平均数（按所选统计量）':'四分位距或平均绝对离差（按所选统计量）')+'</span><span data-b21-stat-label="median">'+medianLabel+'</span><span data-b21-stat-label="mean">'+meanLabel+'</span>';
  return f(key,'',value).replace('<label class="field">','<label class="field">'+label).replace(' aria-label=""','');
+}
+// Summary is interpretation of the recorded data, not a second calculation lesson.
+function statBriefReference(t){
+ const s=stats(t.values),value=n=>String(Math.round(n*1e8)/1e8)+' '+t.unit;
+ return '<details class="b21-card b21-calculation" data-b21-stat-reference><summary><b>查看本组统计量参考值（可选）</b></summary><p>系统根据全部'+t.values.length+'份原记录计算，包含远值；这些是供核对的参考值，不是你已填写或独立计算的结果。非整数统计量最多保留八位小数。</p>'
+ +table(['统计量组合','中心位置','离散程度'],[['中位数与四分位距','中位数：'+value(s.median),'四分位距：'+value(s.iqr)],['平均数与平均绝对离差','平均数：'+value(s.mean),'平均绝对离差：'+value(s.mad)]])
+ +'<p>中位数和四分位距侧重数据的中间位置和中间一半；平均数和平均绝对离差考虑全部数据。结合图形判断哪一组更适合表达你的发现。需要了解数值怎样算出时，再展开下面的计算方法。</p></details>';
 }
 function statBriefCalculation(t){
  const ordered=[...t.values].sort((a,b)=>a-b),h=Math.floor(ordered.length/2),odd=ordered.length%2;
@@ -45,12 +52,12 @@ function statBriefCalculation(t){
  let ruler=line(72,69,650,69);
  for(let i=0;i<=6;i++){const value=lo+span*i/6;ruler+=line(x(value),69,x(value),75)+text(x(value),95,fmt(value),'text-anchor="middle"');}
  ruler+=line(x(ss.q1),39,x(ss.q3),39,'class="b21-quartile-distance"')+line(x(ss.q1),34,x(ss.q1),69)+line(x(ss.q3),34,x(ss.q3),69)+text(x(ss.q1),25,'Q1','text-anchor="middle"')+text(x(ss.q3),25,'Q3','text-anchor="middle"')+text(650,117,t.unit,'text-anchor="end"');
- const medianGuide='<details open class="b21-card b21-calculation" data-b21-method-view="median"><summary><b>看排序：中位数与四分位距（IQR）怎么求？</b></summary><p>下方是全部原记录按从小到大排列，单位：'+esc(t.unit)+'。'+(odd?'整体中间一份不重复放入上下半组。':'整体中间在两个值之间，取它们的平均；上下半组各占一半。')+'</p>'
+ const medianGuide='<details class="b21-card b21-calculation" data-b21-method-view="median"><summary><b>查阅计算方法：中位数与四分位距（可选）</b></summary><p>下方是全部原记录按从小到大排列，单位：'+esc(t.unit)+'。'+(odd?'整体中间一份不重复放入上下半组。':'整体中间在两个值之间，取它们的平均；上下半组各占一半。')+'</p>'
  +group('下半组',ordered.slice(0,h),0)
  +(odd?group('整体中间',ordered.slice(h,h+1),h):'<p>整体中位数：第'+h+'位和第'+(h+1)+'位取平均。</p>')
  +group('上半组',ordered.slice(-h),ordered.length-h)
  +'<p>下半组的中位数叫下四分位数 Q1；上半组的中位数叫上四分位数 Q3。分别用框出的原始记录求这两个值。</p><div data-b21-quartile-ruler>'+svg(125,ruler,(local?'局部刻度0.20至0.50秒，仅展示四分位位置；完整记录见排序及上图。':'原记录数轴。')+'Q1到Q3的距离为四分位距')+'</div><p>'+(local?'数轴为近处局部刻度，远处记录仍保留在全图与排序中。':'数轴使用原记录的最小值到最大值。')+'线段表示 Q1 到 Q3 的距离；<b>四分位距（IQR）= Q3 − Q1</b>。从排序求出两个四分位数，再算差值，填入下方。</p></details>';
- const meanGuide='<details open class="b21-card b21-calculation" data-b21-method-view="mean"><summary><b>看全部记录：平均数与平均绝对离差（MAD）怎么求？</b></summary><p>单位：'+esc(t.unit)+'；全部'+ordered.length+'份记录（包括远值）：</p><div class="b21-quartile-values">'+ordered.map((n,i)=>'<span data-b21-mean-rank="'+(i+1)+'"><small>第'+(i+1)+'位</small>'+fmt(n)+'</span>').join('')+'</div><p>先把所有数相加，再除以份数，得到平均数。逐个计算原记录与平均数的绝对差（不分正负，差为0也要计入），将全部绝对差相加，再除以份数，这就是相对于平均数的平均绝对离差。</p><p>两种统计量的单位均与原记录相同；不要删掉远处记录。</p></details>';
+ const meanGuide='<details class="b21-card b21-calculation" data-b21-method-view="mean"><summary><b>查阅计算方法：平均数与平均绝对离差（可选）</b></summary><p>单位：'+esc(t.unit)+'；全部'+ordered.length+'份记录（包括远值）：</p><div class="b21-quartile-values">'+ordered.map((n,i)=>'<span data-b21-mean-rank="'+(i+1)+'"><small>第'+(i+1)+'位</small>'+fmt(n)+'</span>').join('')+'</div><p>先把所有数相加，再除以份数，得到平均数。逐个计算原记录与平均数的绝对差（不分正负，差为0也要计入），将全部绝对差相加，再除以份数，这就是相对于平均数的平均绝对离差。</p><p>两种统计量的单位均与原记录相同；不要删掉远处记录。</p></details>';
  return medianGuide+meanGuide;
 }
 function bars(t,values,baseline=0){const labels=t.labels||['第一次','第二次'],groups=t.labels?2:1,L=labels.length,top=t.mode==='ordinal'?100:Math.max(...values.filter(Number.isFinite),...(t.values||[]),1),y=n=>245-195*(n-baseline)/(top-baseline||1);let s='';for(let i=0;i<=4;i++){let n=baseline+(top-baseline)*i/4;s+=line(55,y(n),680,y(n),'class="grid"')+text(46,y(n)+5,fmt(n),'text-anchor="end"');}for(let i=0;i<L;i++){let cx=85+(i+.5)*560/L;for(let g=0;g<groups;g++){const n=values[g*L+i];if(Number.isFinite(n)){const x=cx+(g?5:-35),w=groups===2?29:50;s+=`<rect x="${x}" y="${Math.min(y(n),245)}" width="${w}" height="${Math.abs(245-y(n))}" fill="${g?cB:cA}" rx="3"/>`+text(x+w/2,y(n)-9,fmt(n),'text-anchor="middle"');}}s+=text(cx,273,labels[i],'text-anchor="middle"');}s+=line(55,245,680,245)+text(65,22,groups===2?`甲（蓝） / 乙（橙） · ${t.unit}`:`起点 ${baseline} · 原数量`);return svg(300,s,'同尺柱图，起点'+baseline);}
@@ -105,7 +112,7 @@ export function controls(t,m){const b=m.board;let s='',ready=true;
  }
  if(t.type==='x-meandistance'){s=b.anchor===null?f('anchor','先找所有记录的平均位置',m.anchor)+btn('anchor','定下共同位置'):f('distance',`第${b.cursor+1}份离共同位置多远`,m.distance)+btn('distance','放好这段距离')+`<details class="b21-fold"><summary>回看或修改某一条</summary>${t.values.map((n,i)=>btn('row',`${i+1}号：${n}`,`data-index="${i}"`)).join('')}</details>`;ready=b.distances.every(n=>n!==null);if(ready)s+=f('value','把所有距离平均，每份多少',m.value);}
  if(t.type==='x-distribution'){if(t.swap)s+=btn('swap','换一种形状',b.swapped?'disabled':'');s+=grid(f('lowA',t.mode==='cluster'?'主要一簇左端':'甲最小值',m.lowA)+f('highA',t.mode==='cluster'?'主要一簇右端':'甲最大值',m.highA)+(b.b?f('lowB','乙最小值',m.lowB)+f('highB','乙最大值',m.highB):f('outlier','特别远的那份',m.outlier)))+btn('mark','在尺上标出范围');ready=!!b.marked;}
- if(t.type==='x-statbrief')s+='<div class="b21-summary-fields">'+grid(sel('who','是谁的记录',m.who,[['who',t.who],['all','所有人']])+f('n','一共有几份',m.n)+sel('attribute','量的是什么',m.attribute,[['attribute',t.attribute],['unrelated','没说量了什么']])+sel('method','怎样量的',m.method,[['method',t.method],['unknown','不知道来源']])+sel('unit','使用的单位',m.unit,[[t.unit,t.unit],['none','没有单位']])+sel('pair','选择中心位置和离散程度的统计量',m.pair,[['median','中位数 + 四分位距（IQR）'],['mean','平均数 + 平均绝对离差（MAD）']])+(t.allowedPairs?sel('reason','这对统计量侧重什么',m.reason,[['middle','描述中位数和中间一半，少受远值影响'],['all','把全部值算进去，也说明远点会影响平均数']]):''))+statBriefCalculation(t)+grid(statBriefField('center',m.center,'中位数','平均数')+statBriefField('spread',m.spread,'四分位距（IQR）','平均绝对离差（MAD）')+(t.unusual?f('outlier','还要提到哪个远处记录',m.outlier):'')+sel('scope','这份摘要能描述谁',m.scope,[['records','这些记录'],['everyone','所有人']]))+btn('report','把它们拼成一段摘要')+'</div>';
+ if(t.type==='x-statbrief')s+='<div class="b21-summary-fields">'+grid(sel('who','是谁的记录',m.who,[['who',t.who],['all','所有人']])+f('n','一共有几份',m.n)+sel('attribute','量的是什么',m.attribute,[['attribute',t.attribute],['unrelated','没说量了什么']])+sel('method','怎样量的',m.method,[['method',t.method],['unknown','不知道来源']])+sel('unit','使用的单位',m.unit,[[t.unit,t.unit],['none','没有单位']])+sel('pair','选择中心位置和离散程度的统计量',m.pair,[['median','中位数 + 四分位距（IQR）'],['mean','平均数 + 平均绝对离差（MAD）']])+(t.allowedPairs?sel('reason','这对统计量侧重什么',m.reason,[['middle','描述中位数和中间一半，少受远值影响'],['all','把全部值算进去，也说明远点会影响平均数']]):''))+'<p class="b21-note">本题要说明为什么选择这组统计量，以及它们怎样描述这组记录。不必先重做四分位数或平均绝对离差的计算练习。</p>'+statBriefReference(t)+statBriefCalculation(t)+grid(statBriefField('center',m.center,'中位数','平均数')+statBriefField('spread',m.spread,'四分位距（IQR）','平均绝对离差（MAD）')+(t.unusual?f('outlier','还要提到哪个远处记录',m.outlier):'')+sel('scope','这份摘要能描述谁',m.scope,[['records','这些记录'],['everyone','所有人']]))+btn('report','把它们拼成一段摘要')+'</div>';
  if(t.type==='x-digitalsets'){s+=fold(sel('axis','两组的刻度',m.axis,[['same','相同的0和刻度'],['different','各自放大到一样高']])+(t.mode==='ordinal'?sel('choice','类别怎样排',m.choice,[['ordered','从不→有时→经常→总是'],['size','各自按人数大小排']]):'')+grid(t.labels.map((l,i)=>f('heights.'+i,'甲 · '+l+'（'+t.unit+'）',m.heights[i])+f('heights.'+(t.labels.length+i),'乙 · '+l+'（'+t.unit+'）',m.heights[t.labels.length+i])).join(''))+btn('build','按这些数搭出两组柱子'),!!b.heights&&b.heights.every((n,i)=>n===heights(t)[i]));}
  if(t.type==='x-mediarepair'){
   if(t.mode==='axis')s+=sel('axis','把柱图的起点换成',m.axis,[['0','0'],['90','90']])+btn('axis','换起点，看差别');
