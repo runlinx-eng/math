@@ -91,6 +91,11 @@ async function run(){
     same(await near.allTextContents(),task.values.filter(n=>n>=0&&n<=30).map(n=>String(n)+' 分钟'),tag+' only in-range local records');
     const wording=await guide.innerText();
     mark(wording.includes('两图刻度不同')&&wording.includes('70分钟会怎样影响平均数')&&wording.includes('比较平均数与中位数'),tag+' interpretation and different scales explicit');
+    mark(wording.includes('摘要表单没有单独填写这份记录的地方')&&wording.includes('用自己的话留下发现（可选）')&&wording.includes('不参与自动判题'),tag+' optional explanation separated from graded summary');
+    const discovery=page.locator('summary').filter({hasText:'用自己的话留下发现（可选）'});
+    same(await discovery.count(),1,tag+' referenced optional discovery control exists');
+    same(await discovery.locator('..').locator('[data-xfield="prose"]').count(),1,tag+' optional discovery has original input');
+    same(await page.locator('[data-xfield="outlier"]').count(),0,tag+' no new graded outlier field');
     mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
     await shot(tag+'-commute-observation');
    }else same(await page.locator('[data-b21-commute-guide]').count(),0,tag+' commute guide scoped to matching task');
@@ -182,6 +187,7 @@ async function run(){
    same(good.attempts.slice(0,2),wrong.attempts,tag+' both previous attempts retained');
    if(index===0)mark(!inspect(task,good.attempts[2].value).correct,tag+' missing quartile attempt retained');
    mark((await snap()).summary.cases[index].complete,tag+' correct Check completes target');
+   if(index===1)mark(!(await summaryCard.innerText()).includes('另有远处记录'),tag+' correct summary does not fabricate a learner observation');
    const thought=page.locator('#thinking-feedback');
    await thought.waitFor({state:'visible'});
    mark((await thought.innerText()).includes('离散程度统计量'),tag+' formal reflection uses standard terminology');

@@ -70,6 +70,12 @@ test('commute-time summary guides observation and interpretation using only the 
  assert.match(section,/70分钟会怎样影响平均数/);
  assert.match(section,/比较平均数与中位数/);
  assert.match(section,/把发现说清楚/);
+ assert.match(section,/摘要表单没有单独填写这份记录的地方/);
+ assert.match(section,/用自己的话留下发现（可选）/);
+ assert.match(section,/这段原话会保存，但不参与自动判题/);
+ assert.match(html,/<summary>用自己的话留下发现（可选）<\/summary>/);
+ assert.match(html,/data-xfield="prose"/);
+ assert.doesNotMatch(html,/data-xfield="outlier"/);
  const points=key=>[...section.split('data-b21-commute-'+key+'>')[1].split('</div>')[0].matchAll(/<circle [^>]*><title>([^<]+)<\/title>/g)].map(x=>x[1]);
  assert.deepEqual(points('all'),t.values.map(n=>String(n)+' 分钟'));
  assert.deepEqual(points('near'),t.values.filter(n=>n>=0&&n<=30).map(n=>String(n)+' 分钟'));
