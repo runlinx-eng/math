@@ -92,12 +92,20 @@ function decimalEstimateCorrection(task,model){
  if(num('inverseResult')!==other)return guide('先核对逆算结果','逆算的起点、运算方向和拿走的原数已经对应；返回的数量还要核对。','用自己算出的精确结果减去刚才选的加数，核对是否回到原式中的另一个加数，再填写「倒着检查回到了多少」。');
  return null;
 }
+// Identifies the actual loaded guidance module, not an HTML or server label.
+export const CORRECTION_GUIDANCE_REVISION='378-correction-r2';
 export function correctionGuidance({task,model,checked,sessionId,index}={}){
  // #378 Mac screenshot: a typed letter is not an accepted multiplication sign.
  // Explain the input syntax after the failed Check, without translating the
  // saved answer or relaxing the original fraction inspector.
- if(checked?.status==='revise'&&sessionId==='sharesmallpart'&&index===0&&task?.type==='x-fracshare'&&task.n===1&&task.d===3&&task.people===4&&/\d\s*[xX]\s*\d/.test(String(model?.equation??'')))
-  return {title:'先核对乘号写法',observation:'等式中用了字母 X 或 x；这个输入栏不能把它识别为乘号。',action:'把字母改成乘号 ×，或用键盘上的 *，保留自己写的数量和等号，再检查。',method:'这是输入格式提示，还需要按原题检查分配与数量关系。'};
+ if(checked?.status==='revise'&&sessionId==='sharesmallpart'&&index===0&&task?.type==='x-fracshare'&&task.n===1&&task.d===3&&task.people===4){
+  const raw=String(model?.equation??'').trim(),sides=raw.split('='),complete=sides.length===2&&sides.every(s=>s.trim());
+  const method='这是输入格式提示，还需要按原题检查分配与数量关系。';
+  if(/\d\s*[xX]\s*\d/.test(raw))
+   return {title:'先核对乘号写法',observation:'等式中用了字母 X 或 x；这个输入栏不能把它识别为乘号。'+(complete?'':'等式也还没有写完整。'),action:complete?'把字母改成乘号 ×，或用键盘上的 *，保留自己写的数量和等号，再检查。':'把字母改成乘号 ×，或用键盘上的 *。在等号左边写每人的量乘人数，补上等号和右边原来的量，再检查。',method};
+  if(!complete)
+   return {title:'先把等式写完整',observation:'这个输入栏需要一个完整的等式，而不是只有乘法算式。',action:'在等号左边写每人的量乘人数（可以用 × 或 *），右边写分之前原来的量，再检查。',method};
+ }
  if(checked?.status==='revise'&&sessionId==='decimalsum'&&index===0&&task?.type==='x-estimatecheck'&&task.op==='+'&&task.a===345&&task.b===278&&task.scale===100)return decimalEstimateCorrection(task,model);
  if(checked?.status!=='revise'||task?.type!=='grid'||!Array.isArray(model?.selected))return null;
  const whole=100,selected=model.selected.length,target=task.n+'/'+task.d,
