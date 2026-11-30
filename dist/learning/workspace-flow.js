@@ -1,6 +1,7 @@
 // P7-D1/D2: a single presentation contract for all existing activity runners.
 // All stages are derived from the validated record and currentSubmission;
 // this module never changes judging rules, completion or persisted schemas.
+import {number as b11Number,answer as b11Answer,valid as b11Valid} from './phase5/b11-model.js';
 export function learningStage(record,checked){
   if(record?.view==='summary')return 'reflect';
   if(checked?.status==='correct')return 'passed';
@@ -74,7 +75,25 @@ export function stageGuidance(stage,{hasNext=true,hasFollowingLesson=false,hasRe
 
 // P7: next-step help describes the current checked construction, rather
 // than sending a learner through more navigation. It is not a second grader.
-export function correctionGuidance({task,model,checked}={}){
+// #378 Mac sample: explain the first incomplete or incorrect part of the
+// submitted decimalsum:0 work. Read only; the original B11 inspector remains
+// the sole grader. Do not reveal numeric solutions or change any task record.
+function decimalEstimateCorrection(task,model){
+ if(!b11Valid(task,model))return null;
+ const guide=(title,observation,action)=>({title,observation,action,method:'先核对这一处，再检查整份作品。这里是修改建议，不代表已经掌握。'});
+ if(!model.locked)return guide('先留下估算','还没有留下符合要求的估算。','先选择取近似数的间隔，把两个原数按同一个间隔取近似数，填写粗略结果，再点「先把这个估计留下」。');
+ const s=task.scale||1,num=key=>b11Number(model[key],s),exact=b11Answer(task);
+ if(num('answer')!==exact)return guide('先核对精算结果','估算已留下；精算这一栏还要核对。','把原来的两个小数按相同数位对齐，重新计算，留意进位和小数点，再修改「现在精算，结果是多少」。');
+ if(num('inverseStart')!==num('answer'))return guide('先核对逆算起点','精算结果已与原式对应；倒着检查的起点还没有与它对应。','把精算一栏自己算出的结果写到「从刚算出的结果出发」。');
+ if(model.inverseOp!=='-')return guide('先核对运算方向','倒着核对时，所选运算还没有与原加法相反。','想一想：原来是把两份合起来，怎样撤销其中一份？在「用相反的动作」里选择，再检查。');
+ const part=num('inversePart');
+ if(part!==task.a&&part!==task.b)return guide('先核对拿走的原数','倒着核对时，拿走的量还不是原式中的一个加数。','从原加法算式中任选一个加数，填入「用原来的哪一份」。');
+ const other=part===task.a?task.b:task.a;
+ if(num('inverseResult')!==other)return guide('先核对逆算结果','逆算的起点、运算方向和拿走的原数已经对应；返回的数量还要核对。','用自己算出的精确结果减去刚才选的加数，核对是否回到原式中的另一个加数，再填写「倒着检查回到了多少」。');
+ return null;
+}
+export function correctionGuidance({task,model,checked,sessionId,index}={}){
+ if(checked?.status==='revise'&&sessionId==='decimalsum'&&index===0&&task?.type==='x-estimatecheck'&&task.op==='+'&&task.a===345&&task.b===278&&task.scale===100)return decimalEstimateCorrection(task,model);
  if(checked?.status!=='revise'||task?.type!=='grid'||!Array.isArray(model?.selected))return null;
  const whole=100,selected=model.selected.length,target=task.n+'/'+task.d,
        expected=task.n*whole/task.d;
