@@ -86,7 +86,11 @@ function statBriefCheckHint(t,m){
  if(!p)return '先填写摘要，再点「把它们拼成一段摘要」，然后检查。';
  if(['who','attribute','method','unit','pair','center','spread','n','outlier','scope','reason'].some(k=>p[k]!==m[k]))return '摘要的填写内容已修改。请重新点「把它们拼成一段摘要」，再检查。';
  if(p.unit!==t.unit)return '先核对「使用的单位」是否与原记录一致。修改后重新生成摘要。';
- return '交代几份、量了什么、怎么量和单位，再放上一对匹配的中心与散开程度。';
+ if(!(t.allowedPairs||[t.pair]).includes(p.pair))return '先选择适合这份记录的统计量，再重新生成摘要。';
+ const s=stats(t.values),medianPair=p.pair==='median',centerName=medianPair?'中位数':'平均数',spreadName=medianPair?'四分位距（IQR）':'平均绝对离差（MAD）';
+ if(!near(p.center,medianPair?s.median:s.mean))return (p.center.trim()===''?'请填写':'请核对')+'「'+centerName+'」；对照上面的原记录和计算方法，重新生成摘要。';
+ if(!near(p.spread,medianPair?s.iqr:s.mad))return (p.spread.trim()===''?'请填写':'请核对')+'「'+spreadName+'」；'+(medianPair?'先求下四分位数 Q1 和上四分位数 Q3，再算 Q3 − Q1。':'求每份记录到平均数的绝对差，再把所有绝对差取平均。')+'修改后重新生成摘要。';
+ return '交代几份、量了什么、怎么量和单位，再核对所选的中心位置与离散程度统计量，以及结论适用的范围。';
 }
 export function inspect(t,m){const b=m.board;let ok=false,hint='让操作、原记录和这次结论互相对得上。';
  if(t.type==='x-statcentre'){const s=stats(t.values);ok=t.mode==='level'?b.moves>0&&b.piles.every(n=>eq(n,s.mean)):t.mode==='change'||t.mode==='append'?b.changed:t.mode==='missing'?b.total===totals(t).total&&b.values.length===t.targetCount&&b.values.at(-1)===totals(t).missing:b.order.length===t.values.length&&b.order.every((id,i)=>i===0||t.values[b.order[i-1]]<=t.values[id]);ok=ok&&rightMetrics(t,m);hint='先做出同总量的均分或完整排队。中间位置要看排序；最常出现要算次数；最大最小之差才是一个距离。';}

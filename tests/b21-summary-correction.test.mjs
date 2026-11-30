@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {TASKS,PRACTICE,BRIDGES} from '../dist/learning/phase5/b21.js';
 import * as M from '../dist/learning/phase5/b21-model.js';
 import * as V from '../dist/learning/phase5/b21-view.js';
+import {b06PresentationPrompt} from '../dist/learning/phase5/b06-view.js';
 
 // Active #378 regression; deliberately independent of the historical Phase 5 suite.
 test('B21 statbrief presentation and Check guidance follow the actual saved report',()=>{
@@ -55,4 +56,46 @@ test('reaction-time summary offers full and local views before the original fiel
  assert.match(V.visual(t,good),/你拼出的摘要/);
  for(const other of TASKS.datasummary.slice(1))assert.doesNotMatch(V.visual(other,M.initial(other)),/data-b21-reaction-guide/);
  assert.doesNotMatch(V.visual(PRACTICE.datasummary,M.initial(PRACTICE.datasummary)),/data-b21-reaction-guide/);
+});
+
+test('B21 summary names precise measures and supports deriving them from actual ordered records',()=>{
+ for(const t of TASKS.datasummary){
+  const m=M.initial(t),before=structuredClone(m),original=structuredClone(t);
+  const html=V.render(t,m),ordered=[...t.values].sort((a,b)=>a-b),h=Math.floor(ordered.length/2);
+  const records=[...html.matchAll(/data-b21-rank="(\d+)" data-b21-source-value="([^"]+)"/g)].map(x=>[Number(x[1]),Number(x[2])]);
+  assert.deepEqual(records,ordered.map((value,i)=>[i+1,value]));
+  const ranks=(name)=>[...html.split('data-b21-quartile-group="'+name+'">')[1].split('</div><small>')[0].matchAll(/data-b21-rank="(\d+)" data-b21-source-value="[^"]+" class="middle"/g)].map(x=>Number(x[1]));
+  const expected=(length,start)=>[...new Set([Math.floor((length-1)/2),Math.floor(length/2)])].map(i=>start+i+1);
+  assert.deepEqual(ranks('下半组'),expected(h,0));
+  assert.deepEqual(ranks('上半组'),expected(h,ordered.length-h));
+  if(ordered.length%2)assert.deepEqual(ranks('整体中间'),[h+1]);
+  assert.match(html,/四分位距（IQR）= Q3 − Q1/);
+  assert.match(html,/平均绝对离差（MAD）/);
+  assert.match(html,/data-b21-quartile-ruler/);
+  assert.match(html,/data-b21-stat-label="median">四分位距（IQR）/);
+  assert.match(html,/data-b21-stat-label="mean">平均绝对离差（MAD）/);
+  assert.doesNotMatch(html,/散开程度是多少/);
+  assert.doesNotMatch(b06PresentationPrompt(t),/散开程度|位置与散开/);
+  assert.deepEqual(m,before);assert.deepEqual(t,original);
+  assert.equal(M.inspect(t,m).correct,false);
+  for(const pair of t.allowedPairs||[t.pair]){
+   const good=M.example(t),stats=M.stats(t.values);
+   good.pair=pair;good.reason=t.allowedPairs?(pair==='median'?'middle':'all'):good.reason;
+   good.center=String(pair==='median'?stats.median:stats.mean);
+   good.spread=String(pair==='median'?stats.iqr:stats.mad);
+   M.act(t,good,'b21-report');assert.ok(M.inspect(t,good).correct);
+   const name=pair==='median'?'四分位距（IQR）':'平均绝对离差（MAD）';
+   for(const wrong of ['',String(Number(good.spread)+1)]){
+    const bad=structuredClone(good);bad.spread=wrong;M.act(t,bad,'b21-report');
+    assert.equal(M.inspect(t,bad).correct,false);
+    assert.ok(M.inspect(t,bad).feedback.includes('「'+name+'」'));
+    assert.ok(M.valid(t,JSON.parse(JSON.stringify(bad))));
+   }
+   const badCenter=structuredClone(good);badCenter.center='';M.act(t,badCenter,'b21-report');
+   assert.equal(M.inspect(t,badCenter).correct,false);
+   assert.ok(M.inspect(t,badCenter).feedback.includes(pair==='median'?'「中位数」':'「平均数」'));
+  }
+ }
+ assert.equal(b06PresentationPrompt({type:'x-counttrail',recount:true,prompt:'old'}),'先数一次。换个起点或顺序再数，比较两次总数。');
+ assert.equal(b06PresentationPrompt({type:'other',prompt:'散开程度'}),'散开程度');
 });

@@ -82,6 +82,25 @@ async function run(){
     mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
     await shot(tag+'-observation');
    }else same(await page.locator('[data-b21-reaction-guide]').count(),0,tag+' other configurations retain original view');
+   if(index===0){
+    const summary=page.locator('.b21-summary-fields'),spread=summary.locator('[data-xfield="spread"]');
+    same(await summary.locator('[data-b21-quartile-group] [data-b21-rank]').count(),25,tag+' sorted data preserves all 25 values');
+    same(await summary.locator('[data-b21-quartile-group="下半组"] [data-b21-middle]').count(),2,tag+' two lower middle candidates');
+    same(await summary.locator('[data-b21-quartile-group="整体中间"] [data-b21-middle]').count(),1,tag+' overall middle separate');
+    same(await summary.locator('[data-b21-quartile-group="上半组"] [data-b21-middle]').count(),2,tag+' two upper middle candidates');
+    mark(await summary.locator('[data-b21-quartile-ruler]').isVisible(),tag+' quartile distance visual visible');
+    same(await spread.inputValue(),'',tag+' original answer not prefilled');
+    await field('pair','mean');
+    mark(await summary.locator('[data-b21-method-view="mean"]').isVisible(),tag+' mean guide selected');
+    mark(await spread.locator('..').getByText('平均绝对离差（MAD）',{exact:true}).isVisible(),tag+' actual mean field label');
+    mark(!await summary.locator('[data-b21-method-view="median"]').isVisible(),tag+' other method hidden');
+    await field('pair','median');
+    mark(await summary.locator('[data-b21-method-view="median"]').isVisible(),tag+' median guide selected');
+    mark(await spread.locator('..').getByText('四分位距（IQR）',{exact:true}).isVisible(),tag+' actual quartile field label');
+    await field('pair','');
+    same(await spread.inputValue(),'',tag+' switching methods does not fill answer');
+    await shot(tag+'-quartile-calculation');
+   }
    await shot(tag+'-initial');
    await check();
    const blank=await record(row,'blank-check');
@@ -115,15 +134,26 @@ async function run(){
    const draft=await record(row,'corrected-draft');
    mark(inspect(task,draft.model).correct,tag+' real corrected model passes original grader');
    same(draft.attempts,wrong.attempts,tag+' editing does not fabricate Check');
+   if(index===0){
+    const expected=String(b21.stats(task.values).iqr);
+    await field('spread','');await action('b21-report');
+    await check();
+    const incomplete=await record(row,'missing-spread-check');
+    same(incomplete.attempts.length,3,tag+' missing quartile distance attempt recorded');
+    mark((await page.locator('#check-feedback').innerText()).includes('请填写「四分位距（IQR）」'),tag+' Check names missing quartile measure');
+    await shot(tag+'-missing-spread');
+    await field('spread',expected);await action('b21-report');
+   }
    await check();
    const good=await record(row,'correct-check');
-   mark(good.attempts.length===3&&inspect(task,good.attempts[2].value).correct,tag+' correct real Check');
+   mark(good.attempts.length===(index===0?4:3)&&inspect(task,good.attempts.at(-1).value).correct,tag+' correct real Check');
    same(good.attempts.slice(0,2),wrong.attempts,tag+' both previous attempts retained');
+   if(index===0)mark(!inspect(task,good.attempts[2].value).correct,tag+' missing quartile attempt retained');
    mark((await snap()).summary.cases[index].complete,tag+' correct Check completes target');
    await shot(tag+'-correct');
    await page.reload();await wait(id,index);
    const reloaded=await record(row,'correct-reload');
-   same(reloaded.attempts,good.attempts,tag+' all three submissions survive reload');
+   same(reloaded.attempts,good.attempts,tag+' all submissions survive reload');
    same(reloaded.model,good.model,tag+' correct model survives reload');
    await next();
    if(index===2)await page.waitForFunction(id=>mathLesson.snapshot().id===id&&mathLesson.snapshot().view==='summary',id);
