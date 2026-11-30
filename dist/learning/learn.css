@@ -1030,3 +1030,19 @@ body[data-workbench-header="parent"] #scene[data-stage="reflect"] #learning-next
 #thinking-feedback .thinking-evidence-record>summary:focus-visible{outline:2px solid #356951;outline-offset:3px}
 #thinking-feedback .thinking-evidence-record ul{margin:8px 0 0;padding-left:20px;line-height:1.65;overflow-wrap:anywhere}
 #thinking-feedback .thinking-evidence-record li+li{margin-top:6px}
+
+/* #378 / #145: keep the original sticky action bar, but give the long
+   chart-vocabulary task a separate right-hand lane on standalone desktops.
+   Use spare outer space first; reserve content space only when necessary.
+   Embedded/fixed workbenches and narrower layouts retain their own contract. */
+@media(min-width:1200px){
+  body:not(.embedded-learning):not([data-workbench-shell="fixed"]) #scene:has(#extra-controls [data-xfield="terms.tally"]){
+    --b04-command-lane:192px;
+    --b04-outer-gutter:clamp(0px,calc((100vw - 1080px) / 2),var(--b04-command-lane));
+    padding-right:calc(var(--b04-command-lane) - var(--b04-outer-gutter));
+  }
+  body:not(.embedded-learning):not([data-workbench-shell="fixed"]) #scene:has(#extra-controls [data-xfield="terms.tally"]) > .execution-command{
+    margin-right:calc(-1 * var(--b04-command-lane));
+    max-width:calc(var(--b04-command-lane) - 12px);
+  }
+}
