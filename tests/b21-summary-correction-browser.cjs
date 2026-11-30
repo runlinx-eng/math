@@ -185,6 +185,14 @@ async function run(){
    const advanced=await record(row,'next');
    same(advanced.attempts,good.attempts,tag+' Next preserves target history');
    mark(index===2?(await snap()).view==='summary':(await snap()).index===index+1,tag+' reaches actual next task or lesson summary');
+   if(index===2){
+    const explanation=page.locator('#system-explanation');
+    await explanation.locator(':scope > summary').click();
+    mark(await explanation.locator('.system-explanation-body').isVisible(),tag+' summary explanation available');
+    mark((await explanation.innerText()).includes('观察到的现象与结论范围'),tag+' visible course explanation preserves summary purpose');
+    mark(!(await explanation.innerText()).includes('散开程度'),tag+' old course wording absent in explanation');
+    await explanation.locator(':scope > summary').click();
+   }
    await shot(tag+'-next');
   }
   same(errors,[],'no page errors or external HTTP requests');

@@ -115,6 +115,11 @@ test('summary prioritizes interpretation; reference and calculation are optional
   assert.equal(M.inspect(t,m).correct,false);
   assert.equal(M.inspect(t,M.example(t)).correct,true);
  }
- assert.match(LESSONS.datasummary.summary,/离差/);
- assert.doesNotMatch(LESSONS.datasummary.summary,/散开程度/);
+ const original=LESSONS.datasummary.summary;
+ const visible=V.statBriefLessonSummary('datasummary',original);
+ assert.match(visible,/平均绝对离差/);
+ assert.match(visible,/观察到的现象与结论范围/);
+ assert.doesNotMatch(visible,/散开程度/);
+ assert.equal(LESSONS.datasummary.summary,original);
+ assert.equal(V.statBriefLessonSummary('quartiles',LESSONS.quartiles.summary),LESSONS.quartiles.summary);
 });
