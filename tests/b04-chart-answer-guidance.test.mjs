@@ -35,12 +35,45 @@ test('B04 chart Check identifies missing and wrong difference without changing t
     assert.match(V.controls(t,saved),/最多与最少相差/);
     assert.match(M.inspect(t,saved).feedback,answer===null?/请补填「最多与最少相差」/:/请核对「最多与最少相差」/);
     assert.doesNotMatch(M.inspect(t,saved).feedback,/\d/);
-    for(const other of [{scale:m.scale===1?2:1},{title:''},{x:''},{y:''},{terms:{...m.terms,tally:''}},{visited:['bar']}]){
+    for(const [other,expected] of [[{scale:m.scale===1?2:1},generic],[{title:''},/「标题说明什么」/],[{x:''},/「横轴放什么」/],[{y:''},/「纵轴放什么」/],[{terms:{...m.terms,tally:''}},/「计数笔画」/],[{terms:{...m.terms,frequency:''}},/「频数」/],[{terms:{...m.terms,picture:''}},/「图案记录」/],[{visited:['bar']},/请切换四种表示/]]){
      const mixed={...structuredClone(saved),...other};
-     assert.equal(M.inspect(t,mixed).correct,original(t,mixed));assert.equal(M.inspect(t,mixed).feedback,generic);
+     assert.equal(M.inspect(t,mixed).correct,original(t,mixed));assert.equal(M.inspect(t,mixed).correct,false);
+     const actual=M.inspect(t,mixed).feedback;
+     if(typeof expected==='string')assert.equal(actual,expected);else assert.match(actual,expected);
+     assert.doesNotMatch(actual,/\d/);
     }
    }else assert.equal(M.inspect(t,saved).feedback,generic);
    saved.answer=m.answer;assert.deepEqual(M.inspect(t,saved),right);
   }
  }
+});
+
+test('B04 separates chart construction, reading and vocabulary without changing controls or saved work',()=>{
+ const t=TASKS.datavocab[0],model=M.initial(t);
+ const fields=['title','x','y','answer','terms.tally','terms.frequency','terms.picture'];
+ for(const view of ['bar','table','picture','tally']){
+  M.act(t,model,'chart-view',{value:view});
+  const before=structuredClone(model),html=V.controls(t,model);
+  const section=key=>html.split('data-b04-'+key)[1].split('</section>')[0];
+  const axes=section('chart-settings'),read=section('read-chart'),terms=section('stat-terms');
+  assert.match(axes,/标题和坐标轴/);assert.match(axes,/不是这两种表示的组成部分/);
+  for(const key of fields){
+   const attr='data-xfield="'+key+'"';
+   assert.equal(html.split(attr).length,2,key+' unique');
+   assert.equal(axes.includes(attr),['title','x','y'].includes(key));
+   assert.equal(read.includes(attr),key==='answer');
+   assert.equal(terms.includes(attr),key.startsWith('terms.'));
+  }
+  assert.match(terms,/这里不是条形图的设置/);
+  assert.ok(html.indexOf('data-b04-chart-settings')<html.indexOf('data-b04-read-chart'));
+  assert.ok(html.indexOf('data-b04-read-chart')<html.indexOf('data-b04-stat-terms'));
+  assert.deepEqual(model,before);
+ }
+ const other=TASKS.scaledgraphs[0];assert.doesNotMatch(V.controls(other,M.initial(other)),/data-b04-stat-terms|data-b04-chart-settings/);
+ const good=M.example(t);
+ for(const [key,bad,pattern] of [['title','time',/「标题说明什么」/],['x','count',/「横轴放什么」/],['y','category',/「纵轴放什么」/],['tally','times',/「计数笔画」/],['frequency','marks',/「频数」/],['picture','names',/「图案记录」/]]){
+  const wrong=structuredClone(good);if(key in wrong.terms)wrong.terms[key]=bad;else wrong[key]=bad;
+  const before=structuredClone(wrong);assert.equal(M.inspect(t,wrong).correct,false);assert.match(M.inspect(t,wrong).feedback,pattern);assert.deepEqual(wrong,before);
+ }
+ assert.equal(M.inspect(t,good).correct,true);
 });
