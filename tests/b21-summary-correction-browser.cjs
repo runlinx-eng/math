@@ -171,6 +171,22 @@ async function run(){
    const draft=await record(row,'corrected-draft');
    mark(inspect(task,draft.model).correct,tag+' real corrected model passes original grader');
    same(draft.attempts,wrong.attempts,tag+' editing does not fabricate Check');
+   if(index===1){
+    const observation='有一份通勤用时70分钟，明显比其他记录长；仅凭时间不能知道原因。';
+    await field('prose',observation);
+    const noted=await record(row,'optional-observation');
+    same(noted.model.prose,observation,tag+' learner writes optional observation through original control');
+    same(noted.model.board.saved,draft.model.board.saved,tag+' optional observation does not rewrite structured report');
+    same(noted.attempts,draft.attempts,tag+' optional observation does not create an attempt');
+    mark(inspect(task,noted.model).correct,tag+' optional observation does not invalidate correct structured report');
+    await shot(tag+'-optional-observation');
+    await page.reload();await wait(id,index);
+    const restoredNote=await record(row,'optional-observation-reload');
+    same(restoredNote.model,noted.model,tag+' optional observation and report survive reload');
+    same(restoredNote.attempts,noted.attempts,tag+' optional observation reload preserves attempts');
+    same(await (await control('[data-xfield="prose"]')).inputValue(),observation,tag+' original optional control restores learner text');
+    mark(inspect(task,restoredNote.model).correct,tag+' restored optional observation remains independent of grading');
+   }
    if(index===0){
     const expected=String(b21.stats(task.values).iqr);
     await field('spread','');await action('b21-report');
@@ -202,6 +218,7 @@ async function run(){
    else await wait(id,index+1);
    const advanced=await record(row,'next');
    same(advanced.attempts,good.attempts,tag+' Next preserves target history');
+   if(index===1)same(advanced.model.prose,good.model.prose,tag+' Next preserves optional observation');
    mark(index===2?(await snap()).view==='summary':(await snap()).index===index+1,tag+' reaches actual next task or lesson summary');
    if(index===2){
     const explanation=page.locator('#system-explanation');
