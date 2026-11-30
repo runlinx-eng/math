@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {TASKS,PRACTICE,BRIDGES} from '../dist/learning/phase5/b21.js';
+import * as M from '../dist/learning/phase5/b21-model.js';
+import * as V from '../dist/learning/phase5/b21-view.js';
+import {b06PresentationPrompt} from '../dist/learning/phase5/b06-view.js';
+
+// Active #378 regression; deliberately independent of the historical Phase 5 suite.
+test('B21 statbrief presentation and Check guidance follow the actual saved report',()=>{
+ const positions=[...Object.entries(TASKS).flatMap(([id,ts])=>ts.map((t,index)=>({kind:'native',id,index,t}))),...Object.entries(PRACTICE).map(([id,t])=>({kind:'practice',id,index:-1,t})),...BRIDGES.flatMap(b=>b.tasks.map((t,index)=>({kind:'bridge',id:b.from+'-'+b.to,index,t})))].filter(x=>x.t.type==='x-statbrief');
+ assert.deepEqual(positions.filter(x=>x.kind==='native').map(x=>x.id+':'+x.index),['datasummary:0','datasummary:1','datasummary:2']);
+ assert.deepEqual(positions.filter(x=>x.kind==='practice').map(x=>x.id),['datasummary']);
+ assert.ok(positions.some(x=>x.kind==='bridge'),'associated summary positions must not be silently omitted');
+ for(const {t} of positions){
+  const blank=M.initial(t);assert.equal(M.inspect(t,blank).correct,false);assert.match(M.inspect(t,blank).feedback,/把它们拼成一段摘要/);
+  const m=M.example(t),positive=M.inspect(t,m);assert.equal(positive.correct,true);
+  const initialHistory=structuredClone(m.history);
+  m.unit='none';M.act(t,m,'b21-report');
+  assert.equal(m.board.saved.unit,'none');assert.equal(m.history.at(-1).f.unit,'none');
+  const old=JSON.parse(JSON.stringify(m)),before=structuredClone(old);
+  assert.ok(M.valid(t,old));assert.equal(M.inspect(t,old).correct,false);
+  assert.match(M.inspect(t,old).feedback,/先核对「使用的单位」/);
+  assert.doesNotMatch(M.inspect(t,old).feedback,/平均14|平均是14/);
+  const card=V.visual(t,old).split('你拼出的摘要')[1];
+  assert.ok(card);assert.match(card,/没有单位/);assert.doesNotMatch(card,/\bnone\b/);
+  assert.deepEqual(old,before,'render and Check inspection do not rewrite stored model/history');
+  m.unit=t.unit;assert.equal(M.inspect(t,m).correct,false);assert.match(M.inspect(t,m).feedback,/重新点「把它们拼成一段摘要」/);
+  M.act(t,m,'b21-report');assert.ok(M.inspect(t,m).correct);
+  assert.equal(M.inspect(t,m).feedback,positive.feedback);
+  assert.deepEqual(m.history.slice(0,initialHistory.length),initialHistory);
+  assert.equal(m.history.at(-2).f.unit,'none');assert.equal(m.history.at(-1).f.unit,t.unit);
+  assert.ok(M.valid(t,JSON.parse(JSON.stringify(m))));
+  assert.doesNotMatch(V.visual(t,m).split('你拼出的摘要')[1],/没有单位|单位待核对/);
+ }
+ const t=TASKS.datasummary[1],m=M.example(t);
+ m.answers[0]='always';assert.equal(M.inspect(t,m).correct,false);
+ assert.doesNotMatch(M.inspect(t,m).feedback,/平均14|平均是14/);
+});
+
+test('reaction-time summary offers full and local views before the original fields without changing work',()=>{
+ const t=TASKS.datasummary[0],m=M.initial(t),before=structuredClone(m),taskBefore=structuredClone(t);
+ const html=V.render(t,m);
+ assert.match(html,/先看看发生了什么/);
+ assert.match(html,/0～5秒/);
+ assert.match(html,/0\.20～0\.50秒/);
+ assert.match(html,/两图刻度不同/);
+ assert.match(html,/能只凭这些时间知道/);
+ const points=(s,key)=>{const part=s.split('data-b21-reaction-'+key+'>')[1]?.split('</div>')[0];assert.ok(part);return [...part.matchAll(/<circle [^>]*><title>([^<]+)<\/title>/g)].map(x=>x[1]);};
+ assert.deepEqual(points(html,'all'),t.values.map(n=>String(n)+' 秒'));
+ assert.deepEqual(points(html,'near'),t.values.filter(n=>n>=.2&&n<=.5).map(n=>String(n)+' 秒'));
+ assert.ok(html.indexOf('把发现说清楚')<html.indexOf('data-xfield="who"'));
+ assert.doesNotMatch(html,/你拼出的摘要/);
+ assert.deepEqual(m,before);assert.deepEqual(t,taskBefore);
+ assert.equal(M.inspect(t,m).correct,false);
+ const good=M.example(t);assert.equal(M.inspect(t,good).correct,true);
+ assert.match(V.visual(t,good),/你拼出的摘要/);
+ for(const other of TASKS.datasummary.slice(1))assert.doesNotMatch(V.visual(other,M.initial(other)),/data-b21-reaction-guide/);
+ assert.doesNotMatch(V.visual(PRACTICE.datasummary,M.initial(PRACTICE.datasummary)),/data-b21-reaction-guide/);
+});
+
+test('B21 summary names precise measures and supports deriving them from actual ordered records',()=>{
+ for(const t of TASKS.datasummary){
+  const m=M.initial(t),before=structuredClone(m),original=structuredClone(t);
+  const html=V.render(t,m),ordered=[...t.values].sort((a,b)=>a-b),h=Math.floor(ordered.length/2);
+  const records=[...html.matchAll(/data-b21-rank="(\d+)" data-b21-source-value="([^"]+)"/g)].map(x=>[Number(x[1]),Number(x[2])]);
+  assert.deepEqual(records,ordered.map((value,i)=>[i+1,value]));
+  const ranks=(name)=>[...html.split('data-b21-quartile-group="'+name+'">')[1].split('</div><small>')[0].matchAll(/data-b21-rank="(\d+)" data-b21-source-value="[^"]+" class="middle"/g)].map(x=>Number(x[1]));
+  const expected=(length,start)=>[...new Set([Math.floor((length-1)/2),Math.floor(length/2)])].map(i=>start+i+1);
+  assert.deepEqual(ranks('下半组'),expected(h,0));
+  assert.deepEqual(ranks('上半组'),expected(h,ordered.length-h));
+  if(ordered.length%2)assert.deepEqual(ranks('整体中间'),[h+1]);
+  assert.match(html,/四分位距（IQR）= Q3 − Q1/);
+  assert.match(html,/平均绝对离差（MAD）/);
+  assert.match(html,/data-b21-quartile-ruler/);
+  assert.match(html,/data-b21-stat-label="median">四分位距（IQR）/);
+  assert.match(html,/data-b21-stat-label="mean">平均绝对离差（MAD）/);
+  assert.doesNotMatch(html,/散开程度是多少/);
+  assert.doesNotMatch(b06PresentationPrompt(t),/散开程度|位置与散开/);
+  assert.deepEqual(m,before);assert.deepEqual(t,original);
+  assert.equal(M.inspect(t,m).correct,false);
+  for(const pair of t.allowedPairs||[t.pair]){
+   const good=M.example(t),stats=M.stats(t.values);
+   good.pair=pair;good.reason=t.allowedPairs?(pair==='median'?'middle':'all'):good.reason;
+   good.center=String(pair==='median'?stats.median:stats.mean);
+   good.spread=String(pair==='median'?stats.iqr:stats.mad);
+   M.act(t,good,'b21-report');assert.ok(M.inspect(t,good).correct);
+   const name=pair==='median'?'四分位距（IQR）':'平均绝对离差（MAD）';
+   for(const wrong of ['',String(Number(good.spread)+1)]){
+    const bad=structuredClone(good);bad.spread=wrong;M.act(t,bad,'b21-report');
+    assert.equal(M.inspect(t,bad).correct,false);
+    assert.ok(M.inspect(t,bad).feedback.includes('「'+name+'」'));
+    assert.ok(M.valid(t,JSON.parse(JSON.stringify(bad))));
+   }
+   const badCenter=structuredClone(good);badCenter.center='';M.act(t,badCenter,'b21-report');
+   assert.equal(M.inspect(t,badCenter).correct,false);
+   assert.ok(M.inspect(t,badCenter).feedback.includes(pair==='median'?'「中位数」':'「平均数」'));
+  }
+ }
+ assert.equal(b06PresentationPrompt({type:'x-counttrail',recount:true,prompt:'old'}),'先数一次。换个起点或顺序再数，比较两次总数。');
+ assert.equal(b06PresentationPrompt({type:'other',prompt:'散开程度'}),'散开程度');
+});
+
+test('summary prioritizes interpretation; reference and calculation are optional and do not alter answers',()=>{
+ for(const t of TASKS.datasummary){
+  const m=M.initial(t),before=structuredClone(m),html=V.render(t,m),s=M.stats(t.values);
+  assert.match(html,/本题要说明为什么选择这组统计量/);
+  assert.match(html,/<details class="b21-card b21-calculation" data-b21-stat-reference>/);
+  assert.match(html,/<details class="b21-card b21-calculation" data-b21-method-view="median">/);
+  assert.match(html,/<details class="b21-card b21-calculation" data-b21-method-view="mean">/);
+  assert.doesNotMatch(html,/<details open[^>]*data-b21-(stat-reference|method-view)/);
+  const ref=html.split('data-b21-stat-reference>')[1].split('</details>')[0];
+  for(const x of [s.median,s.iqr,s.mean,s.mad])assert.ok(ref.includes(String(Math.round(x*1e8)/1e8)+' '+t.unit));
+  assert.match(ref,/不是你已填写或独立计算的结果/);
+  assert.equal(m.center,'');assert.equal(m.spread,'');assert.deepEqual(m,before);
+  assert.equal(M.inspect(t,m).correct,false);
+  assert.equal(M.inspect(t,M.example(t)).correct,true);
+ }
+ // The shared final explanation and frozen lesson catalog intentionally remain unchanged.
+ // The task's rendered observation, controls and post-Check reflection carry the new wording.
+});

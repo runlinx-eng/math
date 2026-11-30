@@ -396,6 +396,8 @@ jobs:
             tests/p9-fracdecompose-evidence.test.mjs
             tests/p9-scalechain-evidence.test.mjs
             tests/phase5-b18.test.mjs
+            tests/b21-summary-correction.test.mjs
+            tests/b04-chart-answer-guidance.test.mjs
             tests/p9-numeric-compat.test.mjs
             tests/p10-numeric-save-races.test.mjs
             tests/p9-samefraction-evidence.test.mjs
@@ -506,6 +508,15 @@ jobs:
         with:
           name: teaching-tool-core-overall-review-${{ github.run_attempt }}
           path: verification/teaching-tool-core-overall-review/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Preserve third-stage extension static risk table
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: teaching-tool-extension-overall-review-${{ github.run_attempt }}
+          path: verification/teaching-tool-extension-overall-review/
           if-no-files-found: warn
           retention-days: 7
 
@@ -626,6 +637,14 @@ jobs:
           name: targeted-result-${{ matrix.id }}-attempt-${{ github.run_attempt }}
           path: verification/targeted-results/*.json
           if-no-files-found: error
+      - name: Preserve stage-3 extension risk browser evidence
+        if: ${{ always() && matrix.script == 'tests/stage3-extension-risk-browser.cjs' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage3-extension-risk-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: verification/stage3-extension-risk/
+          if-no-files-found: error
+          retention-days: 7
       # #378: retain exact inventory, candidate and replay evidence for the shared teaching-tool audit.
       - name: Preserve teaching-tool contract evidence
         if: ${{ success() && matrix.script == 'tests/teaching-tool-production-browser.cjs' }}
@@ -687,6 +706,22 @@ jobs:
         with:
           name: b21-sample-feedback-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
           path: verification/b21-sample-feedback/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve B21 summary correction and context review evidence
+        if: ${{ success() && matrix.script == 'tests/b21-summary-correction-browser.cjs' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: b21-summary-correction-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: verification/b21-summary-correction/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve B04 chart answer guidance evidence
+        if: ${{ success() && matrix.script == 'tests/b04-chart-answer-guidance-browser.cjs' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: b04-chart-answer-guidance-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: verification/b04-chart-answer-guidance/
           if-no-files-found: error
           retention-days: 30
       - name: Preserve net representation and prediction review evidence

@@ -4,7 +4,7 @@ const n=(key,label,value,attrs='')=>`<label class="field">${label}<input type="n
 // The original moved flag separates the two recorded counting rounds.
 // In recount, it does not change the positions of the objects.
 // Presentation only: never change the source task or its reviewed fingerprint.
-export const b06PresentationPrompt=t=>t.type==='x-counttrail'&&t.recount?'先数一次。换个起点或顺序再数，比较两次总数。':t.prompt;
+export const b06PresentationPrompt=t=>t.type==='x-counttrail'&&t.recount?'先数一次。换个起点或顺序再数，比较两次总数。':t.type==='x-statbrief'?t.prompt.replace('代表位置、散开程度','中心位置、离散程度').replace('“位置与散开”','中心与离散程度统计量').replace('哪种中间、单位和中间一半','中心统计量、单位和离散程度统计量'):t.prompt;
 export const recountReady=(t,m)=>!m.moved&&m.taps.length===t.n&&new Set(m.taps).size===t.n&&m.taps.every(i=>Number.isInteger(i)&&i>=0&&i<t.n)&&m.total!==null;
 const beadName=i=>String.fromCharCode(65+i);
 const recountBeads=(t,m,taps)=>{
