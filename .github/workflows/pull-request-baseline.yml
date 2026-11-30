@@ -509,6 +509,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Preserve third-stage extension static risk table
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: teaching-tool-extension-overall-review-${{ github.run_attempt }}
+          path: verification/teaching-tool-extension-overall-review/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Preserve core thinking evidence review table
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
