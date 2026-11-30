@@ -109,7 +109,7 @@ test('#378 exact core inventory, actual initial and restored markup, static risk
  assert.equal(rows.length,400);assert.deepEqual(hard,[],'Actual renderer/contract errors, not heuristic risk flags');
 });
 
- 
+
 // #378 next scope: 470 stage-3 extension positions. Keep this inventory and
 // diagnostic rendering report separate from the 400 core positions. No UX
 // acceptance, re-admission, mathematical evidence promotion or learner data.
