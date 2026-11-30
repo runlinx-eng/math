@@ -60,7 +60,8 @@ async function run(){
     const rect=x=>{if(!x)return null;const r=x.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
     const r=rect(e),bar=document.querySelector('#scene .execution-command');
     const points=[.2,.5,.8].map(f=>{const x=r.left+r.width*f,y=r.top+r.height/2,inside=x>=0&&x<innerWidth&&y>=0&&y<innerHeight,hit=inside?document.elementFromPoint(x,y):null;return {x,y,inside,controlHit:!!hit&&(hit===e||e.contains(hit)),actionBarHit:!!hit&&!!bar&&bar.contains(hit),hitTag:hit?.tagName||null,hitId:hit?.id||null};});
-    return {viewport:{width:innerWidth,height:innerHeight},scrollY,control:r,actionBar:rect(bar),actionBarPosition:bar?getComputedStyle(bar).position:null,points,centerReachable:points[1].controlHit};
+    const measuredViewport={width:innerWidth,height:innerHeight};
+    return {viewport:measuredViewport,scrollY,control:r,actionBar:rect(bar),actionBarPosition:bar?getComputedStyle(bar).position:null,points,centerReachable:points[1].controlHit};
    });
   }
   async function probeControl(key,tag){
