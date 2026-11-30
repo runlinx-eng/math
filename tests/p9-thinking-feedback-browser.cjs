@@ -420,6 +420,33 @@ const check=(condition,message)=>{if(!condition)throw Error(message);checks.push
   await next();await waitNative('decimalsum',1);
   check(await repair.count()===0,'specific correction cannot leak to next question');
   console.log('CORE_378_MAC_DECIMAL_REPAIR_OK '+JSON.stringify({source:'decimalsum:0',wrongChecks:6,correctChecks:1,originalGraderUnchanged:true,childTrial:false}));
+
+  // #378 user screenshot: reproduce the original 1/3 share using a keyboard X.
+  // Correct math is not accepted by the frozen input parser until the symbol is
+  // corrected. Explain that distinction; do not change the submitted values.
+  await openFresh('sharesmallpart');await waitNative('sharesmallpart',0);
+  const sharePlan=await nativePlan();
+  const screenshotEquation=sharePlan.findLast(st=>st.field==='equation');
+  check(screenshotEquation?.value==='1/12×4=1/3','exact screenshot source and correct equation');
+  await runNative(sharePlan.map(st=>st.field==='equation'?{...st,value:'1/12X4=1/3'}:st));
+  check(await page.locator('#check-feedback .feedback-next').count()===0,'no format diagnosis before Check');
+  await submit();
+  const symbolRepair=page.locator('#check-feedback .feedback-next');
+  check(await symbolRepair.isVisible()&&(await symbolRepair.locator('strong').innerText())==='先核对乘号写法','specific keyboard multiplication syntax feedback');
+  const shareWrong=structuredClone((await savedNative('sharesmallpart')).cases[0].attempts);
+  check(shareWrong.length===1&&shareWrong[0].value.equation==='1/12X4=1/3'&&!await nativeVerdict('sharesmallpart',0,shareWrong[0].value),'original raw X attempt retained and grader rejects it');
+  check(await page.locator('#thinking-feedback').count()===0,'format error cannot award successful reflection');
+  await shot('378-sharesmallpart-keyboard-x');
+  await page.reload();await waitNative('sharesmallpart',0);
+  check(await symbolRepair.isVisible(),'format feedback restores after reload');
+  await field('equation','1/12*4=1/3');await submit();
+  const shareCorrect=(await savedNative('sharesmallpart')).cases[0].attempts;
+  check(shareCorrect.length===2&&same(shareCorrect.slice(0,1),shareWrong)&&shareCorrect[1].value.equation==='1/12*4=1/3','actual keyboard correction preserves both literal submissions');
+  check(await nativeVerdict('sharesmallpart',0,shareCorrect[1].value),'unchanged original grader accepts keyboard *');
+  check(await page.locator('#actions [data-do="next"]').isEnabled()&&await symbolRepair.count()===0,'ordinary Next available and obsolete format hint removed');
+  await next();await waitNative('sharesmallpart',1);
+  check(await symbolRepair.count()===0,'format hint does not leak to another question');
+  console.log('CORE_378_MAC_FRACSHARE_SYMBOL_OK '+JSON.stringify({source:'sharesmallpart:0',wrong:'X',correct:'*',historyPreserved:true,originalGraderUnchanged:true,childTrial:false}));
   check(errors.length===0&&remote.length===0,'no page errors or remote calls during local learning flow');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,remote,snapshots,childTrial:false,independentMathReview:false},null,2));
   console.log('P9_THINKING_FEEDBACK_BROWSER_OK '+JSON.stringify({checks:checks.length,errors,remote}));
