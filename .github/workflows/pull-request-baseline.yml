@@ -396,6 +396,7 @@ jobs:
             tests/p9-fracdecompose-evidence.test.mjs
             tests/p9-scalechain-evidence.test.mjs
             tests/phase5-b18.test.mjs
+            tests/b21-summary-correction.test.mjs
             tests/p9-numeric-compat.test.mjs
             tests/p10-numeric-save-races.test.mjs
             tests/p9-samefraction-evidence.test.mjs
