@@ -1,6 +1,6 @@
 import {registerClientRelease} from '../sw-client.js';
 import {needsThreeView,loadThreeViews} from './three-view-runtime.js';
-registerClientRelease('math-explorer-v54-377-progress-rings-20261129');
+registerClientRelease('math-explorer-v54-378-correction-r2-20261130');
 // Embedded learning is a fixed reading workspace. A Mac trackpad pinch appears
 // in Chromium as Ctrl+wheel and otherwise magnifies the entire web page.
 // Consume only accidental pinch gestures inside an embedded lesson; normal
@@ -34,7 +34,7 @@ import {thinkingFeedback,thinkingGuide} from './thinking-feedback.js';
 import {ISSUE341_FORMAL_MANIFEST,hasIssue341FormalSource,hasIssue341FormalSession}
  from './issue341-formal-admissions.js';
 import {renderP3Flow} from './p3-view.js';
-import {LEARNING_STEPS,learningStage,learningActionPlan,stageGuidance,checkedMathExplanation,nextRouteLessonId,correctionGuidance,executionCue,activityTitle} from './workspace-flow.js';
+import {LEARNING_STEPS,learningStage,learningActionPlan,stageGuidance,checkedMathExplanation,nextRouteLessonId,correctionGuidance,executionCue,activityTitle,CORRECTION_GUIDANCE_REVISION} from './workspace-flow.js';
 import {WORKBENCH_BEATS,workbenchBeat,mountWorkbenchShell,syncWorkbenchScroll,syncWorkbenchLocation,studyActionFocusForWorkbench,workbenchProcessPresentation} from './workbench-presentation.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // The fixed shell belongs to the native network learning frame only.
@@ -414,6 +414,7 @@ function render(){$('[data-do="question"]').disabled=blocked;cleanupB06?.();clea
  if(a.view!=='summary'&&(['x-solid','x-net','x-s23-frame'].includes(task().type)||task().type.startsWith('x-g27-')||task().type==='x-a30-solid'||task().type==='x-m31-cubes'||task().type==='x-m31-product'||task().type==='x-p34-growth'||task().type==='x-powerbuild'&&task().pow===3)){const key=id+':'+a.view+':'+a.index;if(extraLab&&extraKey!==key){extraLab.destroy();extraLab=null;}if(!extraLab){const patternGrowth=task().type==='x-p34-growth',power=task().type==='x-powerbuild',frame=task().type==='x-s23-frame',space=task().type.startsWith('x-g27-'),fractionCube=task().type==='x-m31-cubes',fractionProduct=task().type==='x-m31-product',areaSolid=task().type==='x-a30-solid'||fractionProduct;extraLab=new (patternGrowth?PatternGrowthView:fractionCube?FractionCubeView:areaSolid?AreaSolidLab:space?SpaceLab:frame?FrameView:power?PowerView:SolidView)($('#extra-world'),task(),i=>fractionProduct?null:edit(m=>actExtra(task(),m,patternGrowth?'p34-fill':fractionCube?'m31-fill':areaSolid?'a30-face':space?'g27-probe':frame?'g23-stick':power?'power-cell':'solid-mark',space?{}:{index:i}),{renderNow:true}),()=>patternGrowth?edit(m=>actExtra(task(),m,'p34-turn'),{renderNow:true}):fractionCube||fractionProduct?edit(m=>actExtra(task(),m,'m31-turn'),{renderNow:true}):areaSolid?edit(m=>actExtra(task(),m,'a30-turn'),{renderNow:true}):space?edit(m=>actExtra(task(),m,'g27-turn'),{renderNow:true}):frame?edit(m=>actExtra(task(),m,'g23-turn'),{renderNow:true}):update(()=>{}));extraKey=key;if(!space||model()?.board?.turned)extraLab.restoreCamera(a.ui?.camera);}else extraLab.attach($('#extra-world'));extraLab.update(model());}else if(extraLab){extraLab.destroy();extraLab=null;extraKey='';}if(accessOpen&&$('.x-access'))$('.x-access').open=true;if(edgeListOpen&&$('.g23-edge-list'))$('.g23-edge-list').open=true;
  if(a.view!=='summary'&&B06_TYPES.has(task().type)){cleanupB06=mountB06($('#work'),task(),model,{mutate:(act,data={},renderNow=true)=>edit(m=>actExtra(task(),m,act,data),{renderNow}),saveInk:stroke=>edit(m=>m.ink.push(stroke)),help:()=>{if(a.view==='task')update(r=>supportLesson(r));}});if(writingOpen&&$('.b6-writing'))$('.b6-writing').open=true;}
  $('#record-body').innerHTML=`<p>任务 ${summary.done} / ${summary.total} 完成。${summary.independent?'这次有未借助提示的操作证据。':'尝试、提示和修正会保留。'}文字解释保留待确认。</p>${Object.entries(a.cases).map(([i,r])=>`<p>任务 ${Number(i)+1}：${r.attempts.length} 次提交；${r.support?'看过支持':'未主动看支持'}。${r.attempts.map((e,j)=>`第 ${j+1} 次${inspect(sessionTasks(id)[i],e.value).correct?'成立':'需修改'}${e.exposed?'（看过本题反馈）':''}`).join('；')}</p>`).join('')}${a.notes.map(n=>`<p>我的发现（待确认）：${esc(n.text)}</p>`).join('')}`;
+ $('#record-body').insertAdjacentHTML('beforeend','<p id="correction-build" class="muted">纠错组件版本：'+esc(CORRECTION_GUIDANCE_REVISION)+'</p>');
  renderP3Flow($('#p3-learning-flow'),{atlas,id,record:a,embedded:parent!==window,primarySessionId:a.view==='summary'?(nextLearningLesson()||nextLinkedPractice()?.id):null});
  if(a.view==='summary'){
   const explanation=$('#system-explanation'),source=$('#source-goals-details');
