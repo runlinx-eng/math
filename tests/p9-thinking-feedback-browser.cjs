@@ -381,6 +381,45 @@ const check=(condition,message)=>{if(!condition)throw Error(message);checks.push
   }
   console.log('CORE_378_REPRESENTATIVES '+JSON.stringify({planned:coreSamples.length,passed:coreResults.filter(r=>r.passed).length,samples:coreResults.map(r=>({id:r.id,index:r.index,passed:r.passed,error:r.error}))}));
   check(coreResults.length===9&&coreResults.every(r=>r.passed),'all nine exact #378 representative native browser flows');
+
+  // #378 Mac sample: distinct actual errors receive useful next-step guidance.
+  // The original grader is unchanged, both inverse directions of this addition
+  // remain legal (either addend may be removed), and no answer is prefilled.
+  await openFresh('decimalsum');await waitNative('decimalsum',0);
+  await page.locator('#thinking-guide').waitFor({state:'attached'});
+  const repair=page.locator('#check-feedback .feedback-next');
+  const wrongRepair=async title=>{
+   await submit();
+   check(await repair.isVisible()&&(await repair.locator('strong').innerText())===title,'Mac decimalsum repair: '+title);
+   const txt=await repair.innerText();
+   check(!/6\.23|3\.45|2\.78/.test(txt),'repair never reveals a numeric solution: '+title);
+   check(await page.locator('#thinking-feedback').count()===0,'no successful reflection on '+title);
+   const record=await savedNative('decimalsum');
+   check((await nativeVerdict('decimalsum',0,record.cases[0].attempts.at(-1).value))===false,'original grader rejects '+title);
+  };
+  check(await repair.count()===0,'no corrective diagnosis before Check');
+  await wrongRepair('先留下估算');
+  await field('unit','100');await field('roundedA','3');await field('roundedB','3');await field('estimate','6');await action('b11-estimate');
+  await field('answer','6.22');await wrongRepair('先核对精算结果');
+  await field('answer','6.23');
+  check(await repair.count()===0||!(await repair.isVisible()),'editing hides previous submitted diagnosis');
+  await wrongRepair('先核对逆算起点');
+  await field('inverseStart','6.23');await field('inverseOp','+');await wrongRepair('先核对运算方向');
+  await field('inverseOp','-');await field('inversePart','3');await wrongRepair('先核对拿走的原数');
+  await field('inversePart','3.45');await field('inverseResult','2.77');await wrongRepair('先核对逆算结果');
+  const repairAttempts=structuredClone((await savedNative('decimalsum')).cases[0].attempts);
+  await shot('378-decimalsum-repair-reverse-result');
+  await page.reload();await waitNative('decimalsum',0);
+  check(await repair.isVisible()&&(await repair.locator('strong').innerText())==='先核对逆算结果','current wrong submission restores specific correction');
+  check(same((await savedNative('decimalsum')).cases[0].attempts,repairAttempts),'reload preserves all real wrong submissions');
+  await field('inverseResult','2.78');await submit();
+  const repairFinal=(await savedNative('decimalsum')).cases[0].attempts;
+  check(repairFinal.length===7&&same(repairFinal.slice(0,6),repairAttempts),'six real incorrect submissions retained and one successful correction appended');
+  check(await nativeVerdict('decimalsum',0,repairFinal.at(-1).value),'original grader still accepts removing the other addend');
+  check(await page.locator('#thinking-feedback').isVisible()&&await repair.count()===0,'success retains bounded reflection, not an obsolete correction');
+  await next();await waitNative('decimalsum',1);
+  check(await repair.count()===0,'specific correction cannot leak to next question');
+  console.log('CORE_378_MAC_DECIMAL_REPAIR_OK '+JSON.stringify({source:'decimalsum:0',wrongChecks:6,correctChecks:1,originalGraderUnchanged:true,childTrial:false}));
   check(errors.length===0&&remote.length===0,'no page errors or remote calls during local learning flow');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,remote,snapshots,childTrial:false,independentMathReview:false},null,2));
   console.log('P9_THINKING_FEEDBACK_BROWSER_OK '+JSON.stringify({checks:checks.length,errors,remote}));
