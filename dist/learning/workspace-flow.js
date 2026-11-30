@@ -277,6 +277,7 @@ export function executionCue({stage='explore',task=null,bridge=false,hasDraft=fa
   case 'line':return '移动数轴上的标记，比较它们的位置，再检查。';
   case 'grid':return '在百格中涂色并填写相应的表示，再检查。';
   case 'match':return '调整每个杯子的水位和写法，再检查它们是否对应。';
+  case 'x-chartlab':return task.vocab&&!task.topTwo&&task.purpose!=='exact'?'先按原始记录设置每格代表的数、调整各项格数。切换四种表示，补齐标题、两条轴和三个术语，再填写「最多与最少相差」并检查。':bridge?'用下方实际配置的教具完成这条知识联系中的任务，再检查。':'按当前问题在下方直接操作、观察或填写，完成后检查。';
   case 'x-r38-counterexample':return '在下方尝试能否找到反例，再检查你构造的证据。';
   case 'x-r38-chain':return '在下方连接你的推理步骤，再检查证据。';
   default:return bridge?'用下方实际配置的教具完成这条知识联系中的任务，再检查。':'按当前问题在下方直接操作、观察或填写，完成后检查。';

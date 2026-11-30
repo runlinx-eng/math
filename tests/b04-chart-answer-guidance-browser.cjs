@@ -9,7 +9,7 @@ const {newDesktopContext,STANDARD_DESKTOP_VIEWPORT}=require('./helpers/standard-
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/b04-chart-answer-guidance');
 const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const entry=name=>import(pathToFileURL(path.join(root,name)).href);
-const checks=[],observations=[],screenshots=[],errors=[];
+const checks=[],observations=[],screenshots=[],viewportChecks=[],errors=[];
 const mark=(v,label)=>{assert.ok(v,label);checks.push(label);};
 const same=(a,b,label)=>{assert.deepEqual(a,b,label);checks.push(label);};
 async function run(){
@@ -52,6 +52,34 @@ async function run(){
    await (await control(sel)).click();
   }
   async function shot(tag){const name=tag+'.png';await page.screenshot({path:path.join(out,name),fullPage:true});screenshots.push(name);}
+  // Full-page images cannot establish whether a sticky footer intercepts a pointer.
+  // Record real viewport hit tests, then use wheel and mouse only to reach two native controls.
+  async function viewportShot(tag){const name=tag+'.png';await page.screenshot({path:path.join(out,name),fullPage:false});screenshots.push(name);}
+  async function geometry(el){
+   return el.evaluate(e=>{
+    const rect=x=>{if(!x)return null;const r=x.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+    const r=rect(e),bar=document.querySelector('#scene .execution-command');
+    const points=[.2,.5,.8].map(f=>{const x=r.left+r.width*f,y=r.top+r.height/2,inside=x>=0&&x<innerWidth&&y>=0&&y<innerHeight,hit=inside?document.elementFromPoint(x,y):null;return {x,y,inside,controlHit:!!hit&&(hit===e||e.contains(hit)),actionBarHit:!!hit&&!!bar&&bar.contains(hit),hitTag:hit?.tagName||null,hitId:hit?.id||null};});
+    return {viewport:{width:innerWidth,height:innerHeight},scrollY,control:r,actionBar:rect(bar),actionBarPosition:bar?getComputedStyle(bar).position:null,points,centerReachable:points[1].controlHit};
+   });
+  }
+  async function probeControl(key,tag){
+   const el=await control('[data-xfield="'+key+'"]');
+   const samples=[await geometry(el)],v=page.viewportSize();
+   await page.mouse.move(v.width/2,v.height/2);
+   for(let i=0;i<15&&!samples.at(-1).centerReachable;i++){
+    const g=samples.at(-1),center=g.control.top+g.control.height/2;
+    await page.mouse.wheel(0,center<v.height*.2?-180:180);
+    await page.waitForTimeout(150);
+    samples.push(await geometry(el));
+   }
+   const last=samples.at(-1);viewportChecks.push({stage:'wheel-reach',key,samples});
+   await viewportShot(tag+'-viewport-'+key);
+   mark(last.centerReachable,'real pointer reachable after scrolling '+key);
+   await page.mouse.click(last.points[1].x,last.points[1].y);
+   mark(await el.evaluate(e=>document.activeElement===e),'real pointer focuses original '+key);
+   if(await el.evaluate(e=>e.tagName)==='SELECT')await page.keyboard.press('Escape');
+  }
   async function record(row,stage){
    const tag=row.id+'-'+row.index;
    const r=await capture(page,out,tag,row,stage);
@@ -68,7 +96,15 @@ async function run(){
   const id='datavocab',index=0,tag=id+'-'+index;current=tag;
   const task=sessionTaskFor(id,index),row={id,index,task};
   assert.equal(task.type,'x-chartlab');assert.equal(task.vocab,true);
-  await open(id);await shot(tag+'-initial');await check();
+  await open(id);await shot(tag+'-initial');
+  const initialCue=await page.locator('#action-cue').innerText();
+  mark(await page.locator('#action-cue').isVisible()&&initialCue.includes('最多与最少相差')&&initialCue.includes('三个术语'),'first visible cue states all required operations before Check');
+  mark(!/\d/.test(initialCue),'first cue does not reveal numerical solution');
+  await viewportShot(tag+'-viewport-initial');
+  for(const key of ['y','answer'])viewportChecks.push({stage:'initial',key,samples:[await geometry(await control('[data-xfield="'+key+'"]'))]});
+  await probeControl('y',tag);await probeControl('answer',tag);
+  same((await page.locator('[data-xfield="answer"]').inputValue()),'','pointer probing leaves original answer blank');
+  await check();
   const blank=await record(row,'blank-check');
   mark(blank.attempts.length===1&&!inspect(task,blank.attempts[0].value).correct,'blank rejected and recorded');
   mark(!(await snap()).summary.cases[index].complete,'blank cannot advance');
@@ -110,13 +146,13 @@ async function run(){
   await next();await wait(id,index+1);const advanced=await record(row,'next');
   same(advanced.attempts,good.attempts,'Next preserves target history');mark((await snap()).index===index+1,'real next task reached');await shot(tag+'-next');
   same(errors,[],'no page errors or external HTTP requests');
-  console.log('B04_CHART_ANSWER_GUIDANCE_CHROMIUM_OK '+JSON.stringify({testedCheckoutSha:sha,positions:1,checks:checks.length,observations:observations.length}));
+  console.log('B04_CHART_ANSWER_GUIDANCE_CHROMIUM_OK '+JSON.stringify({testedCheckoutSha:sha,positions:1,checks:checks.length,observations:observations.length,viewportChecks:viewportChecks.length}));
  }catch(e){
   failure=String(e.stack||e);
   if(page)await page.screenshot({path:path.join(out,'failure.png'),fullPage:true}).catch(()=>{});
   throw e;
  }finally{
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({schema:'b04-chart-answer-guidance-browser/1',testedCheckoutSha:sha,chromium:browserVersion,viewport:STANDARD_DESKTOP_VIEWPORT,originalControls:true,seededLessonPositionOnly:false,current,checks,observations,screenshots,errors,failure},null,2)+'\n');
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({schema:'b04-chart-answer-guidance-browser/1',testedCheckoutSha:sha,chromium:browserVersion,viewport:STANDARD_DESKTOP_VIEWPORT,originalControls:true,seededLessonPositionOnly:false,current,checks,observations,screenshots,viewportChecks,errors,failure},null,2)+'\n');
   await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await origin?.close().catch(()=>{});
  }
 }
