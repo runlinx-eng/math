@@ -58,6 +58,37 @@ test('reaction-time summary offers full and local views before the original fiel
  assert.doesNotMatch(V.visual(PRACTICE.datasummary,M.initial(PRACTICE.datasummary)),/data-b21-reaction-guide/);
 });
 
+
+test('commute-time summary guides observation and interpretation using only the original records',()=>{
+ const t=TASKS.datasummary[1],m=M.initial(t),before=structuredClone(m),taskBefore=structuredClone(t),html=V.render(t,m);
+ assert.match(html,/data-b21-commute-guide/);
+ const section=html.split('data-b21-commute-guide>')[1].split('</section>')[0];
+ assert.match(section,/单程通勤时间/);
+ assert.match(section,/每个点代表一份记录/);
+ assert.match(section,/两图刻度不同/);
+ assert.match(section,/仅凭这些记录，能知道为什么/);
+ assert.match(section,/70分钟会怎样影响平均数/);
+ assert.match(section,/比较平均数与中位数/);
+ assert.match(section,/把发现说清楚/);
+ const points=key=>[...section.split('data-b21-commute-'+key+'>')[1].split('</div>')[0].matchAll(/<circle [^>]*><title>([^<]+)<\/title>/g)].map(x=>x[1]);
+ assert.deepEqual(points('all'),t.values.map(n=>String(n)+' 分钟'));
+ assert.deepEqual(points('near'),t.values.filter(n=>n>=0&&n<=30).map(n=>String(n)+' 分钟'));
+ assert.equal(points('all').length,11);
+ assert.equal(points('near').length,10);
+ assert.ok(html.indexOf('把发现说清楚')<html.indexOf('data-xfield="who"'));
+ assert.doesNotMatch(html,/你拼出的摘要/);
+ assert.deepEqual(m,before);assert.deepEqual(t,taskBefore);
+ assert.equal(M.inspect(t,m).correct,false);
+ const good=M.example(t),savedBefore=structuredClone(good);
+ assert.equal(M.inspect(t,good).correct,true);
+ assert.match(V.visual(t,good),/你拼出的摘要/);
+ assert.deepEqual(good,savedBefore);
+ for(const other of [TASKS.datasummary[0],TASKS.datasummary[2],PRACTICE.datasummary])assert.doesNotMatch(V.visual(other,M.initial(other)),/data-b21-commute-guide/);
+ const associated=BRIDGES.flatMap(b=>b.tasks).filter(x=>x.type==='x-statbrief'&&x.values.join(',')===t.values.join(','));
+ assert.equal(associated.length,2);
+ for(const copy of associated)assert.match(V.visual(copy,M.initial(copy)),/data-b21-commute-guide/);
+});
+
 test('B21 summary names precise measures and supports deriving them from actual ordered records',()=>{
  for(const t of TASKS.datasummary){
   const m=M.initial(t),before=structuredClone(m),original=structuredClone(t);

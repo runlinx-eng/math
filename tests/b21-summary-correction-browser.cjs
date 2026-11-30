@@ -83,6 +83,17 @@ async function run(){
     mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
     await shot(tag+'-observation');
    }else same(await page.locator('[data-b21-reaction-guide]').count(),0,tag+' other configurations retain original view');
+   if(index===1){
+    const guide=page.locator('[data-b21-commute-guide]');
+    mark(await guide.isVisible(),tag+' visible commute observation guide');
+    const full=guide.locator('[data-b21-commute-all] circle title'),near=guide.locator('[data-b21-commute-near] circle title');
+    same(await full.allTextContents(),task.values.map(n=>String(n)+' 分钟'),tag+' all original commute records');
+    same(await near.allTextContents(),task.values.filter(n=>n>=0&&n<=30).map(n=>String(n)+' 分钟'),tag+' only in-range local records');
+    const wording=await guide.innerText();
+    mark(wording.includes('两图刻度不同')&&wording.includes('70分钟会怎样影响平均数')&&wording.includes('比较平均数与中位数'),tag+' interpretation and different scales explicit');
+    mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
+    await shot(tag+'-commute-observation');
+   }else same(await page.locator('[data-b21-commute-guide]').count(),0,tag+' commute guide scoped to matching task');
    if(index===0){
     const summary=page.locator('.b21-summary-fields'),spread=summary.locator('[data-xfield="spread"]');
     same(await summary.locator('[data-b21-quartile-group] [data-b21-rank]').count(),25,tag+' sorted data preserves all 25 values');
