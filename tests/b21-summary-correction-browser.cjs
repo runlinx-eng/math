@@ -18,6 +18,7 @@ async function run(){
  let origin,browser,context,page,browserVersion=null,current=null,failure=null;
  try{
   const {sessionTaskFor}=await entry('dist/learning/bridges.js');
+  const {LESSONS}=await entry('dist/learning/catalog.js');
   const {inspect}=await entry('dist/learning/tasks.js');
   const b21=await entry('dist/learning/phase5/b21-model.js');
   origin=await createOrigin(root);browser=await chromium.launch({headless:true});browserVersion=browser.version();
@@ -189,8 +190,7 @@ async function run(){
     const explanation=page.locator('#system-explanation');
     await explanation.locator(':scope > summary').click();
     mark(await explanation.locator('.system-explanation-body').isVisible(),tag+' summary explanation available');
-    mark((await explanation.innerText()).includes('观察到的现象与结论范围'),tag+' visible course explanation preserves summary purpose');
-    mark(!(await explanation.innerText()).includes('散开程度'),tag+' old course wording absent in explanation');
+    same(await explanation.locator('.system-explanation-body > p').first().innerText(),LESSONS[id].summary,tag+' original optional course explanation retained exactly');
     await explanation.locator(':scope > summary').click();
    }
    await shot(tag+'-next');

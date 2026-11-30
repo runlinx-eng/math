@@ -34,8 +34,6 @@ function statBriefField(key,value,medianLabel,meanLabel){
  const label='<span data-b21-stat-label="fallback">'+(key==='center'?'中位数或平均数（按所选统计量）':'四分位距或平均绝对离差（按所选统计量）')+'</span><span data-b21-stat-label="median">'+medianLabel+'</span><span data-b21-stat-label="mean">'+meanLabel+'</span>';
  return f(key,'',value).replace('<label class="field">','<label class="field">'+label).replace(' aria-label=""','');
 }
-// Display-only lesson description. Keep the frozen source and directory metadata intact.
-export const statBriefLessonSummary=(sessionId,original)=>sessionId==='datasummary'?'摘要要交代记录对象、份数、测量内容、方法、单位和适合的统计量，并说明观察到的现象与结论范围。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾分布中后一组通常更稳健。':original;
 // Summary is interpretation of the recorded data, not a second calculation lesson.
 function statBriefReference(t){
  const s=stats(t.values),value=n=>String(Math.round(n*1e8)/1e8)+' '+t.unit;
