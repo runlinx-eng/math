@@ -73,6 +73,15 @@ async function run(){
    const tag=id+'-'+index;current=tag;const task=sessionTaskFor(id,index),row={id,index,task};
    assert.equal(task.type,type,tag+' native task type');
    if(index===0)await open(id);else await wait(id,index);
+   if(index===0){
+    const guide=page.locator('[data-b21-reaction-guide]');
+    mark(await guide.isVisible(),tag+' visible observation guide before fields');
+    same(await guide.locator('[data-b21-reaction-all] circle').count(),25,tag+' full view has every record');
+    same(await guide.locator('[data-b21-reaction-near] circle').count(),24,tag+' local view has only in-range records');
+    mark((await guide.innerText()).includes('两图刻度不同'),tag+' local scale explicitly distinguished');
+    mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
+    await shot(tag+'-observation');
+   }else same(await page.locator('[data-b21-reaction-guide]').count(),0,tag+' other configurations retain original view');
    await shot(tag+'-initial');
    await check();
    const blank=await record(row,'blank-check');

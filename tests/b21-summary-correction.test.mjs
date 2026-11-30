@@ -35,3 +35,24 @@ test('B21 statbrief presentation and Check guidance follow the actual saved repo
  m.answers[0]='always';assert.equal(M.inspect(t,m).correct,false);
  assert.doesNotMatch(M.inspect(t,m).feedback,/平均14|平均是14/);
 });
+
+test('reaction-time summary offers full and local views before the original fields without changing work',()=>{
+ const t=TASKS.datasummary[0],m=M.initial(t),before=structuredClone(m),taskBefore=structuredClone(t);
+ const html=V.render(t,m);
+ assert.match(html,/先看看发生了什么/);
+ assert.match(html,/0～5秒/);
+ assert.match(html,/0\.20～0\.50秒/);
+ assert.match(html,/两图刻度不同/);
+ assert.match(html,/能只凭这些时间知道/);
+ const points=(s,key)=>{const part=s.split('data-b21-reaction-'+key+'>')[1]?.split('</div>')[0];assert.ok(part);return [...part.matchAll(/<circle [^>]*><title>([^<]+)<\/title>/g)].map(x=>x[1]);};
+ assert.deepEqual(points(html,'all'),t.values.map(n=>String(n)+' 秒'));
+ assert.deepEqual(points(html,'near'),t.values.filter(n=>n>=.2&&n<=.5).map(n=>String(n)+' 秒'));
+ assert.ok(html.indexOf('把发现说清楚')<html.indexOf('data-xfield="who"'));
+ assert.doesNotMatch(html,/你拼出的摘要/);
+ assert.deepEqual(m,before);assert.deepEqual(t,taskBefore);
+ assert.equal(M.inspect(t,m).correct,false);
+ const good=M.example(t);assert.equal(M.inspect(t,good).correct,true);
+ assert.match(V.visual(t,good),/你拼出的摘要/);
+ for(const other of TASKS.datasummary.slice(1))assert.doesNotMatch(V.visual(other,M.initial(other)),/data-b21-reaction-guide/);
+ assert.doesNotMatch(V.visual(PRACTICE.datasummary,M.initial(PRACTICE.datasummary)),/data-b21-reaction-guide/);
+});
