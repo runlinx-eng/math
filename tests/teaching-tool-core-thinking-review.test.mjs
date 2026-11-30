@@ -415,6 +415,195 @@ test('#378 core thinking review uses exact source admissions and rejects missing
    }
   }
  }
+ // B18/B37: distinguish the reference whole, the amount taken and the
+ // resulting quantity. These are diagnostic replay fixtures, not student work.
+ const fractionPartsReflections={
+  "fractionOf37:0": "2小时换成120分钟后，为什么分母是120而不是2？怎样把45/120化成3/8，且所比较的两段时间都没变？",
+  "fractionOf37:1": "这里把6厘米作为比较的整体。15厘米是它的几倍？为什么15/6化成5/2后大于1，换成比较6厘米占15厘米又会怎样？",
+  "fractionOf37:2": "24颗是整个，18颗是部分。为什么先写18/24，再把分子和分母同时除以6得到3/4？这两种写法表示的数量关系变了吗？"
+ };
+ const fractionPartsObservations={
+  "fractionOf37:0": "先将2小时换为120分钟，再将45/120写成最简分数3/8",
+  "fractionOf37:1": "先把15/6写成最简分数5/2，再选择结果大于1",
+  "fractionOf37:2": "先记录部分与整体的18/24，再化为最简分数3/4"
+ };
+ const scaleChainReflections={
+  "portionoperator:0": "把200颗平均分成4份，每份多少颗？取3份时，为什么取出的量就是本轮结果？怎样用每份的量核对150颗？",
+  "portionoperator:1": "20%等于1/5和0.2。把60颗看作整个，为什么取1份五分之一就够了？为什么取出的量就是本轮结果，而不是60减去12？",
+  "portionoperator:2": "45元先减去9元得到36元，再以36元为整体算10%的3.6元，最后平分39.6元。为什么每次都要用上一轮的结果作为新整体，而不是一直用45元？",
+  "portionoperator:3": "150%等于3/2。以200颗为一个整体，每半份有多少颗？为什么可以取更多份，超过一个整体而整体的大小仍不变？",
+  "pctNames37:1": "60个的20%是五等份中的一份。20%、0.2和1/5怎样表示同一个倍数？为什么取出的量就是本轮结果12个？",
+  "pctNames37:3": "40元的25%是减少的量，不是折后的价格。怎样从40元减去这一份求剩下的量？为什么折后是原价的75%？",
+  "pctFraction37:2": "200颗的150%是一整个再加半个。为什么需要取更多份，但每个整体的大小仍是200颗？150%是原量的几倍？",
+  "pctFraction37:3": "100元增加20%，20元是增加的量。为什么还要加上原来的100元才能得到最后的量？最后的金额是原来的百分之几？",
+  "pctFraction37:4": "100元的10%是减少的量。怎样从100元拿走10元得到剩下的量？为什么结果是原来的90%而不是10%？"
+ };
+ const scaleChainObservations={
+  "portionoperator:0": ["以 200颗 为整体","每份 50颗","取出 150颗","把取出的量作为本轮结果，得到 150颗"],
+  "portionoperator:1": ["以 60颗 为整体","每份 12颗","把取出的量作为本轮结果，得到 12颗"],
+  "portionoperator:2": ["第 1 轮以 45.00元 为整体","取出 9.00元","留下 36.00元","第 2 轮以 36.00元 为整体","取出 3.60元","得到 39.60元","第 3 轮以 39.60元 为整体","得到 19.80元"],
+  "portionoperator:3": ["以 200颗 为整体","工具显示多个同样大的整体","每份 100颗","取出 300颗"],
+  "pctNames37:1": ["以 60个 为整体","把取出的量作为本轮结果，得到 12个"],
+  "pctNames37:3": ["以 40.00元 为整体","取出 10.00元","留下 30.00元"],
+  "pctFraction37:2": ["以 200颗 为整体","工具显示多个同样大的整体","取出 300颗"],
+  "pctFraction37:3": ["以 100.00元 为整体","取出 20.00元","把这部分加回本轮整体，得到 120.00元"],
+  "pctFraction37:4": ["以 100.00元 为整体","取出 10.00元","从本轮整体减去这部分，留下 90.00元"]
+ };
+ for(const [adapter,expected,count] of [['fractionparts',fractionPartsReflections,3],['scalechain',scaleChainReflections,9]]){
+  assert.equal(Object.keys(expected).length,count);
+  const reviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter===adapter);
+  assert.deepEqual(reviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(expected).sort());
+  for(const [key,reflection] of Object.entries(expected)){
+   const review=reviews.find(r=>r.key==='native:'+key);
+   assert.ok(review?.gatesPassed,'reviewed part/whole or scale source '+key);
+   assert.equal(review.feedback?.connection,reflection,'source-specific part/whole or scale reflection '+key);
+   assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+   if(adapter==='fractionparts'){
+    assert.ok(review.feedback.observation.includes(fractionPartsObservations[key]),'original two step results '+key);
+    assert.ok(review.feedback.detail.some(line=>line.includes('不证明学生独立发明算法或理解了数学解释')),'supplied cards are not independent reasoning '+key);
+    assert.ok(review.feedback.detail.some(line=>line.includes('没有自动核验学生自主策略、口头推理、实地测量或长期掌握')),'no mastery claim '+key);
+   }else{
+    let previous=-1;
+    for(const expectedText of scaleChainObservations[key]){
+     const at=review.feedback.observation.indexOf(expectedText,previous+1);
+     assert.ok(at>previous,'ordered whole/amount/result '+key+' '+expectedText);
+     previous=at;
+    }
+    assert.ok(review.feedback.detail.some(line=>line.includes('框和等分格由工具显示')&&line.includes('不判断独立作图、建模或长期掌握')),'tool diagram is not independent construction '+key);
+    if(key==='portionoperator:2')assert.ok(review.feedback.detail.some(line=>line.includes('后一轮使用前一轮留下的结果作为新整体，不能直接沿用最初的整体')),'new whole for each round');
+   }
+  }
+ }
+ // B14/B15 exact core division sources: preserve the place-value and
+ // capacity/precision distinctions without claiming independent allocation.
+ const divisionReflections={
+  "divide16:0": "3648÷16从千位开始，3个千分不到1份时怎样换成百？最后余数为0说明什么？怎样用228乘回除数核对总量？",
+  "divide16:1": "商240的个位为什么要留下0？最后余数为0时，怎样用240乘回除数核对4080？",
+  "divide16:2": "5米平均分给16人，把余量换成更小的单位时，商的每一位表示什么？为什么最后余数为0说明结果精确？",
+  "longdivide:0": "4752÷13得到365余7；把这7继续平均分给13份，每份是多少？为什么要加在整数商365上，而不是写成365.7？",
+  "longdivide:1": "80人坐每辆15座的车，余量也要安排。5辆能坐多少人？怎样用少一份的容量和当前容量说明6辆才够？",
+  "longdivide:2": "34米绳每段5米，只留下完整份。为什么不能把余量当作另一整份？怎样用6×5加上剩下的长度核对原长？",
+  "roundanswers:0": "59÷16逐位记到百分位，题目要求保留到哪里？怎样用百分位的8判断近似值，为什么3.7不是精确值？",
+  "roundanswers:1": "10元平均分3份，题目要求保留到哪里？千分位上的3怎样决定近似值？为什么3.33元不是精确值？",
+  "roundanswers:2": "80÷15的整数商是5，余量也要安排。为什么不能按最接近的整数来选车数？怎样用少一份的容量和当前容量核对？",
+  "roundanswers:3": "34÷5=6.8，题目只留下完整份。为什么不能把余量当作另一整份？0.8段对应多少米？",
+  "estimatecheck:3": "估得80÷15接近5，余量也要安排。为什么估得接近不能保证每人有座？怎样用少一份的容量和6辆的容量核对？"
+ };
+ assert.equal(Object.keys(divisionReflections).length,11);
+ const divisionReviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter==='division');
+ assert.deepEqual(divisionReviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(divisionReflections).sort());
+ for(const [key,reflection] of Object.entries(divisionReflections)){
+  const review=divisionReviews.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed,'reviewed division source '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific division reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  assert.ok(review.feedback.detail.some(line=>line.includes('不据此评价独立画图、逐物分配或长期掌握')),'division tool evidence boundary '+key);
+  assert.ok(review.feedback.detail.some(line=>line.includes('提交的倒算核对了整数商、除数和原单位余数')),'inverse relation '+key);
+  if(['longdivide:1','longdivide:2','roundanswers:2','roundanswers:3','estimatecheck:3'].includes(key))
+   assert.ok(review.feedback.detail.some(line=>line.includes('容器示意由工具按份数自动填充')),'container preview is not individual allocation '+key);
+  if(['roundanswers:0','roundanswers:1'].includes(key))
+   assert.ok(review.feedback.detail.some(line=>line.includes('近似值按精确分数')&&line.includes('实际逐位操作范围')),'rounded result is not exact '+key);
+ }
+ // Exact grouped fraction positions: replay, not independent learner reasoning.
+ const groupedReflections={
+  "manycopies:0":"5人每人吃3/8，共吃15/8。为什么实际吃了1又7/8个，却至少要买2个？",
+  "manycopies:1":"每段绳2/3米，共4段。为什么接上4组、每组2个三分之一，得到8/3米？",
+  "manycopies:2":"6份3/4得到18/4，为什么它在4和5之间？退回几个四分之一就到4？",
+  "repeatfraction:0":"每次接3/8，接4次共12个八分之一。跨过1时，为什么每个八分之一的长度不变？",
+  "repeatfraction:1":"2又1/3是7个三分之一。连续接3组为什么得到21/3，也就是7？整份和零头怎样一起参与？",
+  "repeatfraction:2":"5次1/4得到5/4。为什么4个四分之一组成1，剩下的一个四分之一还要算进去？"
+ };
+ assert.equal(Object.keys(groupedReflections).length,6);
+ const groupedReviews=positiveReview.filter(r=>r.category==='legacy'&&r.adapter==='groupwalk');
+ assert.deepEqual(groupedReviews.map(r=>r.key.slice('native:'.length)).sort(),Object.keys(groupedReflections).sort());
+ for(const [key,reflection] of Object.entries(groupedReflections)){
+  const review=groupedReviews.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed,'reviewed grouped source '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific grouped fraction reflection '+key);
+  assert.equal(review.feedback?.method,null);
+  assert.ok(review.feedback.detail.some(line=>line.includes('题目的组数与来回探索的前进次数分别计算')));
+  assert.ok(review.feedback.detail.some(line=>line.includes('没有自动评价自由解释、独立论证')));
+ }
+ // #378: close the exact legacy reflection ledger, not real learner evidence.
+ const remainingReflections={
+   "decimalsum:0": "先估3.45＋2.78，再求精确结果。为什么估计只能帮助判断数量级？怎样用6.23减去其中一个加数核对另一个？",
+   "decimalsum:1": "3.45与2.78相加时，百分位的5和8合成几个十分之一、还剩几个百分之一？十分位又怎样向个位进位？",
+   "decimalsum:2": "3.4中的4表示4个十分之一。为什么它要和2.78中的7对齐，而不是8？把3.4写成3.40，数量变了吗？",
+   "decimalsum:3": "5.03减2.67时，十分位没有可拆的十分之一。怎样先把1个一换成10个十分之一，再换出10个百分之一？",
+   "decimalsum:4": "把4.9写成4.90，为什么数量不变？4.90与4.11相差多少？为什么小数写得长不一定更大？",
+   "evenhalves:1": "把16颗平均分成2份，每份8颗。怎样用8＋8或2×8核对原来的16颗？为什么没有剩下的一颗？",
+   "storylarger:0": "从35元先花12元，再得到5元。为什么第二步从23元开始，而不是从35元重新开始？怎样核对最后的28元？",
+   "storylarger:1": "两周的12450个与8372个瓶子先按本轮选定的间隔估计。估计与精确合计20822个各有什么用途？为什么落在估计范围内不等于精确正确？",
+   "storylarger:2": "第一周后还差12550个，第二周又收集8372个。为什么继续收集会使剩余差额变小？怎样用已收集的20822个与4178个核对25000个目标？",
+   "storylarger:3": "从31550元花掉10750元，先估还剩多少。为什么要估计两数之差而不是相加？怎样用精确余款加回支出核对原预算？",
+   "storylarger:4": "41000元依次支付18650元、收到9200元、支付10750元。怎样逐项区分收入与支出，并用最后的20800元倒着核对每一步？",
+   "sharesmallpart:0": "把原整体的1/3再平均分给4人。为什么每人的量是原整体的1/12，而不是1/4？怎样把4人的量合回1/3？",
+   "sharesmallpart:1": "在你填写的故事里，1/6表示哪个整体的一小份，3表示什么？如果再把这一小份平均分为3份，每份相对于最初整体是多少？",
+   "sharesmallpart:2": "原整体的1/4平均分给2人，每人是原整体的几分之几？怎样用每人的1/8乘回2，检查得到原来的1/4？",
+   "fractiondividewords:0": "半千克巧克力平均分给3个人，整条表示1千克。为什么每人得到1/6千克，而不是1/3千克？怎样用3份合回半千克？",
+   "fractiondividewords:2": "在你填写的故事里，原整体是什么，1/4表示什么，2表示什么？怎样说明每人得到原整体的1/8，并使用故事中相应的单位？",
+   "mixedexchange:0": "2又3/5与1又4/5合起来时，7个五分之一可以合成几个整份，还剩几个五分之一？为什么合拢前后总量不变？",
+   "mixedexchange:1": "5又3/4拿走3又1/4，为什么整份和四分之一可以分别相减？剩下的2个四分之一怎样写成最简分数？",
+   "mixedexchange:2": "4又2/6拿走1又5/6，小份不够时怎样把1个整体换成6个六分之一？为什么换开前后的总量不变？怎样用剩余量加回拿走的量核对？",
+   "budgetchoices:0": "预算是60澳元，至少选两样商品。怎样根据你实际选的商品核对总价不超过预算？为什么用60元减去总价就得到余款，换一件商品可能怎样改变余款？",
+   "bigproduct:0": "2463×37的两行分别表示7份与30份。为什么第二行是2463×30而不是2463×3？怎样用两行部分积的和核对最后结果？",
+   "bigproduct:1": "4762×28的个位8与十位2分别代表8份与20份。为什么第二行要按十位排列？怎样用38096与95240相加核对总积？",
+   "negativecontext:1": "温度从−4℃升高7度，先升高4度到0℃，还要升高多少度？为什么终点3℃不是一共升高3度？"
+ };
+ const remainingAdapters={
+   "decimalsum:0": "estimate",
+   "decimalsum:1": "place",
+   "decimalsum:2": "place",
+   "decimalsum:3": "place",
+   "decimalsum:4": "place",
+   "evenhalves:1": "groups",
+   "storylarger:0": "storyledger",
+   "storylarger:1": "estimate",
+   "storylarger:2": "storyledger",
+   "storylarger:3": "estimate",
+   "storylarger:4": "storyledger",
+   "sharesmallpart:0": "fracshare",
+   "sharesmallpart:1": "fracshare",
+   "sharesmallpart:2": "fracshare",
+   "fractiondividewords:0": "fracshare",
+   "fractiondividewords:2": "fracshare",
+   "mixedexchange:0": "mixedtrade",
+   "mixedexchange:1": "mixedtrade",
+   "mixedexchange:2": "mixedtrade",
+   "budgetchoices:0": "money-cart",
+   "bigproduct:0": "multable",
+   "bigproduct:1": "multable",
+   "negativecontext:1": "directed-jump"
+ };
+ const remainingLimits={
+   "estimate": "没有自动评价自由解释、独立逆算过程或长期掌握",
+   "place": "没有自动评价自由解释、独立论证、心算策略或长期掌握",
+   "groups": "没有自动评价自由解释、独立建模或长期掌握",
+   "storyledger": "不把填写结果当作逐件操作、独立证明或长期掌握",
+   "fracshare": "不评价独立作图、实物分享、自由解释或长期掌握",
+   "mixedtrade": "没有自动评价独立作图、自由解释或长期掌握",
+   "money-cart": "不据此评价独立心算、文字解释、真实付款或长期掌握",
+   "multable": "不据此评价独立排版、文字解释或通用算法掌握",
+   "directed-jump": "不评价最初猜想正确性、徒手绘图、自由解释或长期掌握"
+ };
+ assert.equal(Object.keys(remainingReflections).length,23);
+ assert.deepEqual(Object.keys(remainingAdapters).sort(),Object.keys(remainingReflections).sort());
+ for(const [key,reflection] of Object.entries(remainingReflections)){
+  const review=positiveReview.find(r=>r.key==='native:'+key);
+  assert.ok(review?.gatesPassed&&review.category==='legacy','reviewed remaining source '+key);
+  assert.equal(review.adapter,remainingAdapters[key],'exact remaining adapter '+key);
+  assert.equal(review.feedback?.connection,reflection,'source-specific remaining reflection '+key);
+  assert.equal(review.feedback?.method,null,'no new thinking tag '+key);
+  assert.ok(review.feedback.detail.some(line=>line.includes(remainingLimits[review.adapter])),'preserve original evidence limit '+key);
+  if(key==='storylarger:2')assert.ok(review.feedback.detail.some(line=>line.includes('继续收集会减小这个差额')));
+  if(key==='budgetchoices:0')assert.ok(review.feedback.detail.some(line=>line.includes('这条显示不作为一次独立的余款作答')));
+  if(review.adapter==='fracshare'&&['sharesmallpart:1','fractiondividewords:2'].includes(key))
+   assert.ok(review.feedback.detail.some(line=>line.includes('没有判断故事语义、作者或解释是否充分')));
+ }
+ const exactLegacyReflectionKeys=[measurementReflections,ratioReflections,decimalReflections,fractionUnitReflections,fractionOrderReflections,fractionCaseReflections,fractionOperationsReflections,fdpBoardReflections,ratioNotationReflections,transformReflections,portionGroupReflections,fractionPartsReflections,scaleChainReflections,divisionReflections,groupedReflections,remainingReflections].flatMap(map=>Object.keys(map));
+ assert.equal(exactLegacyReflectionKeys.length,209,'all legacy source reflections have individual assertions');
+ assert.equal(new Set(exactLegacyReflectionKeys).size,209,'no duplicate legacy reflection positions');
+ assert.deepEqual(exactLegacyReflectionKeys.map(k=>'native:'+k).sort(),positiveReview.filter(r=>r.category==='legacy').map(r=>r.key).sort(),'exact legacy reflection union equals actual current core replay set');
  const n=fn=>rows.filter(fn).length,levels=Object.fromEntries(['A','B','C','D','E'].map(x=>[x,n(r=>r.currentEvidenceLevel===x)]));
  const leadCounts=Object.fromEntries([...new Set(rows.flatMap(r=>r.leads))].sort().map(x=>[x,n(r=>r.leads.includes(x))]));
  const summary={schema:'math-core-thinking-review/1',checkoutSha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),core:rows.length,...feedbackLedger,historicalReviewedSourceBindings:n(r=>!!r.historicalAdmission),currentLegacyReplayVerified:n(r=>r.currentLegacyReplayVerified),currentFormalBinding:n(r=>r.currentFormalBinding),currentConservativeEvidenceLevels:levels,optionalGuides:n(r=>!!r.guide),negativeFeedbackGatesPassed:n(r=>r.negativeFeedbackGatesPassed),sourceTaggedMethodEntries:n(r=>!!r.historicalAdmission?.method),sourceThinkingNodes:48,sourceUntaggedNodes:2,errors:errors.length,leadCounts,semanticHumanReviewed:0,learnerMasteryVerified:0,limits:'Exact current source and negative gate regression only. Historical A admissions unchanged. No current replay claim for historical 949 original Checks. See separate legacy/unbound diagnostic feedback report; no new MP tags or semantic or child acceptance. Leads are not automatic defects or scope-wide downgrades.'};

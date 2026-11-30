@@ -19,6 +19,24 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.goto(base+'learn.html#equivalent');
   await page.evaluate(()=>localStorage.removeItem('math-explorer-v2'));
   await page.reload();await waitLesson();
+  // #378: exact unbound non-grid control within the existing real P10 path.
+  // Confirm the scope and absence of admission independently of the feedback UI.
+  const grade=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../dist/data/grade-panorama-lite.json'),'utf8'));
+  const manifest=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../docs/spatial-learning/evidence-review-manifest.json'),'utf8'));
+  const unboundSource=await page.evaluate(async()=>{
+   const {LESSONS}=await import('./learning/catalog.js');
+   const {sessionTaskFor}=await import('./learning/bridges.js');
+   const {id,index}=mathLesson.snapshot();
+   return {id,index,nodeId:LESSONS[id].topicId,type:sessionTaskFor(id,index).type};
+  });
+  check(unboundSource.id==='equivalent'&&unboundSource.index===0&&unboundSource.nodeId==='mt_Ep7TDFuYUa'&&unboundSource.type==='equivalent','#378 exact native non-grid source');
+  const curriculum=grade.nodeMappings.find(x=>x.nodeId===unboundSource.nodeId)?.curriculum;
+  check(curriculum?.primaryStages?.includes('stage-3')&&curriculum.roles?.['stage-3']==='main','#378 stage-3 main scope');
+  check(!manifest.tasks.some(x=>x.sessionId===unboundSource.id&&x.index===unboundSource.index),'#378 no reviewed admission for target position');
+  const noSourceFeedback=async label=>{
+   check(await page.locator('#thinking-guide').count()===0&&await page.locator('#thinking-feedback').count()===0,'#378 unbound source has neither guide nor strict feedback: '+label);
+  };
+  await noSourceFeedback('blank');
   check(await page.locator('#scene>.learning-region').evaluateAll(els=>JSON.stringify(els.map(e=>e.id))===JSON.stringify(['learning-problem','learning-interaction','learning-check','learning-next'])),'fixed four-region learning layout');
   const other=await ctx.newPage();
   await other.goto(base+'learn.html#equivalent');
@@ -26,6 +44,7 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.locator('#actions [data-do="check"]').click();
   let state=await read(page);
   check(state.lessons.equivalent.cases[0].attempts.length===1,'first real incorrect submission persisted');
+  await noSourceFeedback('wrong Check');
   const before=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
   await other.locator('[data-do="row-part"][data-row="0"][data-index="1"]').click();
   check((await other.locator('#storage-warning').innerText()).includes('已停止保存'),'stale learning tab shows a blocking warning');
@@ -41,10 +60,25 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   check(await page.locator('#scene').getAttribute('data-stage')==='recheck','refresh restores corrected unsubmitted work');
   state=await read(page);
   check(state.lessons.equivalent.cases[0].attempts.length===1&&state.lessons.equivalent.cases[0].support===true,'wrong attempt and hint history survive refresh');
+  await noSourceFeedback('corrected but not submitted after reload');
   await page.locator('#actions [data-do="check"]').click();
   check(await page.locator('#scene').getAttribute('data-stage')==='passed','corrected math submission passes original grader');
   check((await read(page)).lessons.equivalent.cases[0].attempts.length===2,'both submissions remain in real storage');
   await picture('02-recheck-passed');
+  await noSourceFeedback('correct Check');
+  const unboundAttempts=(await read(page)).lessons.equivalent.cases[0].attempts;
+  const originalVerdicts=await page.evaluate(async attempts=>{
+   const {sessionTaskFor}=await import('./learning/bridges.js');
+   const {inspect}=await import('./learning/tasks.js');
+   return attempts.map(a=>inspect(sessionTaskFor('equivalent',0),a.value).correct===true);
+  },unboundAttempts);
+  check(JSON.stringify(originalVerdicts)==='[false,true]','#378 original grader distinguishes wrong and corrected real attempts');
+  await page.reload();await waitLesson();
+  check((await page.evaluate(()=>mathLesson.snapshot())).index===0&&await page.locator('#scene').getAttribute('data-stage')==='passed','#378 correct unbound Check restored on original task');
+  check(JSON.stringify((await read(page)).lessons.equivalent.cases[0].attempts)===JSON.stringify(unboundAttempts),'#378 both original attempts retained unchanged');
+  await noSourceFeedback('correct Check after reload');
+  check(await page.locator('#actions [data-do="next"]').isEnabled(),'#378 unbound source still allows ordinary Next');
+  console.log('CORE_378_UNBOUND_NATIVE_OK '+JSON.stringify({source:unboundSource,originalVerdicts,feedback:false,guide:false,restored:true,nextEnabled:true,childTrial:false}));
 
   await page.locator('#actions [data-do="next"]').click();
   await page.locator('input[data-field="mark"]').fill('4');

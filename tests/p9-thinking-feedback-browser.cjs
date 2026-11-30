@@ -216,6 +216,264 @@ const check=(condition,message)=>{if(!condition)throw Error(message);checks.push
   await field('equation','3/8=1/8+2/8');await submit();
   check(await detail.count()===1&&!(await detail.evaluate(el=>el.open)),'B18 current recheck restores collapsed feedback');
   await next();check((await page.evaluate(()=>mathLesson.snapshot())).index===1,'B18 next does not require opening evidence');
+
+  // #378 exact final-reflection acceptance. Start from a fresh native lesson,
+  // walk its preceding questions via actual controls and Next, then check the
+  // target, correct it, reload and return to the knowledge-space route.
+  // solveSteps is a read-only driver plan; no model or saved state is injected.
+  const coreSamples=[
+   ['decimalsum',0,'estimate','为什么估计只能帮助判断数量级','answer','0','6.23'],
+   ['decimalsum',3,'place','怎样先把1个一换成10个十分之一','answer','0','2.36'],
+   ['evenhalves',1,'groups','为什么没有剩下的一颗','answer','7','8'],
+   ['storylarger',2,'storyledger','为什么继续收集会使剩余差额变小'],
+   ['sharesmallpart',1,'fracshare','在你填写的故事里','answer','1/6','1/18'],
+   ['mixedexchange',2,'mixedtrade','怎样把1个整体换成6个六分之一','answer','2/3','5/2'],
+   ['budgetchoices',0,'money-cart','预算是60澳元，至少选两样商品'],
+   ['bigproduct',1,'multable','怎样用38096与95240相加核对总积','answer','133335','133336'],
+   ['negativecontext',1,'directed-jump','为什么终点3℃不是一共升高3度','answer','7','3']
+  ];
+  const coreResults=[];
+  const nativeTask=()=>page.evaluate(async()=>{
+   const {sessionTaskFor}=await import('./learning/bridges.js');
+   const {id,index}=mathLesson.snapshot();
+   return sessionTaskFor(id,index);
+  });
+  const nativePlan=async()=>{
+   const t=await nativeTask();
+   if(t.type==='x-pvpair'){
+    const steps=[];
+    for(let i=0;i<2*Math.floor(t.n/2);i++)steps.push({action:'pv-pair',data:{index:i}});
+    steps.push({field:'pairsCount',value:Math.floor(t.n/2)},{field:'leftover',value:t.n%2},{field:'kind',value:t.n%2?'odd':'even'});
+    if(t.equation){for(let i=0;i<Math.floor(t.n/2);i++)steps.push({field:'counts.'+i,value:2*(i+1)});steps.push({field:'a',value:t.n/2},{field:'b',value:t.n/2});}
+    return steps;
+   }
+   if(t.type==='x-signedline'&&t.mode==='place'){
+    const steps=t.values.map((v,i)=>({slider:'positions.'+i,value:v*100}));
+    if(t.zero)steps.push({field:'zero',value:'reference'});
+    if(t.compare)steps.push({field:'relation',value:t.values[t.compare[0]]<t.values[t.compare[1]]?'<':'>'});
+    return steps;
+   }
+   if(t.type==='x-directedjump'&&t.path&&!t.reverse){
+    const result=t.start+(t.op==='+'?t.operand:-t.operand);
+    const steps=[{slider:'anchor',value:t.start},{field:'guess',value:result},{action:'direct-predict'}];
+    for(const n of t.path)steps.push({field:'size',value:Math.abs(n)},{field:'dir',value:n<0?'left':'right'},{action:'direct-jump'});
+    steps.push({field:'answer',value:result});
+    if(t.zero)steps.push({field:'zero',value:'reference'});
+    return steps;
+   }
+   return page.evaluate(async()=>{
+    const {sessionTaskFor}=await import('./learning/bridges.js');
+    const {id,index}=mathLesson.snapshot(),t=sessionTaskFor(id,index);
+    const handlers=[await import('./learning/phase5/b11-model.js'),await import('./learning/phase5/b13-model.js'),await import('./learning/phase5/b14-model.js'),await import('./learning/phase5/b18-model.js'),await import('./learning/phase5/b33-model.js')];
+    const h=handlers.find(m=>m.TYPES.has(t.type));
+    if(!h)throw Error('No native UI driver plan for '+id+':'+index+' '+t.type);
+    return h.solveSteps(t);
+   });
+  };
+  const slideTo=async(key,want)=>{
+   const el=page.locator('[data-xfield="'+key+'"]');
+   check(await el.count()===1,'unique original slider '+key);
+   await reveal(el);
+   const bounds=await el.evaluate(e=>({min:Number(e.min),max:Number(e.max),step:Number(e.step),value:Number(e.value)}));
+   if(want<bounds.min||want>bounds.max||(want-bounds.min)%bounds.step!==0)throw Error('invalid target slider value '+key);
+   // Keyboard events are the real native control; do not assign its value.
+   if(bounds.value===want)await el.press(want===bounds.max?'ArrowLeft':'ArrowRight');
+   for(let i=0;i<100;i++){
+    const current=Number(await el.inputValue());
+    if(current===want)return;
+    await el.press(current<want?'ArrowRight':'ArrowLeft');
+   }
+   throw Error('slider did not reach '+want+' '+key);
+  };
+  const runNative=async steps=>{
+   for(const st of steps){
+    if(st.slider)await slideTo(st.slider,st.value);
+    else if(st.field)await field(st.field,st.value);
+    else await action(st.action,st.data);
+   }
+  };
+  const savedNative=id=>page.evaluate(id=>JSON.parse(localStorage.getItem('math-explorer-v2')).lessons[id],id);
+  const nativeVerdict=(id,index,model)=>page.evaluate(async({id,index,model})=>{
+   const {sessionTaskFor}=await import('./learning/bridges.js');
+   const {inspect}=await import('./learning/tasks.js');
+   return inspect(sessionTaskFor(id,index),model).correct;
+  },{id,index,model});
+  const waitNative=(id,index)=>page.waitForFunction(({id,index})=>window.mathLesson?.snapshot()?.id===id&&mathLesson.snapshot().index===index&&mathLesson.snapshot().view==='task',{id,index});
+  for(const [id,index,adapter,phrase,wrongField,wrongValue,correctValue] of coreSamples){
+   const key=id+'-'+index,result={id,index,adapter,checks:[],passed:false};
+   const mark=(v,label)=>{check(v,key+' '+label);result.checks.push(label);};
+   try{
+    await openFresh(id);await waitNative(id,0);
+    for(let i=0;i<index;i++){
+     await waitNative(id,i);await runNative(await nativePlan());await submit();
+     const prior=await savedNative(id);
+     mark(await nativeVerdict(id,i,prior.cases[i].attempts.at(-1).value),'preceding question passed through original controls '+i);
+     await next();
+    }
+    await waitNative(id,index);
+    await page.locator('#thinking-guide').waitFor({state:'attached'});
+    const blank=await savedNative(id);
+    mark((blank.cases[index]?.attempts?.length||0)===0,'target starts with no submitted attempt');
+    mark(await page.locator('#thinking-feedback').count()===0,'no successful feedback before submission');
+    await shot('378-'+key+'-blank');
+    const plan=await nativePlan();
+    if(adapter==='money-cart'){
+     // $65 exceeds $60, and the corrected two-item selection is $37.50.
+     for(const i of [0,1,2,3])await action('m33-choose',{index:i});
+    }else if(adapter==='storyledger'){
+     // First step saved through original controls; second entered incorrectly
+     // and rejected by the ledger before the ordinary Check.
+     const last=plan.at(-1),wrong=plan.findLastIndex(st=>st.field==='result');
+     if(last?.action!=='b11-event'||wrong<0)throw Error('unexpected ledger plan');
+     await runNative(plan.map((st,i)=>i===wrong?{...st,value:'4179'}:st));
+    }else{
+     // Complete the real construction but deliberately enter the wrong answer.
+     const pos=plan.findLastIndex(st=>st.field===wrongField);
+     if(pos<0)throw Error('missing original answer field '+wrongField);
+     await runNative(plan.map((st,i)=>i===pos?{...st,value:wrongValue}:st));
+    }
+    await submit();
+    const failed=await savedNative(id),wrongAttempts=structuredClone(failed.cases[index].attempts);
+    mark(wrongAttempts.length===1,'ordinary wrong Check recorded exactly once');
+    mark((await nativeVerdict(id,index,wrongAttempts[0].value))===false,'wrong Check fails original grader');
+    mark(await page.locator('#thinking-feedback').count()===0,'wrong Check cannot award reflection');
+    await shot('378-'+key+'-wrong');
+    await page.reload();await waitNative(id,index);
+    await page.locator('#thinking-guide').waitFor({state:'attached'});
+    mark(same((await savedNative(id)).cases[index].attempts,wrongAttempts),'wrong attempt unchanged after reload');
+    mark(await page.locator('#thinking-feedback').count()===0,'reload cannot grant wrong Check reflection');
+    if(adapter==='money-cart'){
+     for(const i of [1,2])await action('m33-choose',{index:i});
+    }else if(adapter==='storyledger'){
+     await field('result','4178');await action('b11-event');
+    }else await field(wrongField,correctValue);
+    mark(await page.locator('#thinking-feedback').count()===0,'correction before new Check still has no feedback');
+    await submit();
+    await page.locator('#thinking-feedback').waitFor({state:'visible'});
+    mark((await view()).includes(phrase),'current source-specific reflection matches');
+    mark(await page.locator('#thinking-feedback [data-thinking-node-id]').count()===0,'no new method tag');
+    const correct=await savedNative(id),attempts=structuredClone(correct.cases[index].attempts);
+    mark(attempts.length===2&&same(attempts.slice(0,1),wrongAttempts),'original wrong attempt retained beside correction');
+    mark(await nativeVerdict(id,index,attempts[1].value),'corrected Check passes original grader');
+    if(adapter==='fracshare'){
+     mark(typeof correct.models[index].story==='string'&&correct.models[index].story.length>0,'original free story saved');
+     mark((await page.locator('#thinking-feedback').textContent()).includes('没有判断故事语义'),'no automatic story judgment');
+    }
+    if(adapter==='money-cart')mark((await page.locator('#thinking-feedback').textContent()).includes('不作为一次独立的余款作答'),'displayed change is not independent submission');
+    await shot('378-'+key+'-correct');
+    await page.reload();await waitNative(id,index);
+    await page.locator('#thinking-feedback').waitFor({state:'visible'});
+    mark((await view()).includes(phrase)&&same((await savedNative(id)).cases[index].attempts,attempts),'successful current reflection and both attempts restored');
+    await next();await waitNative(id,index+1);
+    mark(await page.locator('#thinking-feedback').count()===0,'Next does not transfer preceding reflection to fresh task');
+    await page.reload();await waitNative(id,index+1);
+    mark(same((await savedNative(id)).cases[index].attempts,attempts),'Next and reload preserve target history');
+    await page.locator('#back').click();
+    await page.waitForURL(u=>u.pathname.endsWith('/index.html')&&u.hash.startsWith('#space'));
+    mark(same((await savedNative(id)).cases[index].attempts,attempts),'return to knowledge space preserves target attempts');
+    result.passed=true;
+   }catch(e){
+    result.error=String(e);
+    await shot('378-'+key+'-failure').catch(()=>{});
+   }
+   coreResults.push(result);
+   fs.writeFileSync(path.join(out,'core-378-representatives.json'),JSON.stringify({samples:coreResults,planned:coreSamples.length,childTrial:false,independentMathReview:false,fullBrowserMatrix:false},null,2));
+  }
+  console.log('CORE_378_REPRESENTATIVES '+JSON.stringify({planned:coreSamples.length,passed:coreResults.filter(r=>r.passed).length,samples:coreResults.map(r=>({id:r.id,index:r.index,passed:r.passed,error:r.error}))}));
+  check(coreResults.length===9&&coreResults.every(r=>r.passed),'all nine exact #378 representative native browser flows');
+
+  // #378 Mac sample: distinct actual errors receive useful next-step guidance.
+  // The original grader is unchanged, both inverse directions of this addition
+  // remain legal (either addend may be removed), and no answer is prefilled.
+  await openFresh('decimalsum');await waitNative('decimalsum',0);
+  await page.locator('#thinking-guide').waitFor({state:'attached'});
+  const repair=page.locator('#check-feedback .feedback-next');
+  const wrongRepair=async title=>{
+   await submit();
+   check(await repair.isVisible()&&(await repair.locator('strong').innerText())===title,'Mac decimalsum repair: '+title);
+   const txt=await repair.innerText();
+   check(!/6\.23|3\.45|2\.78/.test(txt),'repair never reveals a numeric solution: '+title);
+   check(await page.locator('#thinking-feedback').count()===0,'no successful reflection on '+title);
+   const record=await savedNative('decimalsum');
+   check((await nativeVerdict('decimalsum',0,record.cases[0].attempts.at(-1).value))===false,'original grader rejects '+title);
+  };
+  check(await repair.count()===0,'no corrective diagnosis before Check');
+  await wrongRepair('先留下估算');
+  await field('unit','100');await field('roundedA','3');await field('roundedB','3');await field('estimate','6');await action('b11-estimate');
+  await field('answer','6.22');await wrongRepair('先核对精算结果');
+  await field('answer','6.23');
+  check(await repair.count()===0||!(await repair.isVisible()),'editing hides previous submitted diagnosis');
+  await wrongRepair('先核对逆算起点');
+  await field('inverseStart','6.23');await field('inverseOp','+');await wrongRepair('先核对运算方向');
+  await field('inverseOp','-');await field('inversePart','3');await wrongRepair('先核对拿走的原数');
+  await field('inversePart','3.45');await field('inverseResult','2.77');await wrongRepair('先核对逆算结果');
+  const repairAttempts=structuredClone((await savedNative('decimalsum')).cases[0].attempts);
+  await shot('378-decimalsum-repair-reverse-result');
+  await page.reload();await waitNative('decimalsum',0);
+  check(await repair.isVisible()&&(await repair.locator('strong').innerText())==='先核对逆算结果','current wrong submission restores specific correction');
+  check(same((await savedNative('decimalsum')).cases[0].attempts,repairAttempts),'reload preserves all real wrong submissions');
+  await field('inverseResult','2.78');await submit();
+  const repairFinal=(await savedNative('decimalsum')).cases[0].attempts;
+  check(repairFinal.length===7&&same(repairFinal.slice(0,6),repairAttempts),'six real incorrect submissions retained and one successful correction appended');
+  check(await nativeVerdict('decimalsum',0,repairFinal.at(-1).value),'original grader still accepts removing the other addend');
+  check(await page.locator('#thinking-feedback').isVisible()&&await repair.count()===0,'success retains bounded reflection, not an obsolete correction');
+  check((await page.locator('#correction-build').textContent())==='纠错组件版本：378-correction-r2','actual imported correction module version is visible in records');
+  // Mac screenshot is a previously passed position edited and checked again.
+  await field('inversePart','2.78');await field('inverseResult','3');
+  await wrongRepair('先核对逆算结果');
+  const macWrong=structuredClone((await savedNative('decimalsum')).cases[0].attempts);
+  check(macWrong.length===8&&same(macWrong.slice(0,7),repairFinal)&&macWrong[7].value.inversePart==='2.78'&&macWrong[7].value.inverseResult==='3','exact prior-pass screenshot path preserves all original attempts');
+  await shot('378-mac-decimalsum-recheck-after-pass');
+  await page.reload();await waitNative('decimalsum',0);
+  check(await repair.isVisible()&&(await repair.locator('strong').innerText())==='先核对逆算结果','wrong recheck after historical success restores targeted diagnosis');
+  await field('inverseResult','3.45');await submit();
+  const macCorrect=(await savedNative('decimalsum')).cases[0].attempts;
+  check(macCorrect.length===9&&same(macCorrect.slice(0,8),macWrong)&&await nativeVerdict('decimalsum',0,macCorrect[8].value),'historical success, new failure and correction all retained under original grader');
+  check(await page.locator('#thinking-feedback').isVisible()&&await repair.count()===0,'no stale corrective feedback after corrected recheck');
+  console.log('CORE_378_MAC_DECIMAL_RECHECK_OK '+JSON.stringify({source:'decimalsum:0',priorPass:true,wrongReturn:'3',correctReturn:'3.45',historyPreserved:true,loadedRevision:'378-correction-r2',childTrial:false}));
+  await next();await waitNative('decimalsum',1);
+  check(await repair.count()===0,'specific correction cannot leak to next question');
+  console.log('CORE_378_MAC_DECIMAL_REPAIR_OK '+JSON.stringify({source:'decimalsum:0',wrongChecks:6,correctChecks:1,originalGraderUnchanged:true,childTrial:false}));
+
+  // #378 user screenshot: reproduce the original 1/3 share using a keyboard X.
+  // Correct math is not accepted by the frozen input parser until the symbol is
+  // corrected. Explain that distinction; do not change the submitted values.
+  await openFresh('sharesmallpart');await waitNative('sharesmallpart',0);
+  const sharePlan=await nativePlan();
+  const screenshotEquation=sharePlan.findLast(st=>st.field==='equation');
+  check(screenshotEquation?.value==='1/12×4=1/3','exact screenshot source and correct equation');
+  await runNative(sharePlan.map(st=>st.field==='equation'?{...st,value:'1/12X4=1/3'}:st));
+  check(await page.locator('#check-feedback .feedback-next').count()===0,'no format diagnosis before Check');
+  await submit();
+  const symbolRepair=page.locator('#check-feedback .feedback-next');
+  check(await symbolRepair.isVisible()&&(await symbolRepair.locator('strong').innerText())==='先核对乘号写法','specific keyboard multiplication syntax feedback');
+  const shareWrong=structuredClone((await savedNative('sharesmallpart')).cases[0].attempts);
+  check(shareWrong.length===1&&shareWrong[0].value.equation==='1/12X4=1/3'&&!await nativeVerdict('sharesmallpart',0,shareWrong[0].value),'original raw X attempt retained and grader rejects it');
+  check(await page.locator('#thinking-feedback').count()===0,'format error cannot award successful reflection');
+  await shot('378-sharesmallpart-keyboard-x');
+  await page.reload();await waitNative('sharesmallpart',0);
+  check(await symbolRepair.isVisible(),'format feedback restores after reload');
+  check((await page.locator('#correction-build').textContent())==='纠错组件版本：378-correction-r2','actual loaded fraction correction module identity');
+  // Reproduce the second Mac screenshot literally, including the missing RHS.
+  await field('equation','1/12X4');await submit();
+  check(await symbolRepair.isVisible()&&(await symbolRepair.locator('strong').innerText())==='先核对乘号写法'&&(await symbolRepair.innerText()).includes('补上等号和右边'),'incomplete X equation identifies both format problems in the same Check');
+  await shot('378-mac-sharesmallpart-incomplete-x');
+  await page.reload();await waitNative('sharesmallpart',0);
+  check(await symbolRepair.isVisible()&&(await symbolRepair.innerText()).includes('补上等号和右边'),'combined format diagnosis restores after reload');
+  await field('equation','1/12*4');await submit();
+  check(await symbolRepair.isVisible()&&(await symbolRepair.locator('strong').innerText())==='先把等式写完整','accepted multiplication spelling still needs a complete equation');
+  const shareIncomplete=structuredClone((await savedNative('sharesmallpart')).cases[0].attempts);
+  check(shareIncomplete.length===3&&same(shareIncomplete.slice(0,1),shareWrong)&&shareIncomplete[1].value.equation==='1/12X4'&&shareIncomplete[2].value.equation==='1/12*4'&&!await nativeVerdict('sharesmallpart',0,shareIncomplete[1].value)&&!await nativeVerdict('sharesmallpart',0,shareIncomplete[2].value),'original incomplete submissions unchanged and both rejected');
+  check(await page.locator('#thinking-feedback').count()===0,'incomplete equation cannot award success reflection');
+  await field('equation','1/12*4=1/3');await submit();
+  const shareCorrect=(await savedNative('sharesmallpart')).cases[0].attempts;
+  check(shareCorrect.length===4&&same(shareCorrect.slice(0,3),shareIncomplete)&&shareCorrect[3].value.equation==='1/12*4=1/3','actual keyboard correction preserves every literal submission');
+  check(await nativeVerdict('sharesmallpart',0,shareCorrect[3].value),'unchanged original grader accepts complete keyboard *');
+  console.log('CORE_378_MAC_FRACSHARE_INCOMPLETE_OK '+JSON.stringify({source:'sharesmallpart:0',incompleteX:true,incompleteStar:true,completeStar:true,loadedRevision:'378-correction-r2',historyPreserved:true,childTrial:false}));
+  check(await page.locator('#actions [data-do="next"]').isEnabled()&&await symbolRepair.count()===0,'ordinary Next available and obsolete format hint removed');
+  await next();await waitNative('sharesmallpart',1);
+  check(await symbolRepair.count()===0,'format hint does not leak to another question');
+  console.log('CORE_378_MAC_FRACSHARE_SYMBOL_OK '+JSON.stringify({source:'sharesmallpart:0',wrong:'X',correct:'*',historyPreserved:true,originalGraderUnchanged:true,childTrial:false}));
   check(errors.length===0&&remote.length===0,'no page errors or remote calls during local learning flow');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,remote,snapshots,childTrial:false,independentMathReview:false},null,2));
   console.log('P9_THINKING_FEEDBACK_BROWSER_OK '+JSON.stringify({checks:checks.length,errors,remote}));

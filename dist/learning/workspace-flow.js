@@ -1,6 +1,7 @@
 // P7-D1/D2: a single presentation contract for all existing activity runners.
 // All stages are derived from the validated record and currentSubmission;
 // this module never changes judging rules, completion or persisted schemas.
+import {number as b11Number,answer as b11Answer,valid as b11Valid} from './phase5/b11-model.js';
 export function learningStage(record,checked){
   if(record?.view==='summary')return 'reflect';
   if(checked?.status==='correct')return 'passed';
@@ -74,7 +75,38 @@ export function stageGuidance(stage,{hasNext=true,hasFollowingLesson=false,hasRe
 
 // P7: next-step help describes the current checked construction, rather
 // than sending a learner through more navigation. It is not a second grader.
-export function correctionGuidance({task,model,checked}={}){
+// #378 Mac sample: explain the first incomplete or incorrect part of the
+// submitted decimalsum:0 work. Read only; the original B11 inspector remains
+// the sole grader. Do not reveal numeric solutions or change any task record.
+function decimalEstimateCorrection(task,model){
+ if(!b11Valid(task,model))return null;
+ const guide=(title,observation,action)=>({title,observation,action,method:'先核对这一处，再检查整份作品。这里是修改建议，不代表已经掌握。'});
+ if(!model.locked)return guide('先留下估算','还没有留下符合要求的估算。','先选择取近似数的间隔，把两个原数按同一个间隔取近似数，填写粗略结果，再点「先把这个估计留下」。');
+ const s=task.scale||1,num=key=>b11Number(model[key],s),exact=b11Answer(task);
+ if(num('answer')!==exact)return guide('先核对精算结果','估算已留下；精算这一栏还要核对。','把原来的两个小数按相同数位对齐，重新计算，留意进位和小数点，再修改「现在精算，结果是多少」。');
+ if(num('inverseStart')!==num('answer'))return guide('先核对逆算起点','精算结果已与原式对应；倒着检查的起点还没有与它对应。','把精算一栏自己算出的结果写到「从刚算出的结果出发」。');
+ if(model.inverseOp!=='-')return guide('先核对运算方向','倒着核对时，所选运算还没有与原加法相反。','想一想：原来是把两份合起来，怎样撤销其中一份？在「用相反的动作」里选择，再检查。');
+ const part=num('inversePart');
+ if(part!==task.a&&part!==task.b)return guide('先核对拿走的原数','倒着核对时，拿走的量还不是原式中的一个加数。','从原加法算式中任选一个加数，填入「用原来的哪一份」。');
+ const other=part===task.a?task.b:task.a;
+ if(num('inverseResult')!==other)return guide('先核对逆算结果','逆算的起点、运算方向和拿走的原数已经对应；返回的数量还要核对。','用自己算出的精确结果减去刚才选的加数，核对是否回到原式中的另一个加数，再填写「倒着检查回到了多少」。');
+ return null;
+}
+// Identifies the actual loaded guidance module, not an HTML or server label.
+export const CORRECTION_GUIDANCE_REVISION='378-correction-r2';
+export function correctionGuidance({task,model,checked,sessionId,index}={}){
+ // #378 Mac screenshot: a typed letter is not an accepted multiplication sign.
+ // Explain the input syntax after the failed Check, without translating the
+ // saved answer or relaxing the original fraction inspector.
+ if(checked?.status==='revise'&&sessionId==='sharesmallpart'&&index===0&&task?.type==='x-fracshare'&&task.n===1&&task.d===3&&task.people===4){
+  const raw=String(model?.equation??'').trim(),sides=raw.split('='),complete=sides.length===2&&sides.every(s=>s.trim());
+  const method='这是输入格式提示，还需要按原题检查分配与数量关系。';
+  if(/\d\s*[xX]\s*\d/.test(raw))
+   return {title:'先核对乘号写法',observation:'等式中用了字母 X 或 x；这个输入栏不能把它识别为乘号。'+(complete?'':'等式也还没有写完整。'),action:complete?'把字母改成乘号 ×，或用键盘上的 *，保留自己写的数量和等号，再检查。':'把字母改成乘号 ×，或用键盘上的 *。在等号左边写每人的量乘人数，补上等号和右边原来的量，再检查。',method};
+  if(!complete)
+   return {title:'先把等式写完整',observation:'这个输入栏需要一个完整的等式，而不是只有乘法算式。',action:'在等号左边写每人的量乘人数（可以用 × 或 *），右边写分之前原来的量，再检查。',method};
+ }
+ if(checked?.status==='revise'&&sessionId==='decimalsum'&&index===0&&task?.type==='x-estimatecheck'&&task.op==='+'&&task.a===345&&task.b===278&&task.scale===100)return decimalEstimateCorrection(task,model);
  if(checked?.status!=='revise'||task?.type!=='grid'||!Array.isArray(model?.selected))return null;
  const whole=100,selected=model.selected.length,target=task.n+'/'+task.d,
        expected=task.n*whole/task.d;
