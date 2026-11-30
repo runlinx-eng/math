@@ -61,7 +61,7 @@ async function run(){
     const r=rect(e),bar=document.querySelector('#scene .execution-command');
     const points=[.2,.5,.8].map(f=>{const x=r.left+r.width*f,y=r.top+r.height/2,inside=x>=0&&x<innerWidth&&y>=0&&y<innerHeight,hit=inside?document.elementFromPoint(x,y):null;return {x,y,inside,controlHit:!!hit&&(hit===e||e.contains(hit)),actionBarHit:!!hit&&!!bar&&bar.contains(hit),hitTag:hit?.tagName||null,hitId:hit?.id||null};});
     const measuredViewport={width:innerWidth,height:innerHeight};
-    return {viewport:measuredViewport,scrollY,control:r,actionBar:rect(bar),actionBarPosition:bar?getComputedStyle(bar).position:null,points,centerReachable:points[1].controlHit};
+    return {viewport:measuredViewport,scrollY,control:r,interaction:rect(document.querySelector('#learning-interaction')),actionBar:rect(bar),actionBarPosition:bar?getComputedStyle(bar).position:null,points,centerReachable:points[1].controlHit};
    });
   }
   async function probeControl(key,tag){
@@ -80,6 +80,15 @@ async function run(){
    await page.mouse.click(last.points[1].x,last.points[1].y);
    mark(await el.evaluate(e=>document.activeElement===e),'real pointer focuses original '+key);
    if(await el.evaluate(e=>e.tagName)==='SELECT')await page.keyboard.press('Escape');
+  }
+  async function assertDesktopLane(key,tag){
+   const g=await geometry(await control('[data-xfield="'+key+'"]'));
+   viewportChecks.push({stage:'desktop-lane',key,samples:[g]});
+   mark(g.actionBarPosition==='sticky',tag+' preserves sticky action bar');
+   mark(g.actionBar.left>=g.interaction.right+2,tag+' separate action lane '+key);
+   mark(g.actionBar.right<=g.viewport.width+1,tag+' action bar inside viewport');
+   mark(g.points.every(p=>!p.actionBarHit),tag+' no action interception '+key);
+   if(g.viewport.width===1920&&key==='y')mark(g.centerReachable,tag+' original initial y is directly reachable');
   }
   async function record(row,stage){
    const tag=row.id+'-'+row.index;
@@ -103,7 +112,17 @@ async function run(){
   mark(!/\d/.test(initialCue),'first cue does not reveal numerical solution');
   await viewportShot(tag+'-viewport-initial');
   for(const key of ['y','answer'])viewportChecks.push({stage:'initial',key,samples:[await geometry(await control('[data-xfield="'+key+'"]'))]});
+  await assertDesktopLane('y',tag+'-1920');await assertDesktopLane('answer',tag+'-1920');
   await probeControl('y',tag);await probeControl('answer',tag);
+  for(const size of [{width:1440,height:900},{width:1280,height:720}]){
+   const label=tag+'-'+size.width+'x'+size.height;
+   await page.setViewportSize(size);await page.reload();await wait(id,index);
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await viewportShot(label+'-initial');
+   await assertDesktopLane('y',label);await assertDesktopLane('answer',label);
+   await probeControl('y',label);await probeControl('answer',label);
+  }
+  await page.setViewportSize(STANDARD_DESKTOP_VIEWPORT);await page.reload();await wait(id,index);
   same((await page.locator('[data-xfield="answer"]').inputValue()),'','pointer probing leaves original answer blank');
   await check();
   const blank=await record(row,'blank-check');
