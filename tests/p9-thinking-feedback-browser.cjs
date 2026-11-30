@@ -417,6 +417,20 @@ const check=(condition,message)=>{if(!condition)throw Error(message);checks.push
   check(repairFinal.length===7&&same(repairFinal.slice(0,6),repairAttempts),'six real incorrect submissions retained and one successful correction appended');
   check(await nativeVerdict('decimalsum',0,repairFinal.at(-1).value),'original grader still accepts removing the other addend');
   check(await page.locator('#thinking-feedback').isVisible()&&await repair.count()===0,'success retains bounded reflection, not an obsolete correction');
+  check((await page.locator('#correction-build').textContent())==='纠错组件版本：378-correction-r2','actual imported correction module version is visible in records');
+  // Mac screenshot is a previously passed position edited and checked again.
+  await field('inversePart','2.78');await field('inverseResult','3');
+  await wrongRepair('先核对逆算结果');
+  const macWrong=structuredClone((await savedNative('decimalsum')).cases[0].attempts);
+  check(macWrong.length===8&&same(macWrong.slice(0,7),repairFinal)&&macWrong[7].value.inversePart==='2.78'&&macWrong[7].value.inverseResult==='3','exact prior-pass screenshot path preserves all original attempts');
+  await shot('378-mac-decimalsum-recheck-after-pass');
+  await page.reload();await waitNative('decimalsum',0);
+  check(await repair.isVisible()&&(await repair.locator('strong').innerText())==='先核对逆算结果','wrong recheck after historical success restores targeted diagnosis');
+  await field('inverseResult','3.45');await submit();
+  const macCorrect=(await savedNative('decimalsum')).cases[0].attempts;
+  check(macCorrect.length===9&&same(macCorrect.slice(0,8),macWrong)&&await nativeVerdict('decimalsum',0,macCorrect[8].value),'historical success, new failure and correction all retained under original grader');
+  check(await page.locator('#thinking-feedback').isVisible()&&await repair.count()===0,'no stale corrective feedback after corrected recheck');
+  console.log('CORE_378_MAC_DECIMAL_RECHECK_OK '+JSON.stringify({source:'decimalsum:0',priorPass:true,wrongReturn:'3',correctReturn:'3.45',historyPreserved:true,loadedRevision:'378-correction-r2',childTrial:false}));
   await next();await waitNative('decimalsum',1);
   check(await repair.count()===0,'specific correction cannot leak to next question');
   console.log('CORE_378_MAC_DECIMAL_REPAIR_OK '+JSON.stringify({source:'decimalsum:0',wrongChecks:6,correctChecks:1,originalGraderUnchanged:true,childTrial:false}));
@@ -439,10 +453,23 @@ const check=(condition,message)=>{if(!condition)throw Error(message);checks.push
   await shot('378-sharesmallpart-keyboard-x');
   await page.reload();await waitNative('sharesmallpart',0);
   check(await symbolRepair.isVisible(),'format feedback restores after reload');
+  check((await page.locator('#correction-build').textContent())==='纠错组件版本：378-correction-r2','actual loaded fraction correction module identity');
+  // Reproduce the second Mac screenshot literally, including the missing RHS.
+  await field('equation','1/12X4');await submit();
+  check(await symbolRepair.isVisible()&&(await symbolRepair.locator('strong').innerText())==='先核对乘号写法'&&(await symbolRepair.innerText()).includes('补上等号和右边'),'incomplete X equation identifies both format problems in the same Check');
+  await shot('378-mac-sharesmallpart-incomplete-x');
+  await page.reload();await waitNative('sharesmallpart',0);
+  check(await symbolRepair.isVisible()&&(await symbolRepair.innerText()).includes('补上等号和右边'),'combined format diagnosis restores after reload');
+  await field('equation','1/12*4');await submit();
+  check(await symbolRepair.isVisible()&&(await symbolRepair.locator('strong').innerText())==='先把等式写完整','accepted multiplication spelling still needs a complete equation');
+  const shareIncomplete=structuredClone((await savedNative('sharesmallpart')).cases[0].attempts);
+  check(shareIncomplete.length===3&&same(shareIncomplete.slice(0,1),shareWrong)&&shareIncomplete[1].value.equation==='1/12X4'&&shareIncomplete[2].value.equation==='1/12*4'&&!await nativeVerdict('sharesmallpart',0,shareIncomplete[1].value)&&!await nativeVerdict('sharesmallpart',0,shareIncomplete[2].value),'original incomplete submissions unchanged and both rejected');
+  check(await page.locator('#thinking-feedback').count()===0,'incomplete equation cannot award success reflection');
   await field('equation','1/12*4=1/3');await submit();
   const shareCorrect=(await savedNative('sharesmallpart')).cases[0].attempts;
-  check(shareCorrect.length===2&&same(shareCorrect.slice(0,1),shareWrong)&&shareCorrect[1].value.equation==='1/12*4=1/3','actual keyboard correction preserves both literal submissions');
-  check(await nativeVerdict('sharesmallpart',0,shareCorrect[1].value),'unchanged original grader accepts keyboard *');
+  check(shareCorrect.length===4&&same(shareCorrect.slice(0,3),shareIncomplete)&&shareCorrect[3].value.equation==='1/12*4=1/3','actual keyboard correction preserves every literal submission');
+  check(await nativeVerdict('sharesmallpart',0,shareCorrect[3].value),'unchanged original grader accepts complete keyboard *');
+  console.log('CORE_378_MAC_FRACSHARE_INCOMPLETE_OK '+JSON.stringify({source:'sharesmallpart:0',incompleteX:true,incompleteStar:true,completeStar:true,loadedRevision:'378-correction-r2',historyPreserved:true,childTrial:false}));
   check(await page.locator('#actions [data-do="next"]').isEnabled()&&await symbolRepair.count()===0,'ordinary Next available and obsolete format hint removed');
   await next();await waitNative('sharesmallpart',1);
   check(await symbolRepair.count()===0,'format hint does not leak to another question');
