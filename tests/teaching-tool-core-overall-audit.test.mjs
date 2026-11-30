@@ -170,11 +170,14 @@ test('#378 extension first-pass exact native inventory and original markup risk 
  }
  const groups=[...new Set(rows.map(r=>r.type))].sort().map(type=>{
   const members=rows.filter(r=>r.type===type);
+  const ranked=[...members.filter(r=>r.staticStatus!=='rendered-no-rule-hit'),...members.filter(r=>r.staticStatus==='rendered-no-rule-hit')];
+  // Select leads and distinct variants first, then fill to at most three.
+  // Selection alone is never evidence of completed review.
+  const proposedSampleKeys=[],seenVariants=new Set();
+  for(const r of ranked)if(proposedSampleKeys.length<3&&!seenVariants.has(r.variant)){seenVariants.add(r.variant);proposedSampleKeys.push(r.key);}
+  for(const r of ranked)if(proposedSampleKeys.length<3&&!proposedSampleKeys.includes(r.key))proposedSampleKeys.push(r.key);
   return {type,count:members.length,variants:distinct(members.map(r=>r.variant)),sharedTypeWithCore:coreTypesInScope.has(type),
-   keys:members.map(r=>r.key),riskKeys:members.filter(r=>r.staticStatus!=='rendered-no-rule-hit').map(r=>r.key),
-   // Select leads first and then distinct variants for a short human/browser
-   // review queue. Selection alone is never evidence of completed review.
-   proposedSampleKeys:[...new Set([...members.filter(r=>r.staticStatus!=='rendered-no-rule-hit'),...members].map(r=>r.key))].slice(0,3)};
+   keys:members.map(r=>r.key),riskKeys:members.filter(r=>r.staticStatus!=='rendered-no-rule-hit').map(r=>r.key),proposedSampleKeys};
  }).sort((a,b)=>b.riskKeys.length-a.riskKeys.length||b.count-a.count||a.type.localeCompare(b.type));
  const statusCounts=Object.fromEntries(['risk-lead','rendered-no-rule-hit','render-or-contract-error'].map(k=>[k,rows.filter(r=>r.staticStatus===k).length]));
  const riskCounts={};for(const row of rows)for(const risk of row.risks)riskCounts[risk]=(riskCounts[risk]||0)+1;
