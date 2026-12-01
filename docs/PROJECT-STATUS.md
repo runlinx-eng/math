@@ -29,21 +29,22 @@
 
 本轮清理前有31个开放 PR；现关闭26个已合并替代、历史诊断或明确停止的候选。关闭 PR 时没有删除分支、提交、评论或 Artifact。
 
-当前保留5个开放 PR：
+当前保留6个开放 PR：
 
 | PR | 用途 | 当前处理 |
 |---|---|---|
+| [#492](https://github.com/runlinx-eng/math/pull/492) | 项目状态与仓库治理文档 | 文档候选，待 CI |
 | [#491](https://github.com/runlinx-eng/math/pull/491) | 本地助教 A0 预检 | 活动候选，保持 Draft |
 | [#209](https://github.com/runlinx-eng/math/pull/209) | Mac 本地运行模式与安全回退 | 高风险候选，等待单独决定 |
 | [#188](https://github.com/runlinx-eng/math/pull/188) | 逐位除法 CI 独立分组 | 旧基线候选，需决定重接或关闭 |
 | [#483](https://github.com/runlinx-eng/math/pull/483) | B04 嵌入式图表布局诊断 | 需决定是否保留诊断 |
 | [#381](https://github.com/runlinx-eng/math/pull/381) | 三维圆柱布局视觉参考 | 需决定合并为设计资料或归档 |
 
-当前开放 Issue 为20个。#94 与 #145 已按用户决定以 not planned 关闭；它们记录的局部遮挡不视为已修复。其余开放 Issue 不因仓库收尾自动关闭。
+当前开放 Issue 为20个。#94 与 #145 已按用户决定以 not planned 关闭；它们记录的局部遮挡不视为已修复。其余开放 Issue 不因仓库收尾自动关闭。开放 Issue 尚未统一应用项目分类标签或里程碑。
 
 ## 分支与历史证据
 
-分支清理前共495个远程分支。当前仅关闭 PR，**尚未删除任何远程分支**。分支需要按提交是否已进入 main、是否仍被开放 PR 引用、是否含独立未合并成果、是否属于明确的 archive 记录逐一核验；不得仅凭名称或年龄删除。
+当前共496个远程分支（包括本次文档治理分支）。主要前缀数量：feat 172、work 70、fix 68、wip 34、codex 25、ci 21、chore 21、docs 20、test 17、diagnostic 17、audit 14、archive 5；前缀只是名称分类，不构成删除依据。当前仅关闭 PR，**尚未删除任何远程分支**。分支需要按提交是否已进入 main、是否仍被开放 PR 引用、是否含独立未合并成果、是否属于明确的 archive 记录逐一核验；不得仅凭名称或年龄删除。
 
 建议保留 `main` 和有明确取证价值的 `archive/*`；已合并且无其他用途的分支可在核对后删除；未合并的 `feat/*`、`fix/*`、`wip/*`、`work/*`、`audit/*`、`diagnostic/*` 不得批量删除。关闭 PR 不等于删除分支。
 
