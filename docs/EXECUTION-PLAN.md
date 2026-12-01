@@ -1,3 +1,11 @@
+# 当前项目状态（2026-12-01）
+
+正式主线：`main@58122b1286fda3b030cd5188b62903e003759c49`。数学产品本阶段工程收尾完成，转入正常维护；当前主动开发入口为 Issue #378（真实数学/交互缺陷）与 Issue #490（本地 AI 数学助教）。最新仓库治理快照、开放 PR/Issue、待用户决策和分支清理边界见 [docs/PROJECT-STATUS.md](PROJECT-STATUS.md)。
+
+本文件后续保留历史家族开发、数学合同、测试矩阵和逐次验收记录。各段中的候选分支、覆盖数量与未完成状态均按其记录日期理解，不自动代表当前 main 状态；当前状态以 PROJECT-STATUS.md 与 Issue #130 最新总账为准。
+
+---
+
 ## 2026-11-16｜Issue #231 等长单位完整候选
 
 - 工程父multable完整WIP6307317f，保留全部前序成果。仅6原生/3来源节点且3净新增/1合同：lengthstart:0/2、sameunitlength:0/1/2、twounits:2。5关联与3旧practice单列，ruler/refine/compare/convert等不接入本合同。
