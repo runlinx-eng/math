@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {TASKS,PRACTICE,BRIDGES} from '../dist/learning/phase5/b21.js';
 import * as M from '../dist/learning/phase5/b21-model.js';
 import * as V from '../dist/learning/phase5/b21-view.js';
-import {b06PresentationPrompt} from '../dist/learning/phase5/b06-view.js';
+import {b06PresentationPrompt,b21PresentationSummary,b21PresentationReflection} from '../dist/learning/phase5/b06-view.js';
+import {LESSONS,REFLECTIONS} from '../dist/learning/catalog.js';
 
 // Active #378 regression; deliberately independent of the historical Phase 5 suite.
 test('B21 statbrief presentation and Check guidance follow the actual saved report',()=>{
@@ -56,6 +57,43 @@ test('reaction-time summary offers full and local views before the original fiel
  assert.match(V.visual(t,good),/你拼出的摘要/);
  for(const other of TASKS.datasummary.slice(1))assert.doesNotMatch(V.visual(other,M.initial(other)),/data-b21-reaction-guide/);
  assert.doesNotMatch(V.visual(PRACTICE.datasummary,M.initial(PRACTICE.datasummary)),/data-b21-reaction-guide/);
+});
+
+
+test('commute-time summary guides observation and interpretation using only the original records',()=>{
+ const t=TASKS.datasummary[1],m=M.initial(t),before=structuredClone(m),taskBefore=structuredClone(t),html=V.render(t,m);
+ assert.match(html,/data-b21-commute-guide/);
+ const section=html.split('data-b21-commute-guide>')[1].split('</section>')[0];
+ assert.match(section,/单程通勤时间/);
+ assert.match(section,/每个点代表一份记录/);
+ assert.match(section,/两图刻度不同/);
+ assert.match(section,/仅凭这些记录，能知道为什么/);
+ assert.match(section,/70分钟会怎样影响平均数/);
+ assert.match(section,/比较平均数与中位数/);
+ assert.match(section,/把发现说清楚/);
+ assert.match(section,/摘要表单没有单独填写这份记录的地方/);
+ assert.match(section,/用自己的话留下发现（可选）/);
+ assert.match(section,/这段原话会保存，但不参与自动判题/);
+ assert.match(html,/<summary>用自己的话留下发现（可选）<\/summary>/);
+ assert.match(html,/data-xfield="prose"/);
+ assert.doesNotMatch(html,/data-xfield="outlier"/);
+ const points=key=>[...section.split('data-b21-commute-'+key+'>')[1].split('</div>')[0].matchAll(/<circle [^>]*><title>([^<]+)<\/title>/g)].map(x=>x[1]);
+ assert.deepEqual(points('all'),t.values.map(n=>String(n)+' 分钟'));
+ assert.deepEqual(points('near'),t.values.filter(n=>n>=0&&n<=30).map(n=>String(n)+' 分钟'));
+ assert.equal(points('all').length,11);
+ assert.equal(points('near').length,10);
+ assert.ok(html.indexOf('把发现说清楚')<html.indexOf('data-xfield="who"'));
+ assert.doesNotMatch(html,/你拼出的摘要/);
+ assert.deepEqual(m,before);assert.deepEqual(t,taskBefore);
+ assert.equal(M.inspect(t,m).correct,false);
+ const good=M.example(t),savedBefore=structuredClone(good);
+ assert.equal(M.inspect(t,good).correct,true);
+ assert.match(V.visual(t,good),/你拼出的摘要/);
+ assert.deepEqual(good,savedBefore);
+ for(const other of [TASKS.datasummary[0],TASKS.datasummary[2],PRACTICE.datasummary])assert.doesNotMatch(V.visual(other,M.initial(other)),/data-b21-commute-guide/);
+ const associated=BRIDGES.flatMap(b=>b.tasks).filter(x=>x.type==='x-statbrief'&&x.values.join(',')===t.values.join(','));
+ assert.equal(associated.length,2);
+ for(const copy of associated)assert.match(V.visual(copy,M.initial(copy)),/data-b21-commute-guide/);
 });
 
 test('B21 summary names precise measures and supports deriving them from actual ordered records',()=>{
@@ -115,6 +153,30 @@ test('summary prioritizes interpretation; reference and calculation are optional
   assert.equal(M.inspect(t,m).correct,false);
   assert.equal(M.inspect(t,M.example(t)).correct,true);
  }
- // The shared final explanation and frozen lesson catalog intentionally remain unchanged.
- // The task's rendered observation, controls and post-Check reflection carry the new wording.
+ // The frozen lesson catalog remains unchanged; the optional lesson summary is adapted only at presentation.
+});
+
+
+test('B21 closeout treats the quoted average as an unverified claim and preserves source and grading',()=>{
+ const t=TASKS.datasummary[2],original=structuredClone(t),model=M.initial(t),before=structuredClone(model),stats=M.stats(t.values);
+ assert.equal(t.prompt,"“平均是14”还不够。按给定记录补出谁、多少份、哪种中间、单位和中间一半。");
+ assert.equal(t.values.length,30);
+ assert.equal(t.values.reduce((a,b)=>a+b,0),488);
+ assert.equal(stats.median,14);assert.notEqual(stats.mean,14);
+ assert.equal(b06PresentationPrompt(t),"有人把这组记录简写成“平均是14”（这个说法尚未核对）。按给定记录补全摘要：说明记录对象、份数、中心统计量、单位和离散程度统计量。");
+ assert.doesNotMatch(b06PresentationPrompt(t),/中位数是14|平均数是16/);
+ for(const x of BRIDGES.flatMap(b=>b.tasks).filter(x=>x.type==='x-statbrief'&&x.prompt===t.prompt))assert.equal(b06PresentationPrompt(x),b06PresentationPrompt(t));
+ assert.equal(b06PresentationPrompt({type:'other',prompt:t.prompt}),t.prompt);
+ assert.equal(LESSONS.datasummary.summary,"摘要要交代几份、量什么、怎样量、单位，以及中心和匹配的散开程度。平均数配MAD，中位数配IQR；长尾时后一组通常更稳健。");
+ assert.equal(REFLECTIONS.datasummary,"只写“平均是14”，别人还缺哪些信息？");
+ assert.equal(b21PresentationSummary('datasummary',LESSONS.datasummary.summary),"摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。");
+ assert.equal(b21PresentationReflection('datasummary',REFLECTIONS.datasummary),"只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？");
+ for(const [id,lesson] of Object.entries(LESSONS))if(id!=='datasummary'){
+  assert.equal(b21PresentationSummary(id,lesson.summary),lesson.summary);
+  assert.equal(b21PresentationReflection(id,REFLECTIONS[id]),REFLECTIONS[id]);
+ }
+ assert.equal(b21PresentationSummary('datasummary','另一个说明'),'另一个说明');
+ assert.equal(b21PresentationReflection('datasummary',undefined),undefined);
+ assert.deepEqual(t,original);assert.deepEqual(model,before);
+ assert.equal(M.inspect(t,model).correct,false);assert.equal(M.inspect(t,M.example(t)).correct,true);
 });

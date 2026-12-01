@@ -83,6 +83,22 @@ async function run(){
     mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
     await shot(tag+'-observation');
    }else same(await page.locator('[data-b21-reaction-guide]').count(),0,tag+' other configurations retain original view');
+   if(index===1){
+    const guide=page.locator('[data-b21-commute-guide]');
+    mark(await guide.isVisible(),tag+' visible commute observation guide');
+    const full=guide.locator('[data-b21-commute-all] circle title'),near=guide.locator('[data-b21-commute-near] circle title');
+    same(await full.allTextContents(),task.values.map(n=>String(n)+' 分钟'),tag+' all original commute records');
+    same(await near.allTextContents(),task.values.filter(n=>n>=0&&n<=30).map(n=>String(n)+' 分钟'),tag+' only in-range local records');
+    const wording=await guide.innerText();
+    mark(wording.includes('两图刻度不同')&&wording.includes('70分钟会怎样影响平均数')&&wording.includes('比较平均数与中位数'),tag+' interpretation and different scales explicit');
+    mark(wording.includes('摘要表单没有单独填写这份记录的地方')&&wording.includes('用自己的话留下发现（可选）')&&wording.includes('不参与自动判题'),tag+' optional explanation separated from graded summary');
+    const discovery=page.locator('summary').filter({hasText:'用自己的话留下发现（可选）'});
+    same(await discovery.count(),1,tag+' referenced optional discovery control exists');
+    same(await discovery.locator('..').locator('[data-xfield="prose"]').count(),1,tag+' optional discovery has original input');
+    same(await page.locator('[data-xfield="outlier"]').count(),0,tag+' no new graded outlier field');
+    mark(await guide.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-xfield="who"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),tag+' observation precedes summary fields');
+    await shot(tag+'-commute-observation');
+   }else same(await page.locator('[data-b21-commute-guide]').count(),0,tag+' commute guide scoped to matching task');
    if(index===0){
     const summary=page.locator('.b21-summary-fields'),spread=summary.locator('[data-xfield="spread"]');
     same(await summary.locator('[data-b21-quartile-group] [data-b21-rank]').count(),25,tag+' sorted data preserves all 25 values');
@@ -122,6 +138,10 @@ async function run(){
     same(await spread.inputValue(),'',tag+' switching methods does not fill answer');
     mark(!await medianGuide.evaluate(el=>el.open),tag+' return to compact summary');
    }
+   if(index===2){
+    same(await page.locator('#instruction').innerText(),"有人把这组记录简写成“平均是14”（这个说法尚未核对）。按给定记录补全摘要：说明记录对象、份数、中心统计量、单位和离散程度统计量。",tag+' quoted average is explicitly unverified');
+    same(await page.locator('[data-xfield="center"]').inputValue(),'',tag+' center not prefilled');
+   }
    await shot(tag+'-initial');
    await check();
    const blank=await record(row,'blank-check');
@@ -155,6 +175,22 @@ async function run(){
    const draft=await record(row,'corrected-draft');
    mark(inspect(task,draft.model).correct,tag+' real corrected model passes original grader');
    same(draft.attempts,wrong.attempts,tag+' editing does not fabricate Check');
+   if(index===1){
+    const observation='有一份通勤用时70分钟，明显比其他记录长；仅凭时间不能知道原因。';
+    await field('prose',observation);
+    const noted=await record(row,'optional-observation');
+    same(noted.model.prose,observation,tag+' learner writes optional observation through original control');
+    same(noted.model.board.saved,draft.model.board.saved,tag+' optional observation does not rewrite structured report');
+    same(noted.attempts,draft.attempts,tag+' optional observation does not create an attempt');
+    mark(inspect(task,noted.model).correct,tag+' optional observation does not invalidate correct structured report');
+    await shot(tag+'-optional-observation');
+    await page.reload();await wait(id,index);
+    const restoredNote=await record(row,'optional-observation-reload');
+    same(restoredNote.model,noted.model,tag+' optional observation and report survive reload');
+    same(restoredNote.attempts,noted.attempts,tag+' optional observation reload preserves attempts');
+    same(await (await control('[data-xfield="prose"]')).inputValue(),observation,tag+' original optional control restores learner text');
+    mark(inspect(task,restoredNote.model).correct,tag+' restored optional observation remains independent of grading');
+   }
    if(index===0){
     const expected=String(b21.stats(task.values).iqr);
     await field('spread','');await action('b21-report');
@@ -171,6 +207,7 @@ async function run(){
    same(good.attempts.slice(0,2),wrong.attempts,tag+' both previous attempts retained');
    if(index===0)mark(!inspect(task,good.attempts[2].value).correct,tag+' missing quartile attempt retained');
    mark((await snap()).summary.cases[index].complete,tag+' correct Check completes target');
+   if(index===1)mark(!(await summaryCard.innerText()).includes('另有远处记录'),tag+' correct summary does not fabricate a learner observation');
    const thought=page.locator('#thinking-feedback');
    await thought.waitFor({state:'visible'});
    mark((await thought.innerText()).includes('离散程度统计量'),tag+' formal reflection uses standard terminology');
@@ -185,12 +222,15 @@ async function run(){
    else await wait(id,index+1);
    const advanced=await record(row,'next');
    same(advanced.attempts,good.attempts,tag+' Next preserves target history');
+   if(index===1)same(advanced.model.prose,good.model.prose,tag+' Next preserves optional observation');
    mark(index===2?(await snap()).view==='summary':(await snap()).index===index+1,tag+' reaches actual next task or lesson summary');
    if(index===2){
     const explanation=page.locator('#system-explanation');
     await explanation.locator(':scope > summary').click();
     mark(await explanation.locator('.system-explanation-body').isVisible(),tag+' summary explanation available');
-    same(await explanation.locator('.system-explanation-body > p').first().innerText(),LESSONS[id].summary,tag+' original optional course explanation retained exactly');
+    mark(LESSONS[id].summary.includes('散开程度'),tag+' original frozen lesson explanation retained');
+    same(await explanation.locator('.system-explanation-body > p').first().innerText(),"摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。",tag+' optional explanation uses precise statistical terms');
+    mark((await page.locator('label[for="note"]').innerText()).includes("只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？"),tag+' optional reflection treats quote as unverified');
     await explanation.locator(':scope > summary').click();
    }
    await shot(tag+'-next');

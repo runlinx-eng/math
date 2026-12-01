@@ -67,7 +67,8 @@ const changes=new Map([
   // #478: checked-only correction hints; original model/task/record/grade contracts unchanged.
   // #481: B04 explore-only chart operation cue; reviewed #478 runtime SHA256 c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3; historical fixture pin unchanged.
   ["dist/learning/workspace-flow.js",["3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"]],
-  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","977d1a13ea4819b5a94b8b15b058f9725101ac637d6332254b114d0ddaa20ff6"]]
+  // #489: reviewed B21-only summary/reflection presentation and synchronized offline release; original fixture pin stays frozen.
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","cacd83cec3191e0d948fda0672cd1eba2d205dbda11cf062f79286eca6b1b504"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);

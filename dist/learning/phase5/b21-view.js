@@ -29,6 +29,18 @@ function reactionSummaryGuide(t){
  +'<p><b>3. 比一比</b>：最远的点说明什么？能只凭这些时间知道那位参与者为什么反应慢吗？想描述大多数人的反应时间时，平均数和中位数哪一个更容易受这个远值影响？</p>'
  +'<p><b>4. 把发现说清楚</b>：假如别人没看过这两张图，你怎样说明记录来自哪里、典型反应时间是多少、数据有多分散，以及还有一个特别远的记录？本题重点是选择统计量并表达观察结果；需要具体数值时，可以查阅下方的统计量参考值。</p></section>';
 }
+// The same observation-first approach for the existing commute-time summary.
+// Match the exact source configuration (including its associated copies), not all minute-based tasks.
+function commuteSummaryGuide(t){
+ if(t.type!=='x-statbrief'||t.unit!=='分钟'||t.who!=='这组参与者'||t.attribute!=='单程用时'||t.method!=='同一计时器，从出发到到达'||t.values.join(',')!=='5,6,7,8,9,10,12,14,18,30,70')return null;
+ const near=t.values.filter(n=>n>=0&&n<=30);
+ return '<section class="b21-card" data-b21-commute-guide><b>先看看发生了什么</b><p>这组参与者各记录一次单程通勤时间：用同一计时器，从出发计到到达。每个点代表一份记录；点越靠右，花的时间越长。</p>'
+ +'<p><b>1. 观察全部记录（0～75分钟）</b>：一共有多少份？哪些点靠得比较近，哪一个点离其他点很远？</p><div data-b21-commute-all>'+dots(t.values,null,t.unit,{domain:[0,75],labels:['记录'],ariaLabel:'全部通勤时间记录，0至75分钟'})+'</div>'
+ +'<p><b>2. 放大近处（0～30分钟）</b>：大多数人的通勤时间集中在哪个范围？这个局部图没有画出70分钟那一份，它仍在上面的完整图中；两图刻度不同。</p><div data-b21-commute-near>'+dots(near,null,t.unit,{domain:[0,30],labels:['记录'],ariaLabel:'通勤时间局部图，0至30分钟，不包括70分钟的记录'})+'</div>'
+ +'<p><b>3. 比较远处的记录</b>：70分钟说明这次通勤用时特别长。仅凭这些记录，能知道为什么用了这么久吗？如果把全部用时相加再平分，70分钟会怎样影响平均数？原记录仍要保留。</p>'
+ +'<p><b>4. 选择统计量</b>：把时间从短到长排好，比较平均数与中位数，哪一个更适合描述这组人的典型通勤时间？再想想怎样说明中间一半记录的分布。</p>'
+ +'<p><b>5. 把发现说清楚</b>：先用下方的表单介绍记录来自哪里、共有几份、通常要多久、数据有多分散，再点「把它们拼成一段摘要」。需要具体数值时，可以查阅统计量参考值。</p><p>想补充70分钟这份记录的发现吗？摘要表单没有单独填写这份记录的地方。可以在页面底部展开「用自己的话留下发现（可选）」，写下你观察到的现象，以及仅凭这些时间还不能知道什么。这段原话会保存，但不参与自动判题。</p></section>';
+}
 // Display-only calculation aids. Use the same lower/upper-half convention as five().
 function statBriefField(key,value,medianLabel,meanLabel){
  const label='<span data-b21-stat-label="fallback">'+(key==='center'?'中位数或平均数（按所选统计量）':'四分位距或平均绝对离差（按所选统计量）')+'</span><span data-b21-stat-label="median">'+medianLabel+'</span><span data-b21-stat-label="mean">'+meanLabel+'</span>';
@@ -91,7 +103,7 @@ export function visual(t,m){const b=m.board;let s='';
  }
  if(t.type==='x-meandistance'){s=dots(t.values,null,t.unit,{center:b.anchor!==null});if(b.anchor!==null){const max=Math.max(...t.values.map(n=>Math.abs(n-b.anchor)),1);s+=svg(55+t.values.length*36,t.values.map((n,i)=>text(25,32+i*36,fmt(n))+(b.distances[i]===null?text(110,32+i*36,'还没量'):line(100,27+i*36,100+460*b.distances[i]/max,27+i*36,'style="stroke:#718db4;stroke-width:8"')+text(575,32+i*36,fmt(b.distances[i])))).join('')+text(100,45+t.values.length*36,'从共同位置出发，距离0也算一份'),'逐条距离，同一刻度');}s+=note(`现在量第${b.cursor+1}份：${t.values[b.cursor]}${t.unit}。共同位置：${fmt(b.anchor)}。`);}
  if(t.type==='x-distribution'){s=dots(b.a,b.b,t.unit,{back:t.backToBack,center:t.showMad,bounds:b.marked?[b.marked.lowA,b.marked.highA,b.marked.lowB,b.marked.highB]:null});if(t.showMad)s+=table(['记录','均分位置','离均分位置的平均距离'],[["甲",fmt(stats(b.a).mean),fmt(stats(b.a).mad)],["乙",fmt(stats(b.b).mean),fmt(stats(b.b).mad)]]);if(t.mode==='cluster')s+=raw(b.a,t.unit)+note('全图保留0.21到4.2秒的真实间距。近处挤在一起时，可展开原记录核对；没有把空隙偷偷压短。');else s+=raw(b.a,t.unit)+raw(b.b,t.unit);if(t.repeats)s+=card('同一总体重复抽样，中间位置：'+t.repeats.join('、')+'。');if(t.swap&&b.swapped)s+=note('已换成新形状：中心之差和平均距离保持不变，再看共同覆盖的区间。');}
- if(t.type==='x-statbrief'){s=(reactionSummaryGuide(t)||dots(t.values,null,t.unit))+card(`<b>这份记录从哪里来</b><p>${esc(t.who)} · ${esc(t.attribute)} · ${esc(t.method)} · 单位${esc(t.unit)}</p>`)+raw(t.values,t.unit);if(b.saved){const p=b.saved,unitLabel=p.unit==='none'?'（没有单位）':p.unit||'（单位待核对）';s+=card(`<b>你拼出的摘要</b><p>${p.who==='who'?esc(t.who):'对象待核对'}，共${esc(p.n)}份；${p.attribute==='attribute'?esc(t.attribute):'测量内容待核对'}。${p.method==='method'?esc(t.method):'方法待核对'}。</p><p>${p.pair==='median'?'中位数 / 四分位距（IQR）':p.pair==='mean'?'平均数 / 平均绝对离差（MAD）':'统计量待选择'}：${esc(p.center)} / ${esc(p.spread)} ${esc(unitLabel)}。${t.unusual?'另有远处记录'+esc(p.outlier)+esc(unitLabel)+'，需要核对背景。':''}</p><small>${p.scope==='records'?'这份摘要只描述这些记录。':'结论范围待核对。'}</small>`);}}
+ if(t.type==='x-statbrief'){s=(reactionSummaryGuide(t)||commuteSummaryGuide(t)||dots(t.values,null,t.unit))+card(`<b>这份记录从哪里来</b><p>${esc(t.who)} · ${esc(t.attribute)} · ${esc(t.method)} · 单位${esc(t.unit)}</p>`)+raw(t.values,t.unit);if(b.saved){const p=b.saved,unitLabel=p.unit==='none'?'（没有单位）':p.unit||'（单位待核对）';s+=card(`<b>你拼出的摘要</b><p>${p.who==='who'?esc(t.who):'对象待核对'}，共${esc(p.n)}份；${p.attribute==='attribute'?esc(t.attribute):'测量内容待核对'}。${p.method==='method'?esc(t.method):'方法待核对'}。</p><p>${p.pair==='median'?'中位数 / 四分位距（IQR）':p.pair==='mean'?'平均数 / 平均绝对离差（MAD）':'统计量待选择'}：${esc(p.center)} / ${esc(p.spread)} ${esc(unitLabel)}。${t.unusual?'另有远处记录'+esc(p.outlier)+esc(unitLabel)+'，需要核对背景。':''}</p><small>${p.scope==='records'?'这份摘要只描述这些记录。':'结论范围待核对。'}</small>`);}}
  if(t.type==='x-digitalsets')s=table(['原人数','甲','乙'],t.labels.map((l,i)=>[l,t.a[i],t.b[i]]))+bars(t,b.heights||Array(t.a.length*2).fill(null))+note(t.mode==='ordinal'?'甲20人，乙40人。图用百分比；等级有顺序，不代表相邻感受差一样大。':'同类别两根柱子用相同的零点和刻度。');
  if(t.type==='x-mediarepair'){
   if(t.mode==='axis')s=bars(t,t.values,b.axis)+note(b.axis===90?'这张柱图从90开始，零到90没有画出。':'现在从0开始，原数据仍是94和96。');

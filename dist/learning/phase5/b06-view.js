@@ -4,7 +4,10 @@ const n=(key,label,value,attrs='')=>`<label class="field">${label}<input type="n
 // The original moved flag separates the two recorded counting rounds.
 // In recount, it does not change the positions of the objects.
 // Presentation only: never change the source task or its reviewed fingerprint.
-export const b06PresentationPrompt=t=>t.type==='x-counttrail'&&t.recount?'先数一次。换个起点或顺序再数，比较两次总数。':t.type==='x-statbrief'?t.prompt.replace('代表位置、散开程度','中心位置、离散程度').replace('“位置与散开”','中心与离散程度统计量').replace('哪种中间、单位和中间一半','中心统计量、单位和离散程度统计量'):t.prompt;
+export const b06PresentationPrompt=t=>t.type==='x-counttrail'&&t.recount?'先数一次。换个起点或顺序再数，比较两次总数。':t.type==='x-statbrief'?(t.prompt==='“平均是14”还不够。按给定记录补出谁、多少份、哪种中间、单位和中间一半。'?'有人把这组记录简写成“平均是14”（这个说法尚未核对）。按给定记录补全摘要：说明记录对象、份数、中心统计量、单位和离散程度统计量。':t.prompt.replace('代表位置、散开程度','中心位置、离散程度').replace('“位置与散开”','中心与离散程度统计量').replace('哪种中间、单位和中间一半','中心统计量、单位和离散程度统计量')):t.prompt;
+// B21 closeout: presentation-only exact matches; preserve frozen catalog and task data.
+export const b21PresentationSummary=(id,summary)=>id==='datasummary'&&summary==='摘要要交代几份、量什么、怎样量、单位，以及中心和匹配的散开程度。平均数配MAD，中位数配IQR；长尾时后一组通常更稳健。'?'摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。':summary;
+export const b21PresentationReflection=(id,reflection)=>id==='datasummary'&&reflection==='只写“平均是14”，别人还缺哪些信息？'?'只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？':reflection;
 export const recountReady=(t,m)=>!m.moved&&m.taps.length===t.n&&new Set(m.taps).size===t.n&&m.taps.every(i=>Number.isInteger(i)&&i>=0&&i<t.n)&&m.total!==null;
 const beadName=i=>String.fromCharCode(65+i);
 const recountBeads=(t,m,taps)=>{

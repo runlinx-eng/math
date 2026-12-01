@@ -43,7 +43,7 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b35-view.js","d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"],
   ["dist/learning/phase5/b36-view.js","ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"],
   ["dist/learning/workspace-flow.js","3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"],
-  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","977d1a13ea4819b5a94b8b15b058f9725101ac637d6332254b114d0ddaa20ff6"]
+  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","cacd83cec3191e0d948fda0672cd1eba2d205dbda11cf062f79286eca6b1b504"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
@@ -53,5 +53,6 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   else assert.equal(currentReviewedViewHash('dist/learning/tasks.js',old),old);
  }
  assert.equal(currentReviewedViewHash('dist/learning/workspace-flow.js','c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3'),'c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','977d1a13ea4819b5a94b8b15b058f9725101ac637d6332254b114d0ddaa20ff6'),'977d1a13ea4819b5a94b8b15b058f9725101ac637d6332254b114d0ddaa20ff6','the superseded runtime pin is not a new historical fixture alias');
  assert.equal(currentReviewedViewHash('dist/learning/tasks.js','unchanged'),'unchanged');
 });
