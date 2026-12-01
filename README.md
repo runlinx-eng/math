@@ -14,6 +14,7 @@ VPS 在线预览部署说明见 [云端预览部署](docs/deployment/vps.md)。�
 
 
 > **当前开发状态（2026-12-01）**：正式基线为 `main@58122b1286fda3b030cd5188b62903e003759c49`。数学产品本阶段工程收尾完成，转入维护；五至六年级主线已完成本批工程整改，第三学段拓展470道题已完成静态盘点并保留3条待复核线索。工程覆盖与自动化通过不等于全库人工体验或儿童教学验收。当前主动开发入口为 [#378 数学交互缺陷维护](https://github.com/runlinx-eng/math/issues/378) 和 [#490 本地 AI 数学助教](https://github.com/runlinx-eng/math/issues/490)。停止扩展逐题固定教学文案；不自动部署 VPS。项目状态与仓库治理见 [PROJECT-STATUS](docs/PROJECT-STATUS.md)。
+
 ## 打开
 
 双击 **启动数学探索.command**，或在本目录运行：
