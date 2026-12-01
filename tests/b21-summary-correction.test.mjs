@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {TASKS,PRACTICE,BRIDGES} from '../dist/learning/phase5/b21.js';
 import * as M from '../dist/learning/phase5/b21-model.js';
 import * as V from '../dist/learning/phase5/b21-view.js';
-import {b06PresentationPrompt} from '../dist/learning/phase5/b06-view.js';
+import {b06PresentationPrompt,b21PresentationSummary,b21PresentationReflection} from '../dist/learning/phase5/b06-view.js';
+import {LESSONS,REFLECTIONS} from '../dist/learning/catalog.js';
 
 // Active #378 regression; deliberately independent of the historical Phase 5 suite.
 test('B21 statbrief presentation and Check guidance follow the actual saved report',()=>{
@@ -152,6 +153,30 @@ test('summary prioritizes interpretation; reference and calculation are optional
   assert.equal(M.inspect(t,m).correct,false);
   assert.equal(M.inspect(t,M.example(t)).correct,true);
  }
- // The shared final explanation and frozen lesson catalog intentionally remain unchanged.
- // The task's rendered observation, controls and post-Check reflection carry the new wording.
+ // The frozen lesson catalog remains unchanged; the optional lesson summary is adapted only at presentation.
+});
+
+
+test('B21 closeout treats the quoted average as an unverified claim and preserves source and grading',()=>{
+ const t=TASKS.datasummary[2],original=structuredClone(t),model=M.initial(t),before=structuredClone(model),stats=M.stats(t.values);
+ assert.equal(t.prompt,"“平均是14”还不够。按给定记录补出谁、多少份、哪种中间、单位和中间一半。");
+ assert.equal(t.values.length,30);
+ assert.equal(t.values.reduce((a,b)=>a+b,0),488);
+ assert.equal(stats.median,14);assert.notEqual(stats.mean,14);
+ assert.equal(b06PresentationPrompt(t),"有人把这组记录简写成“平均是14”（这个说法尚未核对）。按给定记录补全摘要：说明记录对象、份数、中心统计量、单位和离散程度统计量。");
+ assert.doesNotMatch(b06PresentationPrompt(t),/中位数是14|平均数是16/);
+ for(const x of BRIDGES.flatMap(b=>b.tasks).filter(x=>x.type==='x-statbrief'&&x.prompt===t.prompt))assert.equal(b06PresentationPrompt(x),b06PresentationPrompt(t));
+ assert.equal(b06PresentationPrompt({type:'other',prompt:t.prompt}),t.prompt);
+ assert.equal(LESSONS.datasummary.summary,"摘要要交代几份、量什么、怎样量、单位，以及中心和匹配的散开程度。平均数配MAD，中位数配IQR；长尾时后一组通常更稳健。");
+ assert.equal(REFLECTIONS.datasummary,"只写“平均是14”，别人还缺哪些信息？");
+ assert.equal(b21PresentationSummary('datasummary',LESSONS.datasummary.summary),"摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。");
+ assert.equal(b21PresentationReflection('datasummary',REFLECTIONS.datasummary),"只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？");
+ for(const [id,lesson] of Object.entries(LESSONS))if(id!=='datasummary'){
+  assert.equal(b21PresentationSummary(id,lesson.summary),lesson.summary);
+  assert.equal(b21PresentationReflection(id,REFLECTIONS[id]),REFLECTIONS[id]);
+ }
+ assert.equal(b21PresentationSummary('datasummary','另一个说明'),'另一个说明');
+ assert.equal(b21PresentationReflection('datasummary',undefined),undefined);
+ assert.deepEqual(t,original);assert.deepEqual(model,before);
+ assert.equal(M.inspect(t,model).correct,false);assert.equal(M.inspect(t,M.example(t)).correct,true);
 });

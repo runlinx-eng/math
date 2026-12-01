@@ -138,6 +138,10 @@ async function run(){
     same(await spread.inputValue(),'',tag+' switching methods does not fill answer');
     mark(!await medianGuide.evaluate(el=>el.open),tag+' return to compact summary');
    }
+   if(index===2){
+    same(await page.locator('#instruction').innerText(),"有人把这组记录简写成“平均是14”（这个说法尚未核对）。按给定记录补全摘要：说明记录对象、份数、中心统计量、单位和离散程度统计量。",tag+' quoted average is explicitly unverified');
+    same(await page.locator('[data-xfield="center"]').inputValue(),'',tag+' center not prefilled');
+   }
    await shot(tag+'-initial');
    await check();
    const blank=await record(row,'blank-check');
@@ -224,7 +228,9 @@ async function run(){
     const explanation=page.locator('#system-explanation');
     await explanation.locator(':scope > summary').click();
     mark(await explanation.locator('.system-explanation-body').isVisible(),tag+' summary explanation available');
-    same(await explanation.locator('.system-explanation-body > p').first().innerText(),LESSONS[id].summary,tag+' original optional course explanation retained exactly');
+    mark(LESSONS[id].summary.includes('散开程度'),tag+' original frozen lesson explanation retained');
+    same(await explanation.locator('.system-explanation-body > p').first().innerText(),"摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。",tag+' optional explanation uses precise statistical terms');
+    mark((await page.locator('label[for="note"]').innerText()).includes("只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？"),tag+' optional reflection treats quote as unverified');
     await explanation.locator(':scope > summary').click();
    }
    await shot(tag+'-next');
