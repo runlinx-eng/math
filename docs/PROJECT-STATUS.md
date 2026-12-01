@@ -75,7 +75,31 @@
 - 类型：`type:math`、`type:ai`、`type:ux`、`type:research`、`type:infrastructure`
 - 优先级：`priority:p0`、`priority:p1`、`priority:p2`
 
-标签尚未在 GitHub 中创建或批量应用。当前 GitHub 连接支持给 Issue/PR 添加已有标签，但不提供创建仓库标签的操作；需在仓库 Settings → Issues → Labels 中创建上述标签后，再统一应用，避免把不存在的标签误写入 Issue。
+标签尚未在 GitHub 中创建或批量应用。当前 GitHub 连接支持给 Issue/PR 添加已有标签，但不提供创建仓库标签的操作。以下是我按当前 Issue 内容完成的初步分类建议，可直接用于后续批量应用；没有要求 Codex 再做一遍内容判断。
+
+| Issue | 建议标签 | 理由 |
+|---|---|---|
+| #378 | `status:active`, `type:math`, `priority:p1` | 真实数学/交互缺陷的现行维护入口 |
+| #490 | `status:active`, `type:ai`, `priority:p1` | 本地 AI 助教 A0/A1 验证入口 |
+| #386 | `status:active`, `type:research`, `priority:p1` | 正在进行的原始资料与教学质量对照审计 |
+| #141 | `status:blocked`, `type:math`, `priority:p2` | 独立数位取走反馈候选未获专项授权，保持暂停 |
+| #180 | `status:deferred`, `type:infrastructure`, `priority:p2` | 离线重载根因未结，但完整离线已后置 |
+| #207 | `status:deferred`, `type:infrastructure`, `priority:p2` | Mac 本地模式暂停，保持现有运行方式 |
+| #377 | `status:deferred`, `type:ux`, `priority:p2` | 视觉语义工程阶段收口，保留人工体验边界 |
+| #70 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P11 任务，后续由 #377 接管 |
+| #63 | `status:deferred`, `type:infrastructure`, `priority:p2` | Mac/Windows 安装包与完整离线交付后置 |
+| #34 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P7/P10 人工验收边界，日常工作由 #378/#377 接管 |
+| #30 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P6-B 视觉验收记录，局部遮挡已按决定暂不处理 |
+| #23 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P0–P5 整合记录，保留历史/人工验收边界 |
+| #18 | `status:deferred`, `type:ux`, `priority:p2` | 旧单一 3D 全景验收记录 |
+| #22 | `status:deferred`, `type:research`, `priority:p2` | 50 个数学思维节点独立教研，UI 文案扩展已暂停 |
+| #19 | `status:deferred`, `type:research`, `priority:p2` | 537 个概念与85项来源研究风险审查 |
+| #20 | `status:deferred`, `type:research`, `priority:p2` | 1,223 条关系理由与活动实际使用审查 |
+| #21 | `status:deferred`, `type:research`, `priority:p2` | 15张 SVG 人工审图与儿童理解/迁移测试 |
+
+优先级说明：P1 表示当前实际推进的三条工作线；P2 表示保留但后置/等待条件的事项。本次不设置 P0，因为没有证据表明这些开放 Issue 需要紧急停机级处理。
+
+实际创建标签需要仓库管理员权限。当前 GitHub 连接没有创建仓库标签或删除分支的操作；可以由仓库 Settings → Issues → Labels 一次性创建上述11个标签，之后我可以直接把这17个 Issue 按上表批量加标签。
 
 ## 后续仓库规则建议
 
