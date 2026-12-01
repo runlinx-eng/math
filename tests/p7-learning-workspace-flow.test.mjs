@@ -5,7 +5,8 @@ import {freshLesson,modelForLesson,submitLesson,currentSubmission,lessonSummary,
 import {TASKS,inspect,exampleModel} from '../dist/learning/tasks.js';
 import {LEARNING_STEPS,learningStage,learningActionPlan,stageGuidance,checkedMathExplanation,nextRouteLessonId,correctionGuidance,executionCue,activityTitle} from '../dist/learning/workspace-flow.js';
 import {thinkingFeedback} from '../dist/learning/thinking-feedback.js';
-import {ROUTES,REFLECTIONS} from '../dist/learning/catalog.js';
+import {ROUTES,REFLECTIONS,LESSONS} from '../dist/learning/catalog.js';
+import {b21PresentationSummary} from '../dist/learning/phase5/b06-view.js';
 import {nextRelatedPractice,sourceBridge} from '../dist/learning/bridges.js';
 
 const detailFor=a=>checkedMathExplanation({
@@ -263,7 +264,15 @@ test('P7-D3-B: summary separates validated task results from an optional system 
  const runtime=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
  const auxiliary=readFileSync(new URL('../dist/learning/p3-view.js',import.meta.url),'utf8');
  assert.match(runtime,/id="system-explanation" class="system-explanation"/,'system explanation remains opt-in');
- assert.match(runtime,/\$\{esc\(lesson\.summary\)\}/,'original math content is retained rather than deleted');
+ assert.match(runtime,/<details id="system-explanation" class="system-explanation"><summary>[^<]+<\/summary><div class="system-explanation-body"><p>\$\{esc\(b21PresentationSummary\(id,lesson\.summary\)\)\}<\/p>/,'source math explanation remains escaped and within the opt-in disclosure');
+ const frozen=LESSONS.datasummary.summary;
+ assert.equal(frozen,'摘要要交代几份、量什么、怎样量、单位，以及中心和匹配的散开程度。平均数配MAD，中位数配IQR；长尾时后一组通常更稳健。','original catalog explanation stays intact');
+ assert.equal(b21PresentationSummary('datasummary',frozen),'摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。','B21 display changes terminology without deleting the mathematical relationship or qualification');
+ for(const [lessonId,lesson] of Object.entries(LESSONS))if(lessonId!=='datasummary'){
+  assert.equal(b21PresentationSummary(lessonId,lesson.summary),lesson.summary,'all other native explanations stay intact: '+lessonId);
+ }
+ assert.equal(b21PresentationSummary('link-decimal-quarters',frozen),frozen,'a different session cannot inherit B21 presentation');
+ assert.equal(b21PresentationSummary('datasummary','other source explanation'),'other source explanation','unrecognized source explanation remains unchanged');
  assert.doesNotMatch(runtime,/<h2>\$\{lesson\.formal\}<\/h2><p>\$\{lesson\.summary\}/,'summary must not automatically show the solution above the learner explanation');
  assert.match(runtime,/这组操作已通过检查/,'screen distinguishes checked operation from ungraded prose');
  assert.match(runtime,/\$\{summary\.done\} \/ \$\{summary\.total\}/,'summary uses actual checked task evidence');
