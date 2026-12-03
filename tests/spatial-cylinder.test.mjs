@@ -1,9 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {buildCylinderLayout,cylinderSpineControls,cylinderDomainRadiusBounds} from '../dist/spatial-cylinder.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const grade=JSON.parse(fs.readFileSync(new URL('../dist/data/grade-panorama-lite.json',import.meta.url)));
+
+test('formal star cup reproduces all 587 reference coordinates and real source paths',()=>{
+  const layout=buildCylinderLayout(atlas,grade,55);
+  const positions=layout.nodes.map(node=>[node.id,...node.position.map(value=>value.toFixed(6))]);
+  // Computed from the selected V55 reference with the full grade-progression atlas.
+  assert.equal(createHash('sha256').update(JSON.stringify(positions)).digest('hex'),
+    '6552beff121bdd7b985cf4047f8756800168c53fe08226100a3cca6e3ac3eb92');
+  assert.equal(layout.version,55);
+  assert.equal(layout.diagnostics.collisions,0);
+  const byId=new Map(layout.nodes.map(n=>[n.id,n]));
+  assert.deepEqual(new Set(byId.keys()),new Set(atlas.nodes.map(n=>n.id)));
+  for(const edge of atlas.edges)assert.ok(byId.get(edge.topicId).y>byId.get(edge.prerequisiteId).y);
+  const edgeKey=e=>[e.prerequisiteId,e.topicId,e.strength].join('|');
+  const source=new Set(atlas.edges.map(edgeKey));
+  for(const edge of [...layout.bridges,...layout.spines.flatMap(s=>s.edges)])assert.ok(source.has(edgeKey(edge)));
+});
 
 function verifyCylinderLayout(atlas,grade,build,assert){
   const before=JSON.stringify([atlas,grade]),out=build(atlas,grade);

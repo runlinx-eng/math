@@ -1,7 +1,30 @@
-// v54 cylindrical layout; standalone geometry, not the default runtime view.
-// See docs/spatial-exploration/V54-CYLINDER-SOURCE-AUDIT.md.
-// One radial envelope for both the real domain positions and reference rings.
-export function cylinderDomainRadiusBounds(y){return [80+.15*y,120+.26*y];}
+// Both compositions run on the same source graph. Only spatial weights differ.
+const compositions = {
+  54: {
+    hardGap: 20, softGap: 12, heightScale: 1.55, constraintScale: 1, heightJitter: 10,
+    corridor: 8, minWidth: 36, maxWidth: 140, sectorWeight: Math.sqrt, laneWeight: Math.sqrt, lanePad: 1.2,
+    coreBounds: [18, 62], thoughtJitter: .65, nodeRadius: (thinking, hub) => (thinking ? 2.5 : 2.8) + 1.9 * hub,
+    radiusFraction: (hub, noise) => Math.max(.06, Math.min(.94, .18 + .68 * (1 - hub) + noise * .20)),
+    spineAngle: (y, phase, noise) => .22 * Math.sin(y / 145 + phase) + noise * .09,
+    spineRadius: (y, phase, seed) => .21 + .13 * Math.sin(y / 185 + phase) + .07 * seed,
+    clearance: 7, rounds: 100, angularWeight: .65, radialWeight: .30, verticalStep: 4, radialStep: 8,
+    expansion: 1.12, expansionLimit: 12,
+  },
+  55: {
+    hardGap: 14, softGap: 9, heightScale: .96, constraintScale: .96, heightJitter: 8,
+    corridor: 9, minWidth: 34, maxWidth: 158, sectorWeight: n => n ** .72, laneWeight: n => n ** .65, lanePad: 1.6,
+    coreBounds: [22, 68], thoughtJitter: .7, nodeRadius: (_, hub) => 3 + 2.4 * hub,
+    radiusFraction: (hub, noise) => Math.max(.05, Math.min(.96, .14 + .76 * (1 - hub) + noise * .22)),
+    spineAngle: (y, phase, noise) => .20 * Math.sin(y / 120 + phase) + noise * .08,
+    spineRadius: (y, phase, seed) => .18 + .12 * Math.sin(y / 155 + phase) + .06 * seed,
+    clearance: 8.5, rounds: 80, angularWeight: .62, radialWeight: .33, verticalStep: 3, radialStep: 9,
+    expansion: 1.08, expansionLimit: 10,
+  },
+};
+
+export function cylinderDomainRadiusBounds(y, version = 54) {
+  return version === 55 ? [148 + .22 * .62 * y, 244 + .22 * 1.15 * y] : [80 + .15 * y, 120 + .26 * y];
+}
 
 // Continuous tangents at real path vertices. Y is linear and strictly ascending
 // in every cubic segment; only the rendering path, never source topology, changes.
@@ -21,8 +44,9 @@ export function cylinderSpineControls(points){
   });
 }
 
-export function buildCylinderLayout(atlas, grade) {
-  // v54 is a pure, opt-in geometry builder. Never mutate atlas or curriculum.
+export function buildCylinderLayout(atlas, grade, version = 54) {
+  const geometry = compositions[version];
+  if (!geometry) throw Error('Unknown cylinder layout: ' + version);
   const TAU=2*Math.PI, RAD=Math.PI/180, EPS=1e-7;
   const cmp=(a,b)=>a<b?-1:a>b?1:0;
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -31,8 +55,8 @@ export function buildCylinderLayout(atlas, grade) {
   const isThinking=n=>n.domainId==="thinking";
   const key=e=>e.prerequisiteId+">"+e.topicId;
   const strength=e=>e.strength==="hard"?1:.35;
-  const gap=e=>e.strength==="hard"?20:12;
-  const fail=s=>{throw Error("v54 cylinder: "+s);};
+  const gap=e=>e.strength==="hard"?geometry.hardGap:geometry.softGap;
+  const fail=s=>{throw Error('v'+version+' cylinder: '+s);};
   if(!Array.isArray(atlas?.nodes)||!Array.isArray(atlas.edges)||!Array.isArray(atlas.themes)||!Array.isArray(atlas.packs)||!Array.isArray(grade?.nodeMappings))fail("incomplete inputs");
   const ids=atlas.nodes.map(n=>n.id).sort(cmp),nodes=new Map(atlas.nodes.map(n=>[n.id,n]));
   const themeIds=atlas.themes.map(t=>t.id).sort(cmp),packs=new Map(atlas.packs.map(p=>[p.id,p]));
@@ -84,9 +108,10 @@ export function buildCylinderLayout(atlas, grade) {
   const candidates=permutations(themeIds.filter(t=>t!=="numbers")).filter(p=>cmp(p[0],p.at(-1))<0).map(p=>["numbers",...p]);
   const adjacentScore=p=>p.reduce((s,t,i)=>{const u=p[(i+1)%p.length];return s+cross.get(t).get(u)+cross.get(u).get(t);},0);
   candidates.sort((a,b)=>adjacentScore(b)-adjacentScore(a)||cmp(a.join("|"),b.join("|")));
-  const themeOrder=candidates[0],corridor=8,available=360-corridor*5,minWidth=36,maxWidth=140;
+  const {corridor,minWidth,maxWidth}=geometry;
+  const themeOrder=candidates[0],available=360-corridor*5;
   // Bounded proportional allocation, not direct node-count allocation.
-  const widths=new Map(),weights=new Map(themeOrder.map(t=>[t,Math.sqrt(themeNodes.get(t).length)]));
+  const widths=new Map(),weights=new Map(themeOrder.map(t=>[t,geometry.sectorWeight(themeNodes.get(t).length)]));
   let active=[...themeOrder],left=available;
   while(active.length){
     const total=active.reduce((s,t)=>s+weights.get(t),0);
@@ -170,11 +195,11 @@ export function buildCylinderLayout(atlas, grade) {
       byLane[ix].push(id);
     }
     if(byLane.some(a=>!a.length))fail("empty spine band");
-    const pad=1.2*RAD,space=s.end-s.start-2*pad-(count-1)*pad;
-    const total=byLane.reduce((n,a)=>n+Math.sqrt(a.length),0);
+    const pad=geometry.lanePad*RAD,space=s.end-s.start-2*pad-(count-1)*pad;
+    const total=byLane.reduce((n,a)=>n+geometry.laneWeight(a.length),0);
     let at=s.start+pad;
     for(let j=0;j<count;j++){
-      const w=space*Math.sqrt(byLane[j].length)/total;
+      const w=space*geometry.laneWeight(byLane[j].length)/total;
       const l={id:s.themeId+":"+j,themeId:s.themeId,index:j,start:at,end:at+w,center:at+w/2,nodeCount:byLane[j].length};
       lanes.push(l);byLane[j].forEach(id=>laneById.set(id,l));at+=w+pad;
     }
@@ -182,7 +207,7 @@ export function buildCylinderLayout(atlas, grade) {
   const degree=id=>incoming.get(id).length+outgoing.get(id).length;
   const maxDegree=Math.max(1,...ids.map(degree));
   const pos=new Map(),seedAngles=new Map();
-  const bounds=(p)=>p.thinking?[18,62]:cylinderDomainRadiusBounds(p.y);
+  const bounds=(p)=>p.thinking?geometry.coreBounds:cylinderDomainRadiusBounds(p.y,version);
   // Pack-local initial order is independent of input row ordering.
   for(const l of lanes){
     const members=domain.filter(id=>laneById.get(id).id===l.id);
@@ -193,19 +218,20 @@ export function buildCylinderLayout(atlas, grade) {
     }
   }
   for(const id of ids){
-    const n=nodes.get(id),think=isThinking(n),y=initialY.get(id)*1.55+hash("height:"+id)*10,l=laneById.get(id);
+    const n=nodes.get(id),think=isThinking(n),y=initialY.get(id)*geometry.heightScale+hash("height:"+id)*geometry.heightJitter,l=laneById.get(id);
     let theta=seedAngles.get(id);
     if(think){
       const neighbors=[...incoming.get(id).map(e=>e.prerequisiteId),...outgoing.get(id).map(e=>e.topicId)].filter(x=>!isThinking(nodes.get(x)));
       const centers=neighbors.map(x=>sectorByTheme.get(nodes.get(x).themeId).center);
       const x=centers.reduce((s,t)=>s+Math.cos(t),0),z=centers.reduce((s,t)=>s+Math.sin(t),0);
-      theta=(centers.length?Math.atan2(z,x):TAU*hash(id))+(hash("thought:"+id)-.5)*.65;
+      theta=(centers.length?Math.atan2(z,x):TAU*hash(id))+(hash("thought:"+id)-.5)*geometry.thoughtJitter;
       seedAngles.set(id,theta);
     }
+    const hub=Math.log1p(degree(id))/Math.log1p(maxDegree);
     const p={id,themeId:n.themeId,packId:n.packId,thinking:think,laneId:l?.id??null,y,theta,r:0,
-      nodeRadius:(think?2.5:2.8)+1.9*Math.log1p(degree(id))/Math.log1p(maxDegree)};
-    const [lo,hi]=bounds(p),hub=Math.log1p(degree(id))/Math.log1p(maxDegree);
-    p.r=lo+(hi-lo)*clamp(.18+.68*(1-hub)+(hash("r:"+id)-.5)*.20,.06,.94);
+      nodeRadius:geometry.nodeRadius(think,hub)};
+    const [lo,hi]=bounds(p);
+    p.r=lo+(hi-lo)*geometry.radiusFraction(hub,hash("r:"+id)-.5);
     pos.set(id,p);
   }
   // Angle-only barycentric smoothing. Project cross-theme neighbors toward
@@ -233,23 +259,24 @@ export function buildCylinderLayout(atlas, grade) {
   for(const sp of spines)for(const id of sp.nodeIds){
     if(spinePlaced.has(id))continue;spinePlaced.add(id);
     const p=pos.get(id),l=laneById.get(id),[lo,hi]=bounds(p);
-    p.theta=l.center+(l.end-l.start)*(.22*Math.sin(p.y/145+sp.index*1.2+hash(sp.themeId)*6.28)+(hash("spine-angle:"+id)-.5)*.09);
-    p.r=lo+(hi-lo)*(.21+.13*Math.sin(p.y/185+hash(sp.themeId)*6.28)+.07*hash("spine-radius:"+id));
+    const phase=hash(sp.themeId)*6.28;
+    p.theta=l.center+(l.end-l.start)*geometry.spineAngle(p.y,sp.index*1.2+phase,hash("spine-angle:"+id)-.5);
+    p.r=lo+(hi-lo)*geometry.spineRadius(p.y,phase,hash("spine-radius:"+id));
   }
   const projectY=()=>{
     for(const id of order){
       const p=pos.get(id);
-      for(const e of incoming.get(id))p.y=Math.max(p.y,pos.get(e.prerequisiteId).y+gap(e));
+      for(const e of incoming.get(id))p.y=Math.max(p.y,pos.get(e.prerequisiteId).y+gap(e)*geometry.constraintScale);
     }
   };
   const cart=p=>[p.r*Math.cos(p.theta),p.y,p.r*Math.sin(p.theta)];
-  const required=(a,b)=>a.nodeRadius+b.nodeRadius+7;
+  const required=(a,b)=>a.nodeRadius+b.nodeRadius+geometry.clearance;
   const positions=ids.map(id=>pos.get(id));
-  // Anisotropic constrained relaxation: angular 65%, radial 30%, Y 5%.
+  // Shift chiefly around and across the sector, with only 5% vertical motion.
   // Project back to source DAG after every height adjustment.
   projectY();
   let rounds=0;
-  for(;rounds<100;rounds++){
+  for(;rounds<geometry.rounds;rounds++){
     const xyz=positions.map(cart),deltas=positions.map(()=>[0,0,0]);let collisions=0;
     for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++){
       const a=positions[i],b=positions[j],u=xyz[i],v=xyz[j],want=required(a,b);
@@ -259,8 +286,8 @@ export function buildCylinderLayout(atlas, grade) {
       const f=(want-d)*.65/d;
       for(const [k,sign] of [[i,1],[j,-1]]){
         const p=positions[k],ct=Math.cos(p.theta),st=Math.sin(p.theta);
-        deltas[k][0]+=sign*f*(-dx*st+dz*ct)*.65;
-        deltas[k][1]+=sign*f*(dx*ct+dz*st)*.30;
+        deltas[k][0]+=sign*f*(-dx*st+dz*ct)*geometry.angularWeight;
+        deltas[k][1]+=sign*f*(dx*ct+dz*st)*geometry.radialWeight;
         deltas[k][2]+=sign*f*dy*.05;
       }
     }
@@ -269,7 +296,8 @@ export function buildCylinderLayout(atlas, grade) {
       const p=positions[i],d=deltas[i],l=laneById.get(p.id);
       p.theta+=clamp(d[0]/Math.max(p.r,1),-.08,.08);
       if(l)p.theta=clamp(p.theta,l.start+.002,l.end-.002);
-      p.y=Math.max(0,p.y+clamp(d[2],-4,4));p.r+=clamp(d[1],-8,8);
+      p.y=Math.max(0,p.y+clamp(d[2],-geometry.verticalStep,geometry.verticalStep));
+      p.r+=clamp(d[1],-geometry.radialStep,geometry.radialStep);
     }
     projectY();
     for(const p of positions){const [lo,hi]=bounds(p);p.r=clamp(p.r,lo,hi);}
@@ -285,12 +313,12 @@ export function buildCylinderLayout(atlas, grade) {
   // Capacity expansion is explicit and bounded; never silently relax spacing
   // or drop nodes. Scale both rings uniformly to preserve the isolation gap.
   let spacing=separation(),radialScale=1;
-  for(let i=0;spacing.collisions&&i<12;i++){
-    for(const p of positions)p.r*=1.12;
-    radialScale*=1.12;spacing=separation();
+  for(let i=0;spacing.collisions&&i<geometry.expansionLimit;i++){
+    for(const p of positions)p.r*=geometry.expansion;
+    radialScale*=geometry.expansion;spacing=separation();
   }
   if(spacing.collisions)fail("insufficient radial capacity");
-  if(edges.some(e=>pos.get(e.topicId).y-pos.get(e.prerequisiteId).y<gap(e)-EPS))fail("vertical constraint failed");
+  if(edges.some(e=>pos.get(e.topicId).y-pos.get(e.prerequisiteId).y<gap(e)*geometry.constraintScale-EPS))fail("vertical constraint failed");
   const bridges=[];
   for(const theme of themeOrder){
     if(themeNodes.get(theme).some(id=>incoming.get(id).length===0))continue;
@@ -318,7 +346,7 @@ export function buildCylinderLayout(atlas, grade) {
   const unanchored=domain.filter(id=>!stages.get(id));
   const resultNodes=positions.map(p=>({...p,initialY:initialY.get(p.id),anchorStage:stages.get(p.id),sourceDepth:depth.get(p.id),position:cart(p)}));
   if(resultNodes.some(p=>!p.position.every(Number.isFinite)))fail("nonfinite position");
-  return {version:54,themeOrder,sectors,lanes,nodes:resultNodes,spines,bridges,
+  return {version,themeOrder,sectors,lanes,nodes:resultNodes,spines,bridges,
     diagnostics:{nodeCount:ids.length,edgeCount:edges.length,roots,maxDepth:Math.max(...depth.values()),adjacentCrossEdges:adjacentScore(themeOrder),
       unanchoredIds:unanchored,unresolvedId:grade.specialRisks?.unresolvedNode?.id??null,rounds,radialScale,...spacing}};
 }

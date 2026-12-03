@@ -90,8 +90,8 @@ const checks=[],errors=[],check=(ok,msg)=>{if(!ok)throw Error(msg);checks.push(m
         'http://127.0.0.1:43827/#atlas'
       ]){
         await oldPage.goto(oldUrl);
-        await oldPage.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().networkVersion===53);
-        check(await oldPage.evaluate(()=>document.body.dataset.world==='network'&&location.search.includes('world=network')&&location.search.includes('layout=53')),'legacy URL and saved mode resolve to the single relationship panorama');
+        await oldPage.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().networkVersion===55);
+        check(await oldPage.evaluate(()=>document.body.dataset.world==='network'&&location.search.includes('world=network')&&location.search.includes('layout=55')),'legacy URL and saved mode resolve to the single relationship panorama');
         check(await oldPage.locator('#grade-map-filter').isVisible(),'legacy entry still exposes stage filtering');
         const observedLearning=await oldPage.evaluate(()=>localStorage.getItem('math-explorer-v2'));
         // Visiting the deep link legitimately appends a visited timestamp.
@@ -113,7 +113,7 @@ const checks=[],errors=[],check=(ok,msg)=>{if(!ok)throw Error(msg);checks.push(m
         ['node/mt_s2mfRBoTal','node:mt_s2mfRBoTal']
       ]){
         await oldPage.goto('http://127.0.0.1:43827/v2.html#'+fragment);
-        await oldPage.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().networkVersion===53);
+        await oldPage.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().networkVersion===55);
         check(new URL(oldPage.url()).pathname.endsWith('/index.html'),'retired v2 route '+fragment+' redirects to the unified 3D application');
         check(await oldPage.locator('.atlas-svg,.theme-grid,.graph-shell').count()===0,'retired route does not recreate a 2D map');
         if(selected)check((await oldPage.evaluate(()=>mathSpace.snapshot())).selected===selected,'retired deep link retains '+selected);
