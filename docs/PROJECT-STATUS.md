@@ -1,7 +1,7 @@
 # 数学项目状态与仓库治理
 
-**快照日期：** 2026-12-03
-**正式产品基线：** `main@58122b1286fda3b030cd5188b62903e003759c49`（2026-12-01 最后一批题目合并）
+**快照日期：** 2026-12-04
+**正式产品基线：** `main@b69b11eb43b614cb72f6471964a619ab71e18442`（V55 正式地图；2026-12-01 题库整改基线仍为 `58122b1286fda3b030cd5188b62903e003759c49`）
 **仓库：** [runlinx-eng/math](https://github.com/runlinx-eng/math)
 
 ## 1. 当前成果
@@ -21,6 +21,12 @@
 
 [最后一批 #489](https://github.com/runlinx-eng/math/pull/489#issuecomment-7301275208) 的正式 main 独立 Required / fallback 成功；Node 2498/2498、真实 Chromium 三视图启动/状态隔离 20 项、备份安全 44 项通过。候选与 main tree 一致；候选的定向浏览器证据与用户最后三页截图确认可复用，不宣称 main 又运行了完整浏览器矩阵。11 月 30 日用户已有实际纠错、学习记录持久化等验收，不重复安排全面验收。儿童长期学习效果、全题库体验及特殊设备场景尚未全面验证。
 
+### V55 星杯地图阶段结案（2026-12-04）
+
+V55 星杯正式地图由 #494 合入，2026-12-04 用户明确确认体验验收通过，#493 已结案；历史版本依赖审计与保留/归档方案登记为 [#495](https://github.com/runlinx-eng/math/issues/495)，未授权删除。
+
+[#494](https://github.com/runlinx-eng/math/pull/494) 的工程证据：587 个节点坐标指纹、1,223 条源关系复核，45 项布局等检查、45 项实际 Chromium 地图检查、126 项原工作台检查通过。合并后 main 独立 [Required](https://github.com/runlinx-eng/math/actions/runs/47169414518) 与 [P9 fallback](https://github.com/runlinx-eng/math/actions/runs/47169414459) 成功；完整浏览器矩阵未重新运行。用户验收记录见 [#493](https://github.com/runlinx-eng/math/issues/493#issuecomment-7393921796)。保留 V53/V54 明确版本入口、旧学习数据与兼容；本次不扩大为儿童教学效果验收，未核实本机/VPS 实际版本，不部署。
+
 ## 2. 后续开发与维护
 
 - [#378 数学产品维护](https://github.com/runlinx-eng/math/issues/378)：只处理确实影响学习的数学错误、操作、检查、反馈、继续或记录问题。优先核实上述 3 条拓展风险；确诊才修，不重开 400 道主线整改。
@@ -28,15 +34,16 @@
 - [#377 视觉维护](https://github.com/runlinx-eng/math/issues/377)：保留现有六类语义与前三态，第四态禁用；暂停非阻塞微观视觉精修和局部遮挡整改，只在实际妨碍使用时处理。旧 #70 等历史视觉任务已归并。
 - [#386 独立教研](https://github.com/runlinx-eng/math/issues/386)：原始资料与当前题目质量对照调查，先审计不修复；不把工程绿灯当作教学效果。#19–#22 独立教研验收继续保留。
 
-## 3. 当前开放 Issue（11 个）
+## 3. 当前开放 Issue（12 个）
 
-以下为 2026-12-03 实际开放 Issue 清单，按职责分类，不代表开启新的开发。本轮原 12 个开放 Issue 已逐项添加标签并回读核实；用户随后确认 #141 以 not planned 关闭，移除其 blocked 标签。现余 11 个开放 Issue：3 个 active、8 个 deferred。
+以下为 2026-12-04 实际开放 Issue 清单，按职责分类，不代表开启新的开发。本轮原 12 个开放 Issue 已逐项添加标签并回读核实；用户随后确认 #141 以 not planned 关闭，移除其 blocked 标签。随后 #493 开立并在 V55 用户验收后关闭，新登记 #495；现余 12 个开放 Issue：3 个 active、9 个 deferred。
 
 | Issue | 处理方向 | 已应用标签 |
 |---|---|---|
 | [#378](https://github.com/runlinx-eng/math/issues/378) | 数学真实缺陷维护 | `status:active`, `type:math`, `priority:p1` |
 | [#490](https://github.com/runlinx-eng/math/issues/490) | 本地助教能力验证 | `status:active`, `type:ai`, `priority:p1` |
 | [#386](https://github.com/runlinx-eng/math/issues/386) | 独立教研对照审计，不启动返工 | `status:active`, `type:research`, `priority:p1` |
+| [#495](https://github.com/runlinx-eng/math/issues/495) | 历史版本依赖审计与归档方案，先只读审计、用户决定 | `status:deferred`, `type:ux`, `priority:p2` |
 | [#377](https://github.com/runlinx-eng/math/issues/377) | 长期视觉维护，专项设计后置 | `status:deferred`, `type:ux`, `priority:p2` |
 | [#180](https://github.com/runlinx-eng/math/issues/180) | 离线模块重载根因保留，仅实际阻塞时处理 | `status:deferred`, `type:infrastructure`, `priority:p2` |
 | [#207](https://github.com/runlinx-eng/math/issues/207) | Mac 本地轻量模式暂停，现有运行方式不变 | `status:deferred`, `type:infrastructure`, `priority:p2` |
@@ -74,7 +81,7 @@ P1 是现有产品维护、助教验证及独立教研工作线；P2 为长期�
 
 2026-12-03 完成 A 类远程分支清理，实际删除 290 个，跳过 0 个。远程分支从 496 个降至 206 个，其中 167 个需独立复核，39 个明确保留。清理保留了正式主线、原 PR 提交与本机特殊分支，逐项 SHA 和恢复验证写入清理记录。 [分支清理记录](BRANCH-CLEANUP-REVIEW.md) · [#492](https://github.com/runlinx-eng/math/pull/492)
 
-标签采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`。2026-12-03 已用 GitHub 添加标签接口完成全部 12 个开放 Issue 的实际分类，并独立回读确认当时各有 3 个标签、共使用 10 个不同标签。随后 #141 经用户确认关闭并移除 blocked 标签，现行 11 个开放 Issue 分为 3 active、8 deferred。`status:completed` 与 `priority:p0` 当前未应用，无需为此修改历史任务或虚构紧急事项。不需要 Codex 创建本批标签。标签分类本身未改变 Issue 开放/关闭状态；#141 后续独立关闭系用户明确决定。历史 GitHub 通知核实与清理仍未完成。
+标签采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`。2026-12-03 已用 GitHub 添加标签接口完成全部 12 个开放 Issue 的实际分类，并独立回读确认当时各有 3 个标签、共使用 10 个不同标签。随后 #141 经用户确认关闭并移除 blocked 标签，当时 11 个开放 Issue 分为 3 active、8 deferred；2026-12-04 #493 以 completed 关闭并应用 `status:completed`，#495 登记为 deferred，现余 12 个（3 active、9 deferred）。`priority:p0` 当前未应用，无需为此修改历史任务或虚构紧急事项。不需要 Codex 创建本批标签。标签分类本身未改变 Issue 开放/关闭状态；#141 后续独立关闭系用户明确决定。历史 GitHub 通知核实与清理仍未完成。
 
 ## 6. 发布与保护边界
 
