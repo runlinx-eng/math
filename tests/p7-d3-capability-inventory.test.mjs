@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {buildInventory} from '../scripts/build_p7_d3_inventory.mjs';
 import {LESSONS,ROUTES} from '../dist/learning/catalog.js';
 import {TASKS,inspect,exampleModel} from '../dist/learning/tasks.js';
@@ -113,4 +114,36 @@ test('D3-A leave legacy activity, old play, early route, and experiments explici
  for(const id of ['fair','rename','decimal'])assert.equal(map.entries.filter(x=>x.group==='legacy-activity'&&x.id.startsWith(id+'/')).length,4);
  assert.ok(map.entries.some(x=>x.group==='experiment'&&x.id==='hidden-cubes'));
  assert.ok(map.entries.some(x=>x.group==='experiment'&&x.id==='bee-builder'));
+});
+
+// The user selected the existing formal lessons, not a new experimental runner.
+test('original experiment teaching replacements retain exact original bytes outside the published application',()=>{
+ const map=buildInventory();
+ const cases=[
+  ['hidden-cubes','hidden','mt_d7XktBQPxm','452585d74392900dbf574fbebe009d18b1f5219f'],
+  ['bee-builder','shapepieces','mt_XjwUlmxdCT','8cc7c9188a72e660b683911800e6ec10147c4c0f']
+ ];
+ for(const [experiment,lesson,node,expectedBlob] of cases){
+  assert.equal(LESSONS[lesson].topicId,node);
+  const row=map.entries.find(r=>r.group==='experiment'&&r.id===experiment);
+  assert.ok(row.source.startsWith('vendor/'));
+  assert.ok(row.currentUI.includes('index.html?surface=learn#space/node/'+node));
+  const original=readFileSync(new URL('../'+row.source,import.meta.url));
+  const actualBlob=createHash('sha1').update('blob '+original.length+'\0').update(original).digest('hex');
+  assert.equal(actualBlob,expectedBlob,'original experiment and embedded licenses remain byte-for-byte unchanged');
+  const stub=readFileSync(new URL('../dist/experiments/'+experiment+'/index.html',import.meta.url),'utf8');
+  assert.ok(Buffer.byteLength(stub)<2048,'only a small offline-compatible redirect is published');
+  assert.ok(stub.includes('http-equiv="refresh"'));
+  assert.ok(stub.includes('../../index.html?surface=learn#space/node/'+node));
+ }
+ assert.ok(TASKS.hidden.some(t=>t.staticView&&t.prompt.includes('藏着积木')));
+ assert.ok(TASKS.shapepieces.some(t=>t.type==='x-s23-tile'&&t.pattern==='hex'&&t.slots===6));
+ assert.equal(LESSONS.patternfloor.topicId,'mt_61Nhj8W78f');
+ assert.ok(TASKS.patternfloor.some(t=>t.type==='x-p24-fan'&&t.samples.some(s=>s[0]===6&&s[1]===3)));
+ const v2=readFileSync(new URL('../dist/v2.html',import.meta.url),'utf8');
+ const ui=readFileSync(new URL('../dist/exploration.js',import.meta.url),'utf8');
+ assert.ok(!v2.includes('href="#lab"'),'no permanent original experiment entry');
+ for(const [, ,node] of cases)assert.ok(ui.includes('index.html?surface=learn#space/node/'+node));
+ assert.ok(ui.includes('index.html?surface=learn#space/node/mt_61Nhj8W78f'));
+ assert.ok(!ui.includes('href="experiments/'),'no link from the current auxiliary UI to old runners');
 });

@@ -154,6 +154,32 @@ const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-exp
    await page.waitForFunction(v=>window.mathSpace?.snapshot()?.networkVersion===v&&mathSpace.snapshot().counts.nodes===587,layout);
    check(await page.evaluate(v=>mathSpace.snapshot().visibleNodes.length===(v===55?587:537),layout),'offline V'+layout+' 3D scene loads from cached bundle');
   }
+  // Current offline cache contains only redirects, not the original English experiment bodies.
+  const savedLessons=(await snapshot(page)).lessons;
+  for(const [experiment,lesson,node] of [
+   ['hidden-cubes','hidden','mt_d7XktBQPxm'],
+   ['bee-builder','shapepieces','mt_XjwUlmxdCT']
+  ]){
+   const oldPath='experiments/'+experiment+'/index.html';
+   const cached=await page.evaluate(async({key,path})=>{
+    const response=await (await caches.open(key)).match(new URL(path,location.href));
+    return response?await response.text():null;
+   },{key:complete.cache,path:oldPath});
+   check(!!cached&&cached.length<2048&&cached.includes('http-equiv="refresh"'),'current offline cache has only '+experiment+' compatibility redirect');
+   await page.goto(base+oldPath,{waitUntil:'commit'});
+   await page.waitForURL(url=>url.pathname.endsWith('/index.html')&&url.hash==='#space/node/'+node);
+   await page.waitForFunction(({lesson,node})=>{const s=window.mathSpace?.snapshot();return s?.networkVersion===55&&s.journeyOpen&&s.selected==='node:'+node&&document.querySelector('#journey-frame').contentWindow.mathLesson?.snapshot()?.id===lesson;},{lesson,node});
+   check(true,'offline historical '+experiment+' address opens actual formal '+lesson+' course');
+  }
+  await page.goto(base+'v2.html#lab',{waitUntil:'domcontentloaded'});
+  await page.locator('#main h1').filter({hasText:'原版实验已由正式学习活动接替'}).waitFor({state:'visible'});
+  check(await page.locator('footer a[href="#lab"]').count()===0,'retired lab has no default footer entry');
+  check(await page.locator('#main a[href^="index.html?surface=learn#space/node/"]').count()===3,'historical lab bookmark provides three existing formal learning destinations');
+  await page.locator('#main a[href="index.html?surface=learn#space/node/mt_61Nhj8W78f"]').click();
+  await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&document.querySelector('#journey-frame').contentWindow.mathLesson?.snapshot()?.id==='patternfloor');
+  check(true,'offline historical lab opens existing formal plane tiling lesson');
+  const afterExperiments=(await snapshot(page)).lessons;
+  check(Object.keys(savedLessons).every(id=>JSON.stringify(savedLessons[id])===JSON.stringify(afterExperiments[id])),'historical experiment redirects do not alter any earlier saved lesson records');
   await ctx.setOffline(false);
   check(errors.length===0,'no uncaught Chromium errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,meaning:'First-case lifecycle across four real task systems; not full completion of all four lessons',mac:false,child:false,pedagogy:false},null,2));
