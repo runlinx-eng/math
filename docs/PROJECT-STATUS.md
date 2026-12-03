@@ -48,12 +48,11 @@
 
 P1 是现有产品维护、助教验证及独立教研工作线；P2 为长期、暂停或等待条件的事项。没有证据要求新增 P0 紧急任务。具体执行顺序由用户需求和已确认缺陷决定。
 
-已确认仍开放的两份 PR（均 Draft）：
+当前保留的进行中 PR：
 
 | PR | 用途 |
 |---|---|
 | [#491](https://github.com/runlinx-eng/math/pull/491) | 助教 A0 预检工具，等待实机证据与后续决定 |
-| [#492](https://github.com/runlinx-eng/math/pull/492) | 本治理文档更新，待最新 HEAD 适用门禁与正式合并 |
 
 ## 4. 已归档事项与历史证据
 
@@ -73,11 +72,9 @@ P1 是现有产品维护、助教验证及独立教研工作线；P2 为长期�
 
 ## 5. 分支、标签与未完成的仓库治理
 
-2026-12-01 的只读分支盘点快照为 496 个远程分支，其中 290 个 HEAD 与已合入 main 的 PR head SHA 精确一致、当时无开放 PR 引用；167 个需人工/本地 Git 历史核查；39 个明确保留（含 main、5 个 archive、2 个开放 PR 分支及已承诺保留的历史分支）。详见 [BRANCH-CLEANUP-REVIEW.md](BRANCH-CLEANUP-REVIEW.md)。这些是带日期的历史盘点数字，本轮未重新枚举所有远端分支。
+2026-12-03 完成 A 类远程分支清理，实际删除 290 个，跳过 0 个。远程分支从 496 个降至 206 个，其中 167 个需独立复核，39 个明确保留。清理保留了正式主线、原 PR 提交与本机特殊分支，逐项 SHA 和恢复验证写入清理记录。 [分支清理记录](BRANCH-CLEANUP-REVIEW.md) · [#492](https://github.com/runlinx-eng/math/pull/492)
 
-**未删除任何远程分支。** 290 个仍为候选，删除前必须以实时 HEAD/引用和本地 worktree、未提交及未推送工作重新核对，并保留需要的历史引用；167 个禁止批量删除。待本机 Codex 或有适当权限的环境执行，未经确认不做不可逆操作。
-
-标签采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`。2026-12-03 已用 GitHub 添加标签接口完成全部 12 个开放 Issue 的实际分类，并独立回读确认当时各有 3 个标签、共使用 10 个不同标签。随后 #141 经用户确认关闭并移除 blocked 标签，现行 11 个开放 Issue 分为 3 active、8 deferred。`status:completed` 与 `priority:p0` 当前未应用，无需为此修改历史任务或虚构紧急事项。不需要 Codex 创建本批标签。标签分类本身未改变 Issue 开放/关闭状态；#141 后续独立关闭系用户明确决定。历史 GitHub 通知核实与清理仍未完成；当前连接未提供删除分支操作。
+标签采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`。2026-12-03 已用 GitHub 添加标签接口完成全部 12 个开放 Issue 的实际分类，并独立回读确认当时各有 3 个标签、共使用 10 个不同标签。随后 #141 经用户确认关闭并移除 blocked 标签，现行 11 个开放 Issue 分为 3 active、8 deferred。`status:completed` 与 `priority:p0` 当前未应用，无需为此修改历史任务或虚构紧急事项。不需要 Codex 创建本批标签。标签分类本身未改变 Issue 开放/关闭状态；#141 后续独立关闭系用户明确决定。历史 GitHub 通知核实与清理仍未完成。
 
 ## 6. 发布与保护边界
 
