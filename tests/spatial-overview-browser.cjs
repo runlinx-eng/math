@@ -59,10 +59,16 @@ async function checkDefaultStarCup(browser){
   await page.mouse.click(candidate.x,candidate.y);
   await page.locator('#focus-card [data-action="open"]:visible').first().click();
   const frame=page.frameLocator('#journey-frame');
-  await frame.locator('body[data-workbench-layout="compact-v54"] #workbench-stage').waitFor({timeout:45000});
+  await frame.locator('body[data-workbench-shell="fixed"] #workbench-stage').waitFor({timeout:45000});
   const lessonURL=await frame.locator('body').evaluate(el=>el.ownerDocument.URL);
   check(new URL(lessonURL).pathname.endsWith('/learn.html')&&!!new URL(lessonURL).hash,'node opens an identified native lesson');
   const lessonDocument=await frame.locator('body').elementHandle();
+  const foreground=page.locator('#workbench-focus-toggle');
+  await foreground.click();
+  await page.waitForFunction(()=>document.body.dataset.workbenchForeground==='map'&&!mathSpace.snapshot().journeySuspended);
+  await foreground.click();
+  await page.waitForFunction(()=>document.body.dataset.workbenchForeground==='learn');
+  check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'observing the map and returning keeps the active lesson mounted and running');
   await page.locator('#workbench-later').click();
   await page.waitForFunction(()=>mathSpace.snapshot().journeySuspended);
   await page.locator('[data-action="nav-learn"]').click();

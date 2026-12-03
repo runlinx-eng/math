@@ -1325,7 +1325,7 @@ body[data-world="network"][data-network-version="53"] .space-label.node.selected
   box-shadow:0 2px 10px #29453b18;
 }
 
-/* Opt-in v54 celestial atlas; v53 palette and learning iframe are unchanged. */
+/* Shared star-cup and legacy cylinder map palette. */
 body[data-world="network"][data-cylinder-map]{--ink:#e4eafb;--muted:#8b9ab4;--line:#35405b;--paper:#111827;--shadow:0 12px 38px #0005;color:#dce5f5;background:#07090f}
 body[data-cylinder-map] #space-canvas{background:radial-gradient(ellipse at 56% 48%,#161d32 0%,#0b101d 44%,#07090f 79%)}
 body[data-cylinder-map] .brand-mark{background:#19283e;color:#a8c7ff;box-shadow:0 0 24px #588dff26}
@@ -1615,80 +1615,80 @@ body[data-world="network"][data-cylinder-map][data-workbench-foreground] #focus-
 /* Mac A/B stage 02: native v54 Learn is a light working surface, not a
    narrow floating card. The breakpoint is the parent viewport width, never
    its aspect ratio. V53 and legacy workspaces retain their original layout. */
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"]{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"]{
   --native-workbench-width:70vw;
   --native-workbench-gap:12px;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface{
   inset:76px 12px 58px auto;transform:none;
   width:var(--native-workbench-width);height:auto;max-height:none;
   border-radius:12px;box-shadow:0 12px 38px #0003;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #space-app{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #space-app{
   right:calc(var(--native-workbench-width) + var(--native-workbench-gap) * 2);
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header{
   flex:0 0 auto;min-height:38px;padding:3px 10px;gap:6px;
   justify-content:flex-end;flex-wrap:nowrap;position:relative;z-index:2;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>span{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>span{
   margin-right:auto;white-space:nowrap;color:#49695a;font-size:12px;font-weight:650;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button{
   min-height:30px;padding:5px 8px;font-size:12px;white-space:nowrap;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-context-menu{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-context-menu{
   position:static;margin:0;min-width:0;
 }
 #workbench-context-menu[hidden]{display:none!important}
-body[data-world="network"][data-cylinder-map].has-journey #workbench-context-menu>summary{
+body[data-world="network"][data-network-version="54"].has-journey #workbench-context-menu>summary{
   cursor:pointer;list-style:none;white-space:nowrap;min-height:30px;
   display:flex;align-items:center;gap:4px;padding:5px 8px;border:1px solid #d0dfd3;
   border-radius:7px;background:#fffef9;color:#315c4d;font-size:12px;font-weight:600;
 }
-body[data-world="network"][data-cylinder-map].has-journey #workbench-context-menu>summary::-webkit-details-marker{display:none}
-body[data-world="network"][data-cylinder-map].has-journey #workbench-context-menu>summary::after{content:"▾";font-size:11px}
-body[data-world="network"][data-cylinder-map].has-journey #workbench-context-menu[open]>summary::after{content:"▴"}
-body[data-world="network"][data-cylinder-map].has-journey #journey-surface #workbench-context-menu:not([open]) #learning-map-context{display:none!important}
-body[data-world="network"][data-cylinder-map].has-journey #journey-surface #workbench-context-menu[open] #learning-map-context:not([hidden]){
+body[data-world="network"][data-network-version="54"].has-journey #workbench-context-menu>summary::-webkit-details-marker{display:none}
+body[data-world="network"][data-network-version="54"].has-journey #workbench-context-menu>summary::after{content:"▾";font-size:11px}
+body[data-world="network"][data-network-version="54"].has-journey #workbench-context-menu[open]>summary::after{content:"▴"}
+body[data-world="network"][data-network-version="54"].has-journey #journey-surface #workbench-context-menu:not([open]) #learning-map-context{display:none!important}
+body[data-world="network"][data-network-version="54"].has-journey #journey-surface #workbench-context-menu[open] #learning-map-context:not([hidden]){
   display:block!important;position:absolute;inset:calc(100% + 4px) 8px auto auto;
   width:min(420px,calc(100% - 16px));max-height:min(45dvh,290px);margin:0;padding:10px;
   z-index:3;overflow:auto;border-radius:9px;box-shadow:0 8px 22px #173e3029;
 }
-body[data-world="network"][data-cylinder-map].has-journey #workbench-context-menu[open] #learning-map-context .learning-map-footer{display:flex}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .topbar{
+body[data-world="network"][data-network-version="54"].has-journey #workbench-context-menu[open] #learning-map-context .learning-map-footer{display:flex}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .topbar{
   top:12px;left:12px;right:12px;flex-wrap:nowrap;gap:8px;align-items:center;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .top-tools>button:not([data-action="menu"]),
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .save-status [data-action="question"],
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .tool-rail{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .top-tools>button:not([data-action="menu"]),
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .save-status [data-action="question"],
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .tool-rail{
   display:none!important;
 }
-body[data-world="network"][data-cylinder-map].has-learning-map-context[data-workbench-foreground="learn"] #observation-task-toggle{
+body[data-world="network"][data-network-version="54"].has-learning-map-context[data-workbench-foreground="learn"] #observation-task-toggle{
   background:#182337;color:#e5edf9;border-color:#526888;
 }
-body[data-world="network"][data-cylinder-map].has-learning-map-context[data-workbench-foreground="learn"] #network-guide{
+body[data-world="network"][data-network-version="54"].has-learning-map-context[data-workbench-foreground="learn"] #network-guide{
   top:76px;left:12px;width:min(190px,calc(30vw - 36px));background:#101827;
   border-color:#36435e;box-shadow:none;
 }
 @media(max-width:959px){
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface{
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface{
     left:12px;right:12px;width:calc(100vw - 24px);
   }
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #space-app{right:0}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #network-guide{display:none!important}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #space-app{right:0}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #network-guide{display:none!important}
 }
 @media(max-width:620px){
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .topbar .brand{display:none}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .topbar{justify-content:space-between}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .primary-nav{margin-left:0;order:0}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface{top:64px;bottom:58px}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header{padding-inline:5px;gap:4px}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>span{display:none}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .topbar .brand{display:none}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .topbar{justify-content:space-between}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .primary-nav{margin-left:0;order:0}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface{top:64px;bottom:58px}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header{padding-inline:5px;gap:4px}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>span{display:none}
 }
 @media(pointer:coarse){
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button,
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-context-menu>summary{min-height:44px}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button,
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-context-menu>summary{min-height:44px}
 }
 
 /* Mac 03: entry comparison and the locked inspector share one measured
@@ -1818,56 +1818,56 @@ body[data-world="network"][data-cylinder-map] .cylinder-reference-caption[hidden
 
 /* V54 learning-shell closeout 01: visual focus only. Existing map clicks,
    native frame, task gates and saved-question actions retain their behavior. */
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #space-canvas>canvas{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #space-canvas>canvas{
   filter:brightness(.42) saturate(.78) blur(1.1px);
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #space-canvas .space-labels{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #space-canvas .space-labels{
   opacity:.34;filter:blur(.45px);
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #network-guide,
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .save-status [data-action="questions"]{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #network-guide,
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .save-status [data-action="questions"]{
   display:none!important;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] .save-status:has(#offline-status[hidden]){display:none!important}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] .save-status:has(#offline-status[hidden]){display:none!important}
 #workbench-saved-questions{display:none}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-saved-questions{display:block}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-saved-questions{display:block}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface{
   top:64px;border-color:#36435e;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header{
   background:#101827;border-bottom-color:#36435e;color:#c5d1e8;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>span{color:#b7c6df}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button,
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-context-menu>summary{
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>span{color:#b7c6df}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button,
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-context-menu>summary{
   color:#e5edf9;background:#182337;border-color:#526888;
 }
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button:is(:hover,:focus-visible),
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-context-menu>summary:is(:hover,:focus-visible){
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header>button:is(:hover,:focus-visible),
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-context-menu>summary:is(:hover,:focus-visible){
   background:#263752;color:#f3f7ff;
 }
 @media(pointer:coarse){
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface{top:76px}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface{top:76px}
 }
 
 /* V54 closeout 02: one parent top bar; map tools and progress return on pause. */
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] :is(.topbar,.bottom-bar){display:none!important}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface{top:12px;bottom:12px}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header{min-height:44px;padding:5px 10px;gap:6px}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-title{display:block;flex:1 1 auto;min-width:0;margin:0;color:#f0f4fc;font-size:14px;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header [data-action="menu"]{flex:none;font-size:18px;min-width:34px;line-height:1}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #menu-popover{right:12px;top:62px;max-height:calc(100dvh - 76px);overflow:auto}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #menu-popover [data-action="continue"]{display:none}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #offline-status:not([hidden]){color:#d7e1f5;font-size:11px;white-space:normal;flex:0 1 auto;margin:0}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #learning-map-context .learning-context-route{margin:8px 0 0;font-size:12px;font-weight:600}
-body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #learning-map-context .grade-node-position{margin:8px 0 0;padding:6px;color:#315c4d;background:transparent;border-color:#d0dfd3}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] :is(.topbar,.bottom-bar){display:none!important}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface{top:12px;bottom:12px}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header{min-height:44px;padding:5px 10px;gap:6px}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-title{display:block;flex:1 1 auto;min-width:0;margin:0;color:#f0f4fc;font-size:14px;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header [data-action="menu"]{flex:none;font-size:18px;min-width:34px;line-height:1}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #menu-popover{right:12px;top:62px;max-height:calc(100dvh - 76px);overflow:auto}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #menu-popover [data-action="continue"]{display:none}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #offline-status:not([hidden]){color:#d7e1f5;font-size:11px;white-space:normal;flex:0 1 auto;margin:0}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #learning-map-context .learning-context-route{margin:8px 0 0;font-size:12px;font-weight:600}
+body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #learning-map-context .grade-node-position{margin:8px 0 0;padding:6px;color:#315c4d;background:transparent;border-color:#d0dfd3}
 @media(min-width:960px) and (hover:hover){
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #space-app:hover::after{content:"点击暂回探索（保留当前进度）";position:absolute;bottom:20px;left:50%;transform:translateX(-50%);max-width:calc(100% - 20px);padding:6px 9px;border-radius:7px;background:#101827cc;color:#c5d1e8;font-size:11px;white-space:nowrap;pointer-events:none;z-index:4}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #space-app:hover::after{content:"点击暂回探索（保留当前进度）";position:absolute;bottom:20px;left:50%;transform:translateX(-50%);max-width:calc(100% - 20px);padding:6px 9px;border-radius:7px;background:#101827cc;color:#c5d1e8;font-size:11px;white-space:nowrap;pointer-events:none;z-index:4}
 }
 @media(max-width:620px){
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #journey-surface>header{flex-wrap:wrap}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #workbench-title{flex-basis:100%;white-space:normal}
-  body[data-world="network"][data-cylinder-map].has-journey[data-workbench-foreground="learn"] #menu-popover{top:108px;max-height:calc(100dvh - 120px)}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #journey-surface>header{flex-wrap:wrap}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #workbench-title{flex-basis:100%;white-space:normal}
+  body[data-world="network"][data-network-version="54"].has-journey[data-workbench-foreground="learn"] #menu-popover{top:108px;max-height:calc(100dvh - 120px)}
 }
 
 body[data-cylinder-map] .cylinder-camera-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

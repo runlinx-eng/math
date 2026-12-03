@@ -1,5 +1,5 @@
 import {registerClientRelease,releaseWorkerURL,isReleaseWorker,isCurrentReleaseReady} from './sw-client.js';
-const RELEASE='math-explorer-star-cup-20261203';
+const RELEASE='math-explorer-star-cup-map-20261203';
 registerClientRelease(RELEASE);
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from './storage.js';
 import {assertNoImportConflicts} from './import-conflicts.js';
@@ -266,7 +266,7 @@ function cylinderExplorer(){return cylinderSessionState().explore;}
 function parkedCylinderSession(){return cylinderSessionState().parked;}
 function blocksMapExploration(){return journeyOpen&&!parkedCylinderSession();}
 function pauseCylinderForMap(){
- if(!scene?.cylinderMap||!nativeWorkbenchActive())return true;
+ if(!isV54Map()||!nativeWorkbenchActive())return true;
  return leaveWorkbenchForLater();
 }
 // Existing native handlers save models and drafts synchronously. Do not
@@ -368,7 +368,7 @@ function selectMapKey(key){
   if(!pauseCylinderForMap())return;
   if(cylinderExplorer()){
     const o=space.byKey.get(key);
-    if(o?.kind==='theme'){toggleCylinderTheme(o.id);return;}
+    if(o?.kind==='theme'&&isV54Map()){toggleCylinderTheme(o.id);return;}
     if(o?.kind==='node'&&scene.selected===key){deselectKnowledge();return;}
   }
   choose(key);
@@ -424,6 +424,7 @@ function ensureGradePanoramaData(){
 
 // B1: focus is ephemeral presentation only. Never select a node, navigate,
  // write learning state, replace the child document or move the camera here.
+function isV54Map(){return scene?.networkVersion===54;}
 function nativeWorkbenchActive(){return worldLayout==='network'&&journeyOpen&&!journeySuspended&&!!activeSessionId;}
 // V54: move original controls, restoring their positions on exit or pause.
 let v54HeaderMoves=null;
@@ -474,11 +475,11 @@ function setWorkbenchForeground(target){
     syncV54ShellHeader(false);
     return;
   }
-  const next=!scene?.cylinderMap&&target==='map'?'map':'learn';
+  const next=!isV54Map()&&target==='map'?'map':'learn';
   if(body.dataset.workbenchForeground!==next)body.dataset.workbenchForeground=next;
-  syncV54ShellHeader(!!scene?.cylinderMap&&next==='learn');
+  syncV54ShellHeader(isV54Map()&&next==='learn');
   if(toggle){
-    toggle.hidden=!!scene?.cylinderMap;
+    toggle.hidden=isV54Map();
     const label=next==='learn'?'观察地图':'返回学习';
     if(toggle.textContent!==label)toggle.textContent=label;
   }
@@ -496,7 +497,7 @@ function leaveWorkbenchForLater(){
   return true;
 }
 function workbenchUserFocus(event){
-  if(scene?.cylinderMap||!nativeWorkbenchActive()||!event.isTrusted||!(event.target instanceof Element))return;
+  if(isV54Map()||!nativeWorkbenchActive()||!event.isTrusted||!(event.target instanceof Element))return;
   const el=event.target;
   if(el.closest('#workbench-focus-toggle'))return;
   if(el.closest('#journey-surface'))setWorkbenchForeground('learn');
@@ -516,7 +517,7 @@ function renderLearningMapContext(){
   // This frees the left map from an intercepting, absolutely positioned card.
   // V54: the optional real source relationships are a disclosure, not a
   // fifth compulsory header row. V53 retains the existing inline context.
-  const compact=active&&scene.cylinderMap;
+  const compact=active&&isV54Map();
   let disclosure=$('#workbench-context-menu');
   if(compact&&!disclosure){
     disclosure=document.createElement('details');disclosure.id='workbench-context-menu';
@@ -561,7 +562,7 @@ function renderLocation(){renderNetworkGuide();renderLearningMapContext();render
 function renderNetworkGuide(){
   if(!scene||worldLayout!=='network')return;
   const mode=scene.networkView,current=scene.global,direction=scene.camera.position.clone().sub(scene.controls.target).normalize();
-  const expected=mode==='map'?[0,1,.0001]:mode==='relations'?[0,0,1]:scene.cylinderMap?[1,.26,-.27]:[.65,.5,1],length=Math.hypot(...expected);
+  const expected=mode==='map'?[0,1,.0001]:mode==='relations'?[0,0,1]:scene.networkVersion===STAR_CUP_VERSION?[.24,.30,.92]:scene.cylinderMap?[1,.26,-.27]:[.65,.5,1],length=Math.hypot(...expected);
   const rotated=current&&(direction.x*expected[0]+direction.y*expected[1]+direction.z*expected[2])/length<.99995;
   if(scene.cylinderMap&&!cylinderExplorer())closeCylinderObservationDetails();
   document.body.dataset.networkView=mode;document.body.dataset.networkVersion=String(scene.networkVersion);document.body.dataset.mapFocus=scene.hoverMapKey?.split(':')[0]||(scene.hoverThemeId?'theme':scene.selected?.split(':')[0]||'overview');
@@ -927,7 +928,7 @@ function conceptExplanationHtml(id){
 function renderFocus(){if(!scene)return;const card=$('#focus-card'),o=space.byKey.get(scene.selected);
   const learningTopic=activeSessionId&&sessionMeta(activeSessionId)?.topicId;
   const learningKey=journeyOpen&&!journeySuspended&&learningTopic?'node:'+learningTopic:null;
-  const exploringDuringLesson=!scene.cylinderMap&&!!learningKey&&!!o&&o.key!==learningKey;
+  const exploringDuringLesson=!isV54Map()&&!!learningKey&&!!o&&o.key!==learningKey;
   document.body.classList.toggle('has-explore-selection',exploringDuringLesson);
   if(!o||(journeyOpen&&!journeySuspended&&!exploringDuringLesson)||guideVisible||panels.has(o.id)){card.hidden=true;document.body.classList.remove('has-context-card');return;}
   card.dataset.kind=o.kind;if(worldLayout==='network')card.style.visibility='visible';card.style.setProperty('--object-color',o.color);
@@ -992,9 +993,9 @@ function openLearningLesson(id,{restore=false,questionId=null,preserveSurface=fa
  if(!preserveSurface)setTaskSurfaceUrl('learn',{replace:taskSurfaceFromUrl()==='learn'});journeySuspended=false;hideLearningHub();closeUtility();closePopovers();for(const key of [...panels.keys()])closePanel(key);
  if(guideVisible){guideVisible=false;guideSuspended=true;scene.clearGuideFocus();renderGuide();}
  activeRouteId=sessionRoute(id).id;scene.setLearningRoute(activeRouteId);activeSessionId=id;activeQuestionId=questionId;activeLessonId=BRIDGES[id]?.to||id;journeyOpen=true;$('#journey-surface').style.removeProperty('--learning-desired-height');scene.select('node:'+sessionMeta(id).topicId);setHash('node:'+sessionMeta(id).topicId);scene.setRelations(scene.relationshipMap?'source':'off');$('#journey-surface').hidden=false;document.body.classList.add('has-journey');$('#focus-card').hidden=true;$('#continue-card').hidden=true;
- $('[data-action="close-journey"]').textContent=scene.cylinderMap?'结束本次学习':'返回知识空间 ×';
+ $('[data-action="close-journey"]').textContent=isV54Map()?'结束本次学习':'返回知识空间 ×';
  setWorkbenchForeground('learn');
- if(!scene.cylinderMap)$('#journey-surface header span').textContent='路线 '+sessionRoute(id).id;$('#journey-surface').setAttribute('aria-label',sessionRoute(id).title+' · 操作现场');$('#journey-frame').title=sessionMeta(id).title+' · 操作现场';const frame=$('#journey-frame'),nextLessonUrl=`learn.html${questionId?'?question='+encodeURIComponent(questionId):''}#${id}`;
+ if(!isV54Map())$('#journey-surface header span').textContent='路线 '+sessionRoute(id).id;$('#journey-surface').setAttribute('aria-label',sessionRoute(id).title+' · 操作现场');$('#journey-frame').title=sessionMeta(id).title+' · 操作现场';const frame=$('#journey-frame'),nextLessonUrl=`learn.html${questionId?'?question='+encodeURIComponent(questionId):''}#${id}`;
  // Replacing an existing child-document entry avoids intercepting the parent's
  // Back/Forward mode-history after several direct 3D lesson changes.
  // Replacement navigation (including first load from about:blank) keeps
@@ -1297,11 +1298,11 @@ function applyRoute({initial=false}={}){const bits=location.hash.slice(1).split(
 document.addEventListener('click',event=>{
   const tab=event.target.closest('[data-panel-tab]');if(tab){renderPanelSection(panels.get(tab.dataset.id),tab.dataset.panelTab);return;}
   const el=event.target.closest('[data-action]');if(!el||!scene)return;const {action,id,key}=el.dataset;
-  if(scene.cylinderMap&&nativeWorkbenchActive()&&action==='toggle-observation'){leaveWorkbenchForLater();return;}
-  if(scene.cylinderMap&&nativeWorkbenchActive()&&action!=='menu'&&el.closest('#network-guide,#focus-card,.tool-rail,.top-tools')&&!pauseCylinderForMap())return;
+  if(isV54Map()&&nativeWorkbenchActive()&&action==='toggle-observation'){leaveWorkbenchForLater();return;}
+  if(isV54Map()&&nativeWorkbenchActive()&&action!=='menu'&&el.closest('#network-guide,#focus-card,.tool-rail,.top-tools')&&!pauseCylinderForMap())return;
   if(action==='workbench-focus'){if(nativeWorkbenchActive())setWorkbenchForeground(document.body.dataset.workbenchForeground==='map'?'learn':'map');}
   else if(action==='workbench-later')leaveWorkbenchForLater();
-  else if(action==='nav-explore'){if(scene.cylinderMap&&nativeWorkbenchActive())leaveWorkbenchForLater();else navigateTaskSurface('explore');}
+  else if(action==='nav-explore'){if(isV54Map()&&nativeWorkbenchActive())leaveWorkbenchForLater();else navigateTaskSurface('explore');}
    else if(action==='nav-learn')navigateTaskSurface('learn');
    else if(action==='nav-trail')navigateTaskSurface('trail');
     else if(action==='trail-to-learn'){if(id&&sessionMeta(id))openLearningLesson(id);}
@@ -1346,7 +1347,7 @@ document.addEventListener('click',event=>{
   else if(action==='guide-visit'){visitGuideTarget(key);}
   else if(action==='guide-node'){if(!visitGuideTarget('node:'+id)){leaveGuide();choose('node:'+id);}}
   else if(action==='guide-learn'){const lesson=lessonForTopic(id);if(lesson)openLearningLesson(lesson);}
-  else if(action==='network-theme'){if(cylinderExplorer())toggleCylinderTheme(id);else choose('theme:'+id);}
+  else if(action==='network-theme'){if(cylinderExplorer()&&isV54Map())toggleCylinderTheme(id);else choose('theme:'+id);}
   else if(action==='cylinder-lock'&&scene.cylinderMap){scene.setCylinderLock(!scene.cylinderLocked);renderFocus();renderLocation();scheduleSave();}
   else if(action==='help'||action==='menu'){const target=$(`#${action}-popover`),was=target.hidden;closePopovers();if(action==='menu'&&v54HeaderMoves){const context=$('#workbench-context-menu');if(context)context.open=false;}target.hidden=!was;}
   else if(action==='all-nodes'&&scene.relationshipMap){overview();}else if(action==='all-nodes'){scene.setAllNodes(!scene.showAllNodes);el.setAttribute('aria-pressed',String(scene.showAllNodes));el.textContent=scene.showAllNodes?'收起所有知识点':'展开所有知识点';closePopovers();scheduleSave();}
@@ -1589,7 +1590,7 @@ async function boot(){try {
   if(!readBlocked)readLearning();
   $('#network-legend').innerHTML=worldLayout==='network'?[...space.themes.values()].map(t=>button('network-theme',`<i style="--object-color:${esc(t.color)}" aria-hidden="true"></i>${esc(t.title)}${cylinder?`<small class="cylinder-theme-count">${space.cylinderDomainCounts[t.id]}</small>`:''}`,`data-id="${t.id}" aria-pressed="false"`)).join(''):'';
   if(!readBlocked){try {const old=readStored(OLD_KEY);if(old){learning=validate(merge(learning,migrateLegacy(JSON.parse(old),atlas.nodes.map(n=>n.id))),atlas);writeStored(KEY,JSON.stringify(learning));}}catch{readBlocked=true;warning('旧版记录暂时无法读取，已停止覆盖原数据。');}}
-  scene=new SpatialScene($('#space-canvas'),space,{isCylinderExplorer:cylinderExplorer,isCylinderEntryNavigation:cylinderEntriesOpen,isCylinderPointPresentation:()=>cylinderSessionState().points,onSelect:selectMapKey,onMapBlank:()=>{if(scene.cylinderMap&&nativeWorkbenchActive()){pauseCylinderForMap();return;}if(cylinderExplorer()&&scene.selected)deselectKnowledge();},onOpen:id=>{if(guideVisible)return;if(scene.cylinderMap){pauseCylinderForMap();return;}if(taskSurfaceFromUrl()==='trail'){choose('node:'+id,{openLesson:false});return;}if(taskSurfaceFromUrl()==='learn'){choose('node:'+id,{openLesson:!journeyOpen});return;}return lessonForTopic(id)?openLearningLesson(lessonForTopic(id)):openPanel(id);},onOverview:overview,onMapHover:syncHoverHeader,onMove:updateOverlays,onCameraChange:()=>{if(scene){renderNetworkGuide();scheduleSave();}},onSettled:scheduleSave,onError:warning});
+  scene=new SpatialScene($('#space-canvas'),space,{isCylinderExplorer:cylinderExplorer,isCylinderEntryNavigation:cylinderEntriesOpen,isCylinderPointPresentation:()=>cylinderSessionState().points,onSelect:selectMapKey,onMapBlank:()=>{if(isV54Map()&&nativeWorkbenchActive()){pauseCylinderForMap();return;}if(cylinderExplorer()&&scene.selected)deselectKnowledge();},onOpen:id=>{if(guideVisible)return;if(isV54Map()||cylinderExplorer()){pauseCylinderForMap();return;}if(taskSurfaceFromUrl()==='trail'){choose('node:'+id,{openLesson:false});return;}if(taskSurfaceFromUrl()==='learn'){choose('node:'+id,{openLesson:!journeyOpen});return;}return lessonForTopic(id)?openLearningLesson(lessonForTopic(id)):openPanel(id);},onOverview:overview,onMapHover:syncHoverHeader,onMove:updateOverlays,onCameraChange:()=>{if(scene){renderNetworkGuide();scheduleSave();}},onSettled:scheduleSave,onError:warning});
   if(scene.cylinderMap)matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches)scene.setCylinderOption('orbit',false);renderNetworkGuide();scene.dirty=true;});
   const defaultMode=worldLayout==='network'?'rotate':'pan';scene.setMode(defaultMode);document.querySelectorAll('[data-action="mode"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===defaultMode)));
   const readView=key=>{try{return JSON.parse(readStored(key));}catch{return null;}};

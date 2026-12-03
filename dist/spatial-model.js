@@ -105,6 +105,8 @@ export function reframePreviousMapView(raw, space, camera) {
   const previous = parseView(raw, {...space, relationshipVersion:raw.networkVersion});
   if (!previous) return null;
   return {...previous, networkVersion:STAR_CUP_VERSION, networkView:camera.networkView,
+    structureMode:camera.structureMode, overviewFilterVersion:camera.overviewFilterVersion,
+    edgeDisplay:previous.edgeDisplay??camera.edgeDisplay,
     position:camera.position, target:camera.target, cameraZoom:camera.cameraZoom,
     panels:previous.panels.map(panel => ({...panel, anchor:[...space.nodes.get(panel.id).position]}))};
 }

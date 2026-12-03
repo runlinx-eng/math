@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gradeMapSelection,GRADE_MAP_STAGES} from '../dist/grade-node-filter.js';
+import {resolveMapVersion} from '../dist/spatial-model.js';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const html=read('../dist/index.html'),space=read('../dist/space.js'),css=read('../dist/space.css');
 const sw=read('../dist/sw.js'),model=read('../dist/spatial-model.js');
@@ -14,10 +15,12 @@ test('the product exposes exactly one 3D relationship panorama with an inline st
   assert.doesNotMatch(html,/id="observation-mode-switch"|id="grade-observation-view"|data-mode="grade"/);
   assert.doesNotMatch(html,/data-action="switch-world"|data-action="switch-layout"|原有空间|切换到旧关系地图/);
   assert.doesNotMatch(space,/function switchWorld\(|function switchLayout\(|action==='switch-world'|action==='switch-layout'/);
-  // One live map; the experimental geometry must be explicitly opted into.
+  // Use one live canvas. Old named layouts keep their own geometry and view.
   assert.match(space,/worldLayout='network'/);
-  assert.match(space,/chosenNetworkVersion=canonical\.searchParams\.get\('layout'\)==='54'\?54:RELATIONSHIP_VERSION/);
-  assert.match(space,/if\(chosenNetworkVersion===54\).*buildCylinderSpace.*else space=buildRelationshipSpace\(atlas\)/);
+  assert.match(space,/chosenNetworkVersion=resolveMapVersion\(canonical\.searchParams\.get\('layout'\)\)/);
+  assert.deepEqual([null,'49','53','54','55'].map(resolveMapVersion),[55,55,53,54,55]);
+  assert.match(space,/buildCylinderSpace\(atlas,grade,chosenNetworkVersion\)/);
+  assert.match(space,/else space=buildRelationshipSpace\(atlas\)/);
   assert.equal((html.match(/id="space-canvas"/g)||[]).length,1);
   assert.doesNotMatch(space,/setObservationMode|renderGradeObservation|renderGradePackDetail|revealGradeNode|action==='grade-select'|action==='grade-view-node'/);
   assert.doesNotMatch(css,/grade-observation-view|grade-matrix|observation-mode-switch|grade-pack-toggle/);

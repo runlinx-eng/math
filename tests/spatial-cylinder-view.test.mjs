@@ -13,16 +13,16 @@ test('home and retired routes open the star cup; named old maps keep their own s
  for(const choice of [null,'','49','55'])assert.equal(resolveMapVersion(choice),55);
  for(const choice of ['53','54'])assert.equal(resolveMapVersion(choice),Number(choice));
  const world=buildCylinderSpace(atlas,grade,55),id=atlas.nodes[0].id;
- const camera={position:[0,0,2200],target:[0,0,0],cameraZoom:1.75,networkView:'oblique'};
+ const camera={position:[0,0,2200],target:[0,0,0],cameraZoom:1.75,networkView:'oblique',structureMode:'off',overviewFilterVersion:1,edgeDisplay:'outline'};
  assert.equal(world.relationshipVersion,55);
  for(const version of [47,48,49,53,54]){
-   const old={version:1,networkVersion:version,networkView:'map',position:[234,567,890],target:[101,202,303],cameraZoom:7.6,
+   const old={version:1,networkVersion:version,networkView:'map',structureMode:'origin',overviewFilterVersion:1,position:[234,567,890],target:[101,202,303],cameraZoom:7.6,
      selected:'node:'+id,journeyOpen:true,journeySuspended:true,sessionId:'same-session',questionId:'same-question',
      selectedGradeStage:'stage-2',panels:[{id,anchor:[87,65,43],tab:'records'}],activePanel:id};
    const before=structuredClone(old),view=reframePreviousMapView(old,world,camera);
    assert.deepEqual(old,before);
    assert.equal(view.networkVersion,55);
-   for(const key of ['position','target','cameraZoom','networkView'])assert.deepEqual(view[key],camera[key]);
+   for(const key of ['position','target','cameraZoom','networkView','structureMode','overviewFilterVersion','edgeDisplay'])assert.deepEqual(view[key],camera[key]);
    for(const key of ['selected','journeyOpen','journeySuspended','sessionId','questionId','selectedGradeStage','activePanel'])assert.equal(view[key],old[key]);
    assert.deepEqual(view.panels[0].anchor,world.nodes.get(id).position);
    assert.equal(view.panels[0].tab,'records');
