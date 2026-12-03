@@ -74,6 +74,16 @@ async function checkDefaultStarCup(browser){
   check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'observing the map and returning keeps the active lesson mounted and running');
   await page.locator('#workbench-later').click();
   await page.waitForFunction(()=>mathSpace.snapshot().journeySuspended);
+  const otherKey=['node:mt_TqDq6jyOmL','node:mt_Ep7TDFuYUa'].find(key=>key!==candidate.key);
+  const sessionId=new URL(lessonURL).hash.slice(1);
+  const beforeParked=await page.evaluate(id=>{const s=JSON.parse(localStorage.getItem('math-explorer-v2'));return s.lessons[id]||s.daily.bridges[id];},sessionId);
+  await page.locator('[data-action="search"]').click();
+  await page.locator('#search-input').fill(otherKey.slice(5));
+  await page.locator('#search-results [data-key="'+otherKey+'"]').click();
+  await page.waitForFunction(key=>{const s=mathSpace.snapshot();return s.selected===key&&s.journeyOpen&&s.journeySuspended;},otherKey);
+  check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'selecting different knowledge after pause retains the live original lesson');
+  const afterParked=await page.evaluate(id=>{const s=JSON.parse(localStorage.getItem('math-explorer-v2'));return s.lessons[id]||s.daily.bridges[id];},sessionId);
+  check(!!beforeParked&&JSON.stringify(beforeParked)===JSON.stringify(afterParked),'map-only selection does not change the parked lesson record');
   await page.locator('[data-action="nav-learn"]').click();
   await page.waitForFunction(()=>mathSpace.snapshot().journeyOpen&&!mathSpace.snapshot().journeySuspended);
   check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'the original native lesson resumes from the star cup');
@@ -93,7 +103,7 @@ async function checkDefaultStarCup(browser){
   },release,{timeout:90000});
   await context.setOffline(true);
   await page.reload();
-  await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&mathSpace.snapshot().journeySuspended);
+  await page.waitForFunction(key=>{const s=window.mathSpace?.snapshot();return s?.networkVersion===55&&s.journeyOpen&&s.journeySuspended&&s.selected===key;},otherKey);
   await page.locator('[data-action="nav-learn"]').click();
   await frame.locator('#workbench-stage').waitFor();
   check(await frame.locator('body').evaluate(body=>body.ownerDocument.URL)===lessonURL,'reloading offline restores the same parked native lesson');

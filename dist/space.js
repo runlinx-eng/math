@@ -1,5 +1,5 @@
 import {registerClientRelease,releaseWorkerURL,isReleaseWorker,isCurrentReleaseReady} from './sw-client.js';
-const RELEASE='math-explorer-star-cup-map-20261203';
+const RELEASE='math-explorer-star-cup-continuity-20261204';
 registerClientRelease(RELEASE);
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from './storage.js';
 import {assertNoImportConflicts} from './import-conflicts.js';
@@ -263,8 +263,9 @@ function deselectKnowledge(){if(!scene)return;remember();
 }
 function cylinderSessionState(){return cylinderSessionPresentation({cylinder:!!scene?.cylinderMap,surface:taskSurfaceFromUrl(),journeyOpen,journeySuspended,sessionId:activeSessionId,guideVisible,guideSuspended});}
 function cylinderExplorer(){return cylinderSessionState().explore;}
-function keepCylinderLessonMounted(){return isV54Map()&&cylinderSessionState().mounted;}
-function parkedCylinderSession(){return isV54Map()&&cylinderSessionState().parked;}
+// V55 shares parked-session protection, not the V54-only active header.
+function keepCylinderLessonMounted(){return (isV54Map()&&cylinderSessionState().mounted)||parkedCylinderSession();}
+function parkedCylinderSession(){return cylinderSessionState().parked;}
 function blocksMapExploration(){return journeyOpen&&!parkedCylinderSession();}
 function pauseCylinderForMap(){
  if(!isV54Map()||!nativeWorkbenchActive())return true;
@@ -286,7 +287,10 @@ function mayReplaceParkedCylinderSession(id,questionId=null,{restoreSavedScene=f
  if(readBlocked||!saved||saved.index!==live.index||saved.view!==live.view){toast('原学习记录尚不能安全确认，请先恢复原学习。');return false;}
  // Explicit restoration of the same question already expresses consent to
  // restore its saved scene; resumeQuestion retains its displaced record.
- return same||window.confirm('原学习的已保存作品、草稿和记录会保留。开始另一项学习吗？');
+ // In V55 a specific course chosen from the visible Trail is already an
+ // explicit switch. Keep its original one-click behavior after save checks.
+ const explicitTrailSwitch=scene.networkVersion===STAR_CUP_VERSION&&taskSurfaceFromUrl()==='trail'&&!restoreSavedScene;
+ return same||explicitTrailSwitch||window.confirm('原学习的已保存作品、草稿和记录会保留。开始另一项学习吗？');
 }
 const CYLINDER_OPTION_LABELS={spines:'知识主副干',thinking:'数学思维轴核',crossEdges:'跨主题背景边',rings:'学段参考环',orbit:'缓慢公转'};
 // Entry comparison is transient map navigation, not another workspace or
@@ -1125,7 +1129,7 @@ function updatePrimaryNavigation(){
     b.setAttribute('aria-pressed',String(b.dataset.surface===active));
   document.body.classList.toggle('has-task-surface',!hub.hidden||!drawer.hidden);
   document.body.classList.toggle('has-context-card',!$('#focus-card').hidden&&!blocksMapExploration()&&hub.hidden&&drawer.hidden);
-  if(scene?.cylinderMap){const nav=$('[data-action="nav-learn"]'),pending=parkedCylinderSession();nav.textContent=pending?'学习 · 待续':'学习';nav.dataset.pending=String(pending);nav.setAttribute('aria-label',pending?'学习，继续原学习现场':'学习');}
+  if(scene?.cylinderMap){const nav=$('[data-action="nav-learn"]'),pending=isV54Map()&&parkedCylinderSession();nav.textContent=pending?'学习 · 待续':'学习';nav.dataset.pending=String(pending);nav.setAttribute('aria-label',pending?'学习，继续原学习现场':'学习');}
   // A context surface changes background legibility, not the camera pose.
   // Notify the WebGL scene explicitly: instance colors are not CSS and must
   // be repainted when the lesson, trail, or exploration surface changes.
@@ -1614,7 +1618,10 @@ async function boot(){try {
   // current session, not a new learning visit. Keep pending questions available
   // through their original entry; preserve next-day priority and explicit routes.
   const sameDayPausedSession=stored?.journeyOpen&&stored.journeySuspended&&!!sessionMeta(stored.sessionId)&&last?.id===stored.sessionId&&(last.questionId??null)===(stored.questionId??null)&&dayKey(last.at)===dayKey();
-  const retainParkedSession=isV54Map()&&stored?.journeyOpen&&stored.journeySuspended&&!!sessionMeta(stored.sessionId);
+  // An explicit different Learn deep link is an intentional new destination on V55.
+  // Map-only URLs, reloads and Trail retain the parked course.
+  const explicitOtherLesson=starCup&&stored?.sessionId&&canonical.searchParams.get('surface')==='learn'&&routeKey?.startsWith('node:')&&routeKey!=='node:'+sessionMeta(stored.sessionId)?.topicId;
+  const retainParkedSession=scene.cylinderMap&&!explicitOtherLesson&&stored?.journeyOpen&&stored.journeySuspended&&!!sessionMeta(stored.sessionId);
   const showQuestionEntry=!retainParkedSession&&!explicitOverview&&!!due&&!sameDayActive&&!sameDayPausedSession&&(!routeKey||routeKey===stored?.selected);
   if(stored){scene.restore(stored);activeRouteId=scene.learningRouteId;for(const p of stored.panels)openPanel(p.id,{...p,restore:true});activePanel=stored.activePanel;renderWorkspaceButtons();if(stored.journeyOpen&&(retainParkedSession||!showQuestionEntry&&!explicitOverview&&(!routeKey||routeKey===stored.selected))){const selectedId=sessionMeta(stored.sessionId)?.topicId||space.byKey.get(stored.selected)?.id,lesson=lessonForTopic(selectedId);if(lesson)openLearningLesson(sessionMeta(stored.sessionId)?stored.sessionId:lesson,{restore:true,preserveSurface:true,questionId:learning.daily.questions.some(q=>q.id===stored.questionId&&!questionDone(q))?stored.questionId:null});else if(routeStep(selectedId))openJourney(routeStep(selectedId).step,{restore:true,preserveSurface:true});if(journeyOpen&&stored.journeySuspended)suspendJourney();
       // Restore both independent identities without restarting the child iframe.
