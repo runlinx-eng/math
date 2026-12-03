@@ -1,16 +1,117 @@
 // Run on an isolated local server with Playwright installed; saves screenshots.
 // This is an acceptance script, not a claim that a child understood the structure.
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
-const out=path.resolve(__dirname,'../verification/overview-readability-v1');
-const base='http://127.0.0.1:43827/';
+const out=process.env.MATH_OVERVIEW_OUTPUT||path.resolve(__dirname,'../verification/overview-readability-v1');
+const base=process.env.MATH_OVERVIEW_BASE||'http://127.0.0.1:43827/';
 const checks=[],errors=[],check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
+
+async function checkDefaultStarCup(browser){
+ const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ const page=await context.newPage();
+ const failedRequests=[];
+ page.on('requestfailed',r=>failedRequests.push({url:r.url(),error:r.failure()?.errorText}));
+ page.on('pageerror',e=>errors.push(String(e)));
+ try{
+  await page.goto(new URL('#space',base).href);
+  await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+  const initial=await page.evaluate(()=>mathSpace.snapshot());
+  check(initial.networkVersion===55&&new URL(page.url()).searchParams.get('layout')==='55','the ordinary launcher opens the formal star cup');
+  check(await page.locator('.primary-nav button').allTextContents().then(items=>items.join('/')==='探索/学习/足迹'),'native navigation remains available');
+  check(await page.locator('[data-action="map-version"],.topbar [data-view],.lab,#hint-bar').count()===0,'no comparison, tuning panel or permanent hover hint');
+  check(await page.locator('[data-action="network-view"]:visible').count()===0,'no exposed row of camera presets in the resting map');
+  await page.screenshot({path:path.join(out,'star-cup-home.png')});
+
+  // Use an unobstructed, isolated projected point with source-backed prerequisites.
+  const candidate=await page.evaluate(async()=>{
+    const {edges}=await (await fetch('./data/atlas.json')).json();
+    const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)}));
+    const canvas=document.querySelector('#space-canvas canvas');
+    return points.find(p=>p.visible&&p.x>300&&p.x<innerWidth-170&&p.y>130&&p.y<innerHeight-165&&
+      document.elementFromPoint(p.x,p.y)===canvas&&edges.some(e=>e.strength==='hard'&&'node:'+e.topicId===p.key)&&
+      points.every(q=>q===p||Math.hypot(q.x-p.x,q.y-p.y)>15));
+  });
+  check(!!candidate,'a real node can be reached directly on the formal canvas');
+  await page.mouse.move(candidate.x,candidate.y);
+  await page.waitForFunction(key=>mathSpace.hoverPreview().key===key,candidate.key);
+  const preview=await page.evaluate(()=>({hover:mathSpace.hoverPreview(),selection:mathSpace.snapshot().selected}));
+  const atlas=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../dist/data/atlas.json')));
+  const id=candidate.key.slice(5),direct=atlas.edges.filter(e=>e.prerequisiteId===id||e.topicId===id);
+  const edgeKey=(a,b)=>a+'>'+b;
+  const expectedDirect=direct.map(e=>edgeKey('node:'+e.prerequisiteId,'node:'+e.topicId)).sort();
+  check(preview.selection===null&&JSON.stringify(preview.hover.edges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedDirect),'hover previews exactly the direct source edges without selecting');
+  await page.mouse.move(8,8);
+  await page.waitForFunction(()=>!mathSpace.hoverPreview().key);
+  check((await page.evaluate(()=>mathSpace.hoverPreview())).edges.length===0,'leaving an unlocked point clears its temporary relations');
+  await page.mouse.click(candidate.x,candidate.y);
+  await page.mouse.move(8,page.viewportSize().height-10);
+  await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,candidate.key);
+  const locked=await page.evaluate(()=>mathSpace.snapshot());
+  const upstream=new Set([id]);
+  for(const topic of upstream)for(const edge of atlas.edges)if(edge.topicId===topic&&edge.strength==='hard')upstream.add(edge.prerequisiteId);
+  const expectedLock=atlas.edges.filter(e=>direct.includes(e)||e.strength==='hard'&&upstream.has(e.prerequisiteId)&&upstream.has(e.topicId)).map(e=>edgeKey(e.prerequisiteId,e.topicId)).sort();
+  check(JSON.stringify(locked.focusFilterEdges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedLock),'the lock retains all hard ancestors and direct relations after the pointer leaves');
+  check(JSON.stringify(locked.positions)===JSON.stringify(initial.positions),'hover and lock preserve every world coordinate');
+  for(const name of ['position','target']){
+    const distance=Math.hypot(...locked[name].map((v,i)=>v-initial[name][i]));
+    check(distance<1e-7,'hover and lock preserve camera '+name+' (distance '+distance+')');
+  }
+  check(locked.cameraZoom===initial.cameraZoom,'hover and lock preserve camera zoom');
+  await page.screenshot({path:path.join(out,'star-cup-locked.png')});
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  await page.mouse.click(candidate.x,candidate.y);
+  await page.locator('#focus-card [data-action="open"]:visible').first().click();
+  const frame=page.frameLocator('#journey-frame');
+  await frame.locator('body[data-workbench-shell="fixed"] #workbench-stage').waitFor({timeout:45000});
+  const lessonURL=await frame.locator('body').evaluate(el=>el.ownerDocument.URL);
+  check(new URL(lessonURL).pathname.endsWith('/learn.html')&&!!new URL(lessonURL).hash,'node opens an identified native lesson');
+  const lessonDocument=await frame.locator('body').elementHandle();
+  const foreground=page.locator('#workbench-focus-toggle');
+  await foreground.click();
+  await page.waitForFunction(()=>document.body.dataset.workbenchForeground==='map'&&!mathSpace.snapshot().journeySuspended);
+  await foreground.click();
+  await page.waitForFunction(()=>document.body.dataset.workbenchForeground==='learn');
+  check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'observing the map and returning keeps the active lesson mounted and running');
+  await page.locator('#workbench-later').click();
+  await page.waitForFunction(()=>mathSpace.snapshot().journeySuspended);
+  await page.locator('[data-action="nav-learn"]').click();
+  await page.waitForFunction(()=>mathSpace.snapshot().journeyOpen&&!mathSpace.snapshot().journeySuspended);
+  check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'the original native lesson resumes from the star cup');
+  await page.locator('#workbench-later').click();
+  await page.locator('[data-action="nav-trail"]').click();
+  await page.locator('#utility-drawer[data-surface="trail"]').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#utility-frame').contentWindow.location.hash==='#trail');
+  await page.locator('[data-action="nav-explore"]').click();
+  await page.waitForFunction(()=>mathSpace.snapshot().networkVersion===55&&mathSpace.snapshot().journeySuspended);
+  check(await page.locator('#utility-drawer').isHidden(),'returning from footprints reveals the map with the lesson parked');
+  const release=fs.readFileSync(path.resolve(__dirname,'../dist/sw.js'),'utf8').match(/^const CACHE = '([^']+)';/m)[1];
+  await page.waitForFunction(async release=>{
+    if(navigator.serviceWorker.controller?.state!=='activated')return false;
+    const cache=await caches.open(release);
+    const assets=['./spatial-cylinder-visuals.js','./learning/workbench-presentation.js','./learn.html'];
+    return (await Promise.all(assets.map(asset=>cache.match(new URL(asset,location.href))))).every(Boolean);
+  },release,{timeout:90000});
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&mathSpace.snapshot().journeySuspended);
+  await page.locator('[data-action="nav-learn"]').click();
+  await frame.locator('#workbench-stage').waitFor();
+  check(await frame.locator('body').evaluate(body=>body.ownerDocument.URL)===lessonURL,'reloading offline restores the same parked native lesson');
+  await context.setOffline(false);
+ }catch(error){
+  await page.screenshot({path:path.join(out,'star-cup-failure.png')}).catch(()=>{});
+  console.error(JSON.stringify({url:page.url(),failedRequests,errors}));
+  throw error;
+ }finally{await context.close();}
+}
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
- const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.MATH_BROWSER_EXECUTABLE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
+  await checkDefaultStarCup(browser);
   await page.goto(base+'?world=network&layout=53#atlas');
   await page.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().visibleNodes.length===537);
   const full=await snap();

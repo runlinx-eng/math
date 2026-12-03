@@ -4,11 +4,31 @@ import fs from 'node:fs';
 import {buildCylinderSpace,CYLINDER_VERSION,CYLINDER_VIEW_KEY} from '../dist/spatial-cylinder-view.js';
 import {buildRelationshipSpace,RELATIONSHIP_VERSION} from '../dist/spatial-relationship.js';
 import {restoreNetworkCoordinates} from '../dist/spatial-global.js';
-import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation} from '../dist/spatial-model.js';
+import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView} from '../dist/spatial-model.js';
 import {cylinderReferenceLabelPlacement,placeCylinderReferenceCaption} from '../dist/spatial-cylinder-visuals.js';
 import {placePointLabel,overlaps} from '../dist/spatial-labels.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const grade=JSON.parse(fs.readFileSync(new URL('../dist/data/grade-panorama-lite.json',import.meta.url)));
+test('home and retired routes open the star cup; named old maps keep their own saved camera',()=>{
+ for(const choice of [null,'','49','55'])assert.equal(resolveMapVersion(choice),55);
+ for(const choice of ['53','54'])assert.equal(resolveMapVersion(choice),Number(choice));
+ const world=buildCylinderSpace(atlas,grade,55),id=atlas.nodes[0].id;
+ const camera={position:[0,0,2200],target:[0,0,0],cameraZoom:1.75,networkView:'oblique',structureMode:'off',overviewFilterVersion:1,edgeDisplay:'outline'};
+ assert.equal(world.relationshipVersion,55);
+ for(const version of [47,48,49,53,54]){
+   const old={version:1,networkVersion:version,networkView:'map',structureMode:'origin',overviewFilterVersion:1,position:[234,567,890],target:[101,202,303],cameraZoom:7.6,
+     selected:'node:'+id,journeyOpen:true,journeySuspended:true,sessionId:'same-session',questionId:'same-question',
+     selectedGradeStage:'stage-2',panels:[{id,anchor:[87,65,43],tab:'records'}],activePanel:id};
+   const before=structuredClone(old),view=reframePreviousMapView(old,world,camera);
+   assert.deepEqual(old,before);
+   assert.equal(view.networkVersion,55);
+   for(const key of ['position','target','cameraZoom','networkView','structureMode','overviewFilterVersion','edgeDisplay'])assert.deepEqual(view[key],camera[key]);
+   for(const key of ['selected','journeyOpen','journeySuspended','sessionId','questionId','selectedGradeStage','activePanel'])assert.equal(view[key],old[key]);
+   assert.deepEqual(view.panels[0].anchor,world.nodes.get(id).position);
+   assert.equal(view.panels[0].tab,'records');
+   assert.equal(reframePreviousMapView({...old,position:[NaN,0,0]},world,camera),null);
+ }
+});
 test('v54 opt-in uses all real nodes and stable positions, preserving v53 and source',()=>{
  const source=JSON.stringify(atlas),old=buildRelationshipSpace(atlas),before=JSON.stringify([...old.relationshipPositions]),world=buildCylinderSpace(atlas,grade);
  assert.equal(RELATIONSHIP_VERSION,53);assert.equal(CYLINDER_VERSION,54);assert.equal(CYLINDER_VIEW_KEY,'math-explorer-network-cylinder-view-v1');

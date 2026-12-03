@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import {OrbitControls} from './vendor/three/OrbitControls.js';
-import {relationsFor,cylinderObservation} from './spatial-model.js';
+import {relationsFor,cylinderObservation,STAR_CUP_VERSION} from './spatial-model.js';
 import {placeLabel,placePointLabel,overlaps} from './spatial-labels.js';
 import {applyNetworkView} from './spatial-network.js';
 import {GLOBAL_VERSION,restoreNetworkCoordinates} from './spatial-global.js';
@@ -170,7 +170,10 @@ export class SpatialScene {
       marker.setAttribute('aria-label','起点，查看五大领域的真实入口');marker.title='导航标识，不是数学知识点';
       marker.innerHTML='<span class="cylinder-origin-compass" aria-hidden="true">✦</span><span>起点 · 入口导航</span>';
       marker.hidden=true;this.labelLayer.append(marker);this.cylinderOriginMarker=marker;
-      const caption=document.createElement('span');caption.className='cylinder-reference-caption';caption.hidden=true;caption.setAttribute('aria-hidden','true');this.labelLayer.append(caption);this.cylinderReferenceCaption=caption;
+      this.cylinderCaptions=Array.from({length:this.networkVersion===STAR_CUP_VERSION?3:1},()=>{
+        const caption=document.createElement('span');caption.className='cylinder-reference-caption';caption.hidden=true;
+        caption.setAttribute('aria-hidden','true');this.labelLayer.append(caption);return caption;
+      });
     }
     this.structureLayer=document.createElementNS('http://www.w3.org/2000/svg','svg');
     this.structureLayer.classList.add('overview-structure-lines');this.structureLayer.setAttribute('aria-hidden','true');this.labelLayer.prepend(this.structureLayer);
@@ -232,7 +235,7 @@ export class SpatialScene {
   }
   get global(){return this.network&&(this.networkVersion===GLOBAL_VERSION||this.networkVersion===this.space.relationshipVersion);}
   get relationshipMap(){return this.network&&this.networkVersion===this.space.relationshipVersion;}
-  get cylinderMap(){return this.relationshipMap&&this.networkVersion===54&&!!this.space.cylinderLayout;}
+  get cylinderMap(){return this.relationshipMap&&!!this.space.cylinderLayout;}
   get cylinderPointMode(){return this.cylinderMap&&!!(this.callbacks.isCylinderPointPresentation?.()??this.callbacks.isCylinderExplorer?.());}
   get cylinderPrimary(){if(!this.cylinderPointMode)return null;const selected=this.space.byKey.get(this.selected),hover=this.space.byKey.get(this.cylinderEntryPreview?.key||this.hoverMapKey);return selected?.kind==='node'?selected:hover?.kind==='node'?hover:null;}
   get knowledgeFocus(){return this.relationshipMap&&this.space.byKey.get(this.selected)?.kind==='node'&&!this.guideFocus;}
@@ -266,7 +269,18 @@ export class SpatialScene {
   }
   canLocate(o){return !!o&&(!this.relationshipMap||o.kind!=='node'||this.space.relationshipIds.has(o.id));}
   edgeCanLocate(e){return this.canLocate(this.space.nodes.get(e.prerequisiteId))&&this.canLocate(this.space.nodes.get(e.topicId));}
-  edgeIsDisplayed(e){if(this.cylinderMap){const a=this.space.cylinderById.get(e.prerequisiteId),b=this.space.cylinderById.get(e.topicId);if(!this.cylinderOptions.thinking&&(a.thinking||b.thinking))return false;const cross=a.thinking!==b.thinking||(!a.thinking&&!b.thinking&&a.themeId!==b.themeId);if(cross)return this.cylinderOptions.crossEdges&&(this.edgeDisplay!=='critical'||e.strength==='hard');return this.edgeDisplay==='all'||e.strength==='hard';}return !this.relationshipMap||e.strength==='hard'&&(this.edgeDisplay!=='outline'||this.space.relationshipScaffold.has(e.prerequisiteId+'>'+e.topicId))||e.strength!=='hard'&&this.edgeDisplay==='all';}
+  edgeIsDisplayed(e){
+    if(this.cylinderMap){
+      const a=this.space.cylinderById.get(e.prerequisiteId),b=this.space.cylinderById.get(e.topicId);
+      if(!this.cylinderOptions.thinking&&(a.thinking||b.thinking))return false;
+      const cross=a.thinking!==b.thinking||(!a.thinking&&!b.thinking&&a.themeId!==b.themeId);
+      if(cross)return this.cylinderOptions.crossEdges&&(this.edgeDisplay!=='critical'||e.strength==='hard');
+      // In the star-cup outline the dedicated curved spine layer already draws these paths.
+      if(this.networkVersion===STAR_CUP_VERSION&&this.edgeDisplay==='outline')return false;
+      return this.edgeDisplay==='all'||e.strength==='hard';
+    }
+    return !this.relationshipMap||e.strength==='hard'&&(this.edgeDisplay!=='outline'||this.space.relationshipScaffold.has(e.prerequisiteId+'>'+e.topicId))||e.strength!=='hard'&&this.edgeDisplay==='all';
+  }
   updateProjection(){this.camera.aspect=this.width/this.height;if(this.camera.isOrthographicCamera){const half=this.camera.position.distanceTo(this.controls.target)*Math.tan(Math.PI/9);this.camera.left=-half*this.camera.aspect;this.camera.right=half*this.camera.aspect;this.camera.top=half;this.camera.bottom=-half;}this.camera.updateProjectionMatrix();}
   resize(){const {width,height}=this.host.getBoundingClientRect();this.width=width;this.height=height;this.updateProjection();this.renderer.setSize(width,height,false);this.dirty=true;}
   setMode(mode){this.mode=mode;this.controls.mouseButtons.LEFT=mode==='rotate'?THREE.MOUSE.ROTATE:THREE.MOUSE.PAN;this.controls.mouseButtons.RIGHT=mode==='rotate'?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;this.controls.touches.ONE=mode==='rotate'?THREE.TOUCH.ROTATE:THREE.TOUCH.PAN;this.canvas.style.cursor=mode==='rotate'?'grab':'move';}
@@ -569,7 +583,7 @@ export class SpatialScene {
     const points=(objects||this.nodeList).filter(o=>this.canLocate(o)).map(o=>V(o.position));if(!points.length)return;
     if(this.cylinderMap&&!objects&&this.networkView!=='map')points.push(V(this.space.cylinderOriginPosition));
     const center=new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3());
-    const dir=V(this.networkView==='map'?[0,1,.0001]:this.networkView==='relations'?[0,0,1]:this.cylinderMap?[1,.45,-.27]:this.width/this.height<.9?[.45,.72,.9]:[.65,.5,1]).normalize();
+    const dir=V(this.networkView==='map'?[0,1,.0001]:this.networkView==='relations'?[0,0,1]:this.networkVersion===STAR_CUP_VERSION?[.24,.30,.92]:this.cylinderMap?[1,.45,-.27]:this.width/this.height<.9?[.45,.72,.9]:[.65,.5,1]).normalize();
     const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),dir).normalize(),up=new THREE.Vector3().crossVectors(dir,right).normalize();
     const xs=points.map(p=>p.dot(right)),ys=points.map(p=>p.dot(up));
     const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
@@ -619,9 +633,12 @@ export class SpatialScene {
       return this.guideFocus.currentNodes.has(o.key)?.61:this.guideFocus.seenNodes.has(o.key)?.57:this.guideFocus.step===0?.70:.38;
     }if(!selected)return 1;if(selected.kind==='theme')return (o.themeId===selected.id&&(!this.cylinderMap||o.domainId!=='thinking'))||o.id===selected.id?1:this.cylinderMap?.12:.35;if(selected.kind==='pack')return o.packId===selected.id||o.id===selected.id?1:.28;if(o.key===selected.key)return 1;if(this.related?.has(o.key)){const d=this.traceResult?.distances.get(o.id);return d?Math.max(.52,1-(d-1)*.07):1;}return this.relationshipMap?(taskWorkspace?.72:.18):o.packId===selected.packId?.42:.18;};
     this.visibleNodes=new Set();const pixelsPerUnit=this.relationshipMap?Math.max(.001,this.globalScale()):1;
+    const starCup=this.networkVersion===STAR_CUP_VERSION&&this.callbacks.isCylinderExplorer?.();
+    const cameraDepth=this.camera.position.distanceTo(this.controls.target);
     const cap=this.relationshipMap?Math.min(1,7/(5*pixelsPerUnit)):1;
     for(let i=0;i<this.nodeList.length;i++){
       const o=this.nodeList[i],s=this.states?.[i]||{progress:'unseen',evidence:'none'},d=this.camera.position.distanceTo(V(o.position))/(this.global?this.camera.zoom:1),focus=emphasis(o);
+      const cupDepth=starCup?clamp(.5+(d*this.camera.zoom-cameraDepth)/(2.1*this.space.cylinderMaxRadius),0,1):0;
       const visible=this.nodeVisible(o);if(visible)this.visibleNodes.add(o.key);
       const oldVisible=fadeOut&&transition.fromKeys.has(o.key);
       const visualAmount=fadeOut?(visible?1:oldVisible?1-progress:0):fadeIn?(transition.fromKeys.has(o.key)?1:progress):(visible?1:0);
@@ -634,7 +651,7 @@ export class SpatialScene {
       const focusedBackground=this.relationshipMap&&selected?.kind==='node'&&!this.guideFocus&&o.key!==this.selected&&!this.related?.has(o.key);
       // Hierarchy-specific, temporary node emphasis; no coordinate changes.
       const hoverTint=entryPreview?(o.key===entryPreview.key?1:entryPreview.nodeIds.has(o.id)?.96:o.key===this.selected?.68:.10):hoverObject?.kind==='pack'?(o.packId===hoverObject.id?.98:.10):
-        hoverObject?.kind==='node'?(o.key===hoverObject.key?1:this.hoverRelatedKeys.has(o.key)?.86:.10):
+        hoverObject?.kind==='node'?(o.key===hoverObject.key?1:this.hoverRelatedKeys.has(o.key)?.96:starCup?.54:.10):
         this.hoverThemeId?(o.themeId===this.hoverThemeId&&(!this.cylinderMap||o.domainId!=='thinking')?.96:.10):null;
       color.set(o.color).lerp(paper,1-(hoverTint??(guideUnrelated?(this.guideFocus.step===0?.67:.40):focusedBackground?(taskWorkspace?.74:.80):structureActive?(structuralNode?.98:.55):this.relationshipMap&&!selected?.kind?.82:this.network?.87:s.tier===3?.92:.68)*focus)*(match?1:.16));
       // Stage coloring is a read-only overlay; selected and directly related nodes remain inspectable.
@@ -645,6 +662,15 @@ export class SpatialScene {
       }
       if(this.cylinderMap&&this.cylinderThemeFilter&&!selected&&!hoverObject&&!this.guideFocus&&!this.hoverThemeId&&(o.domainId==='thinking'||o.themeId!==this.cylinderThemeFilter))color.lerp(paper,.89);
       if(this.cylinderMap&&!this.cylinderOptions.thinking&&o.domainId==='thinking'&&!this.guideFocus&&o.key!==this.selected&&o.key!==this.hoverMapKey&&o.key!==this.previewKey&&o.key!==this.activeTargetKey&&!this.related?.has(o.key)&&!this.hoverRelatedKeys.has(o.key))color.lerp(paper,.92);
+      if(starCup&&!entryPreview&&!this.previewKey){
+        // The active point and its direct neighbours keep their colour at any depth.
+        if(o.key!==this.selected&&o.key!==this.hoverMapKey&&!this.hoverRelatedKeys.has(o.key)&&!this.related?.has(o.key))
+          color.lerp(paper,.75*Math.pow(cupDepth,1.15));
+        if(this.cylinderLocked&&o.key!==this.selected&&this.focusView?.ids.has(o.id)){
+          const hops=this.focusView.distances.get(o.id)??1;
+          color.lerp(paper,hops===1?0:hops===2?.20:.38);
+        }
+      }
       if(!this.relationshipMap){
         if(fadeOut&&!visible&&oldVisible)color.set(o.color).lerp(paper,1-(1-progress)*(this.overviewStructure.nodeRoles.has(o.id)&&this.structureMode!=='off'?.98:.14));
         if(fadeOut&&visible&&o.key!==this.selected)color.lerp(paper,1-progress);
@@ -664,7 +690,9 @@ export class SpatialScene {
         depthCue=clamp(1+V(o.position).sub(this.controls.target).dot(this.camera.position.clone().sub(this.controls.target).normalize())/1900,.82,1.18),
           normal=(cp.thinking?2.8:Math.min(3.0,1.35+cp.nodeRadius*.36)+(spine?.42:0))*depthCue,
           radius=entryPreview?(o.key===entryPreview.key?5.8:entryPreview.nodeIds.has(o.id)?4.1:o.key===this.selected?5.2:Math.min(normal,1.5)):this.cylinderPrimary?(o.key===this.cylinderPrimary.key?5.2:related?3.9:dim||themeDim?1.2:normal):inspection?5:related&&selected?3.9:dim||themeDim?1.2:this.space.cylinderRoots.has(o.id)?3.3:normal;
-        size=radius/pixelsPerUnit;if(!dim&&(inspection||(!selected&&!this.hoverMapKey&&!this.hoverThemeId&&!this.guideFocus)))color.lerp(new THREE.Color(0xffffff),inspection?.36:.035);
+        size=radius/pixelsPerUnit;
+        if(starCup&&!inspection&&!related&&!entryPreview)size*=.83-.36*cupDepth;
+        if(!dim&&(inspection||(!selected&&!this.hoverMapKey&&!this.hoverThemeId&&!this.guideFocus)))color.lerp(new THREE.Color(0xffffff),inspection?.36:.035);
       }
       transform.position.copy(V(o.position));transform.quaternion.copy(this.camera.quaternion);transform.scale.setScalar((this.relationshipMap?size:this.global?(o.key===this.selected||o.key===this.previewKey?size+3*cap:size):(this.related?.has(o.key)&&selected?.kind==='node'?size+1:size))*level);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);this.nodeMesh.setColorAt(i,color);
       if(cp){const cv=this.cylinderVisuals;cv.thinkingMesh.setColorAt(i,color);if(cp.thinking){cv.thinkingMesh.setMatrixAt(i,transform.matrix);transform.scale.setScalar(0);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);}else{transform.scale.setScalar(0);transform.updateMatrix();cv.thinkingMesh.setMatrixAt(i,transform.matrix);}transform.scale.setScalar(size*level*3.05);transform.updateMatrix();cv.glowMesh.setMatrixAt(i,transform.matrix);cv.glowMesh.setColorAt(i,color);const spineVisible=this.cylinderOptions.spines&&this.space.cylinderSpineIds.has(o.id)&&(entryPreview?entryPreview.nodeIds.has(o.id):!selected||selected.kind==='theme'&&o.themeId===selected.id||selected.kind==='node'&&(o.key===this.selected||this.related?.has(o.key)))&&(!this.hoverThemeId||o.themeId===this.hoverThemeId)&&(!this.cylinderThemeFilter||!!selected||o.themeId===this.cylinderThemeFilter)&&(this.gradeStageId==='all'||this.gradeStageIds.has(o.id));transform.scale.setScalar(spineVisible?size*level:0);transform.updateMatrix();cv.milestoneMesh.setMatrixAt(i,transform.matrix);cv.milestoneMesh.setColorAt(i,paper);}
@@ -831,7 +859,7 @@ export class SpatialScene {
         else show=this.nodeVisible(o)&&(scale>2.5||related&&this.traceMode==='direct'||isSelected||o.key===this.hovered||o.key===this.previewKey||!!landmark);
         if(o.key===this.hovered||o.key===this.previewKey||isSelected)show=true;
         if(this.relationshipMap&&!selected&&!this.guideFocus){
-          if(o.kind==='node'){const milestone=this.cylinderMap&&this.cylinderOptions.spines&&this.networkView!=='map'&&this.width>=1000&&this.gradeStageId==='all'&&this.structureMode==='off'&&!this.hoverMapKey&&!this.hoverThemeId&&this.space.cylinderMilestoneIds.has(o.id)&&(!this.cylinderThemeFilter||o.themeId===this.cylinderThemeFilter);show=this.gradeStageId!=='all'?(this.gradeStageIds.has(o.id)&&scale>3.4||o.key===this.hovered):!!landmark||o.key===this.hovered||milestone;if(milestone)priority=34;}
+          if(o.kind==='node'){const milestone=this.cylinderMap&&(this.networkVersion!==STAR_CUP_VERSION||scale>2.5)&&this.cylinderOptions.spines&&this.networkView!=='map'&&this.width>=1000&&this.gradeStageId==='all'&&this.structureMode==='off'&&!this.hoverMapKey&&!this.hoverThemeId&&this.space.cylinderMilestoneIds.has(o.id)&&(!this.cylinderThemeFilter||o.themeId===this.cylinderThemeFilter);show=this.gradeStageId!=='all'?(this.gradeStageIds.has(o.id)&&scale>3.4||o.key===this.hovered):!!landmark||o.key===this.hovered||milestone;if(milestone)priority=34;}
           else if(o.kind==='pack')show=false;
         }
         if(this.localRelationshipFocus&&o.kind==='node'&&this.focusView){
@@ -982,23 +1010,27 @@ export class SpatialScene {
         }
       }
     }
-    if(this.cylinderReferenceCaption){
-      const el=this.cylinderReferenceCaption,caption=this.cylinderVisuals.referenceCaption(this);
-      el.hidden=true;delete el.dataset.stage;this.cylinderReferencePlacement=null;
-      if(caption){
+    if(this.cylinderCaptions){
+      const captions=this.cylinderVisuals.referenceCaptions(this);
+      for(const el of this.cylinderCaptions){el.hidden=true;delete el.dataset.stage;}
+      this.cylinderReferencePlacement=null;
+      if(captions.length){
         // Measure the actual text and the already placed DOM knowledge
         // labels, not estimated sprite widths. Every source label, origin
         // and overlay wins over this optional reference annotation.
-        el.textContent=caption.label;el.dataset.stage=caption.id;el.hidden=false;
-        const w=Math.ceil(el.getBoundingClientRect().width),host=this.host.getBoundingClientRect();
+        const host=this.host.getBoundingClientRect();
         const occupied=[...rects,...[...this.labelLayer.querySelectorAll('.space-label:not([hidden])')].map(n=>{const r=n.getBoundingClientRect();return {x:r.left-host.left,y:r.top-host.top,w:r.width,h:r.height};})];
         for(const n of this.nodeList){
           const p=this.project(n.position);
           if(p.visible)occupied.push({x:p.x-5,y:p.y-5,w:10,h:10});
         }
-        const placed=placeCylinderReferenceCaption(caption.anchor,this.width,this.height,w,occupied);
-        if(placed){el.style.transform=`translate(${placed.x}px,${placed.y}px)`;this.cylinderReferencePlacement={stage:caption.id,anchor:caption.anchor,rect:placed};}
-        else el.hidden=true;
+        captions.forEach((caption,index)=>{
+          const el=this.cylinderCaptions[index];el.textContent=caption.label;el.dataset.stage=caption.id;el.hidden=false;
+          const placed=placeCylinderReferenceCaption(caption.anchor,this.width,this.height,Math.ceil(el.getBoundingClientRect().width),occupied);
+          if(!placed){el.hidden=true;return;}
+          el.style.transform=`translate(${placed.x}px,${placed.y}px)`;occupied.push(placed);
+          this.cylinderReferencePlacement={stage:caption.id,anchor:caption.anchor,rect:placed};
+        });
       }
     }
     this.labelTethers.innerHTML=tethers.join('');this.updateStructureLines();

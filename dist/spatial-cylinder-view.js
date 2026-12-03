@@ -1,20 +1,23 @@
-// v54 is an opt-in layout of the existing real relationship world.
+// The star cup and the legacy cylinder share the real relationship workspace.
 import {buildRelationshipSpace} from './spatial-relationship.js';
-import {buildCylinderLayout} from './spatial-cylinder.js';
+import {buildCylinderLayout,cylinderDomainRadiusBounds} from './spatial-cylinder.js';
+import {STAR_CUP_VERSION} from './spatial-model.js';
+export {CYLINDER_VIEW_KEY} from './spatial-model.js';
 export const CYLINDER_VERSION=54;
-export const CYLINDER_VIEW_KEY='math-explorer-network-cylinder-view-v1';
 const PALETTE={numbers:'#4e8cff',space:'#5ecbff',measure:'#f26d85',patterns:'#a78bfa',data:'#f5c451'};
-export function buildCylinderSpace(atlas,grade){
- const space=buildRelationshipSpace(atlas),layout=buildCylinderLayout(atlas,grade);
- const offset=Math.max(...layout.nodes.map(n=>n.y))/2;
+export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION){
+ const space=buildRelationshipSpace(atlas),layout=buildCylinderLayout(atlas,grade,version);
+ const starCup=version===STAR_CUP_VERSION,minY=Math.min(...layout.nodes.map(n=>n.y)),maxY=Math.max(...layout.nodes.map(n=>n.y));
+ const offset=(maxY+(starCup?minY:0))/2;
  space.cylinderLayout=layout;space.cylinderOffset=offset;
+ space.cylinderMaxRadius=Math.max(...layout.nodes.map(n=>n.r));
  // A navigation-only world anchor below the true lowest node. It is not an atlas object,
  // graph root, relation endpoint, pick target or learning record.
- space.cylinderOriginPosition=[0,Math.min(...layout.nodes.map(n=>n.y))-offset-78,0];
+ space.cylinderOriginPosition=[0,minY-offset-(starCup?24:78),0];
  space.cylinderDomainCounts=Object.fromEntries(layout.sectors.map(s=>[s.themeId,layout.nodes.filter(n=>!n.thinking&&n.themeId===s.themeId).length]));
  space.cylinderThinkingCount=layout.nodes.filter(n=>n.thinking).length;
  space.cylinderById=new Map(layout.nodes.map(n=>[n.id,n]));
- space.relationshipVersion=CYLINDER_VERSION;space.defaultNetworkVersion=CYLINDER_VERSION;
+ space.relationshipVersion=version;space.defaultNetworkVersion=version;
  space.relationshipIds=new Set(layout.nodes.map(n=>n.id));
  space.relationshipScaffold=new Set([...layout.spines.flatMap(s=>s.edges),...layout.bridges].map(e=>e.prerequisiteId+'>'+e.topicId));
  space.cylinderSpineIds=new Set(layout.spines.flatMap(s=>s.nodeIds));space.cylinderRoots=new Set(layout.diagnostics.roots);
@@ -41,9 +44,10 @@ export function buildCylinderSpace(atlas,grade){
    const sector=layout.sectors.find(s=>s.themeId===t.id),children=layout.nodes.filter(n=>!n.thinking&&n.themeId===t.id);
    // Decorative sector name, not a source node.
    const ys=children.map(n=>n.y).sort((a,b)=>a-b);
-   const r=Math.max(...children.map(n=>n.r))*.94,y=Math.min(2*offset-18,ys[Math.floor((ys.length-1)*.90)]+26)-offset;
-   t.position=[Math.cos(sector.center)*r,y,Math.sin(sector.center)*r];t.color=PALETTE[t.id];
+   const y=starCup?ys.at(-1)+26:Math.min(2*offset-18,ys[Math.floor((ys.length-1)*.90)]+26);
+   const r=starCup?cylinderDomainRadiusBounds(y,version)[1]*layout.diagnostics.radialScale*.92:Math.max(...children.map(n=>n.r))*.94;
+   t.position=[Math.cos(sector.center)*r,y-offset,Math.sin(sector.center)*r];t.color=PALETTE[t.id];
  }
  space.relationshipPositions=new Map(space.objects.map(o=>[o.key,[...o.position]]));
- space.networkVersion=CYLINDER_VERSION;space.networkView='oblique';return space;
+ space.networkVersion=version;space.networkView='oblique';return space;
 }

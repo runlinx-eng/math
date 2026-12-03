@@ -2,6 +2,15 @@
 // express prerequisites. Learning state never changes an object's position.
 export const VIEW_KEY = 'math-explorer-space-v1';
 export const LAYOUT_VERSION = 1;
+export const STAR_CUP_VERSION = 55;
+export const RELATIONSHIP_MAP_VIEW_KEY = 'math-explorer-network-relationship-view-v1';
+export const CYLINDER_VIEW_KEY = 'math-explorer-network-cylinder-view-v1';
+export const STAR_CUP_VIEW_KEY = 'math-explorer-network-star-cup-view-v1';
+
+export function resolveMapVersion(layout) {
+  if (layout === '53' || layout === '54') return Number(layout);
+  return STAR_CUP_VERSION;
+}
 const add = (a,b) => a.map((v,i)=>v+b[i]);
 const mix = (a,b,t) => a.map((v,i)=>v+(b[i]-v)*t);
 export const distance = (a,b) => Math.hypot(...a.map((v,i)=>v-b[i]));
@@ -85,11 +94,24 @@ export function parseView(raw,space){
   const selected=space.byKey.has(raw.selected)?raw.selected:null;
   const panels=(Array.isArray(raw.panels)?raw.panels:[]).filter(p=>p&&space.nodes.has(p.id)&&vector(p.anchor)).slice(0,2).map(p=>({id:p.id,anchor:[...p.anchor],minimized:!!p.minimized,expanded:!!p.expanded,tab:['activity','overview','records'].includes(p.tab)?p.tab:null}));
   const activePanel=panels.some(p=>p.id===raw.activePanel)?raw.activePanel:panels.at(-1)?.id||null;
-  const cylinder=raw.networkVersion===54&&space.relationshipVersion===54,relationship=raw.networkVersion===53||cylinder;
+  const cylinder=[54,STAR_CUP_VERSION].includes(raw.networkVersion)&&raw.networkVersion===space.relationshipVersion,relationship=raw.networkVersion===53||cylinder;
   return {...(cylinder?{cylinderOptions:cylinderObservation(raw.cylinderOptions)}:{}),...(cylinder&&space.themes.has(raw.cylinderThemeFilter)?{cylinderThemeFilter:raw.cylinderThemeFilter}:{}),...(cylinder&&raw.cylinderLocked===true?{cylinderLocked:true}:{}),...(relationship&&Array.isArray(raw.explorationTrail)?{explorationTrail:raw.explorationTrail.slice(-16).filter(k=>typeof k==='string'&&k.startsWith('node:')&&space.byKey.get(k)?.kind==='node')}:{}),...(relationship&&typeof raw.overviewShellsEnabled==='boolean'?{overviewShellsEnabled:raw.overviewShellsEnabled}:{}),...(relationship&&raw.overviewFilterVersion===1?{overviewFilterVersion:1}:{}),...(relationship&&['all','origin','fork','join','off'].includes(raw.structureMode)?{structureMode:raw.structureMode}:{}),...(relationship&&['both','before','after'].includes(raw.focusDirection)?{focusDirection:raw.focusDirection}:{}),...(relationship&&['1','2','all'].includes(String(raw.focusDepth))?{focusDepth:String(raw.focusDepth)}:{}),...(relationship&&['outline','critical','all'].includes(raw.edgeDisplay)?{edgeDisplay:raw.edgeDisplay}:{}),...(([49,53].includes(raw.networkVersion)||cylinder)&&['direct','before','after'].includes(raw.traceMode)?{traceMode:raw.traceMode}:{}),...(([49,53].includes(raw.networkVersion)||cylinder)&&Number.isFinite(raw.traceScroll)&&raw.traceScroll>=0&&raw.traceScroll<=100000?{traceScroll:raw.traceScroll}:{}),...(([49,53].includes(raw.networkVersion)||cylinder)&&space.byKey.has(raw.traceFocused)?{traceFocused:raw.traceFocused}:{}),...(Number.isFinite(raw.cameraZoom)&&raw.cameraZoom>=.05&&raw.cameraZoom<=100?{cameraZoom:raw.cameraZoom}:{}),...(([47,48,49,53].includes(raw.networkVersion)||cylinder)?{networkVersion:raw.networkVersion}:{}),...(['map','relations','oblique','legacy'].includes(raw.networkView)?{networkView:raw.networkView}:{}),version:LAYOUT_VERSION,position:[...raw.position],target:[...raw.target],selected,panels,activePanel,showAllNodes:!!raw.showAllNodes,relationMode:['source','route'].includes(raw.relationMode)?raw.relationMode:'off',journeyOpen:!!raw.journeyOpen,journeySuspended:raw.journeyOpen&&raw.journeySuspended===true,...(typeof raw.learningSectionId==='string'&&raw.learningSectionId.length<=32?{learningSectionId:raw.learningSectionId,learningRoutePage:Number.isInteger(raw.learningRoutePage)&&raw.learningRoutePage>=0?Math.min(100,raw.learningRoutePage):0}:{}),...(typeof raw.learningRouteId==='string'&&raw.learningRouteId.length<=32?{learningRouteId:raw.learningRouteId}:{}),...(typeof raw.sessionId==='string'?{sessionId:raw.sessionId}:{}),...(typeof raw.questionId==='string'?{questionId:raw.questionId}:{}),selectedGradeStage:['all','stage-1','stage-2','stage-3'].includes(raw.selectedGradeStage)?raw.selectedGradeStage:'all'};
 }
 
-// V54 Mac stage 01. Derive presentation from the existing workspace and
+// Restore a previous workspace by source ID. Its camera and panel coordinates
+// belong to the old map. The old view and the learner's records stay intact.
+export function reframePreviousMapView(raw, space, camera) {
+  if (![47,48,49,53,54].includes(raw?.networkVersion)) return null;
+  const previous = parseView(raw, {...space, relationshipVersion:raw.networkVersion});
+  if (!previous) return null;
+  return {...previous, networkVersion:STAR_CUP_VERSION, networkView:camera.networkView,
+    structureMode:camera.structureMode, overviewFilterVersion:camera.overviewFilterVersion,
+    edgeDisplay:previous.edgeDisplay??camera.edgeDisplay,
+    position:camera.position, target:camera.target, cameraZoom:camera.cameraZoom,
+    panels:previous.panels.map(panel => ({...panel, anchor:[...space.nodes.get(panel.id).position]}))};
+}
+
+// Derive presentation from the existing workspace and
 // native-session identities, not from a new learner record or persisted flag.
 export function cylinderSessionPresentation({cylinder=false,surface='explore',journeyOpen=false,journeySuspended=false,sessionId=null,guideVisible=false,guideSuspended=false}={}){
  const mounted=!!(cylinder&&journeyOpen&&sessionId);

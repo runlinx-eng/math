@@ -395,11 +395,11 @@ const aKey='node:mt_Ep7TDFuYUa';
   const pause=page.locator('#workbench-later'),navLearn=page.locator('[data-action="nav-learn"]');
   const rawPaused=await read();
   const liveToken=await decimal.locator('body').evaluate(el=>el.ownerDocument.defaultView.__b3Token='b3-live-'+Math.random());
-  const viewKey='math-explorer-network-relationship-view-v1';
+  const viewKey='math-explorer-network-star-cup-view-v1';
   const paused=()=>page.waitForFunction(()=>window.mathSpace.snapshot().journeyOpen&&window.mathSpace.snapshot().journeySuspended&&document.querySelector('#journey-surface').hidden);
   const exactStoredView=async(id,selected)=>{
    const v=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),viewKey);
-   assert.equal(v.journeyOpen,true);assert.equal(v.journeySuspended,true);assert.equal(v.sessionId,id);assert.equal(v.selected,selected);
+   assert.equal(v.networkVersion,55);assert.equal(v.journeyOpen,true);assert.equal(v.journeySuspended,true);assert.equal(v.sessionId,id);assert.equal(v.selected,selected);
   };
   const unchangedOnOpen=async(before,id)=>{
    const expected=JSON.parse(before),actual=JSON.parse(await read());

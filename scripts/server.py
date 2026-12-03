@@ -13,6 +13,10 @@ import webbrowser
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP = 'local-math-explorer'
 
+class LocalMathServer(http.server.ThreadingHTTPServer):
+    # A cold map and lesson load many modules while the offline cache fills.
+    request_queue_size = 128
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):
         super().__init__(*args,directory=str(ROOT/'dist'),**kwargs)
@@ -41,7 +45,7 @@ def main():
     args=parser.parse_args()
     url=f'http://127.0.0.1:{args.port}'
     try:
-        server=http.server.ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
+        server=LocalMathServer(('127.0.0.1',args.port),Handler)
     except OSError as error:
         if error.errno != errno.EADDRINUSE:
             raise SystemExit(f'本机服务启动失败：{error}。请在终端打开启动脚本后重试。')
