@@ -4,6 +4,8 @@
 // Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
+  // #499: only the original experiment footer link is removed; no record/import/controller changes.
+  ["dist/v2.html",["a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a","2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f"]],
   // #378: B30 area pieces and B23 symmetry/circle display-only revisions; historical fixture pins retained.
   ["dist/learning/phase5/b30-view.js",["09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","c690f839cf1f7a6b2ffed69baed56d5bf56cec74dc125f9032783d877b6550c1"]],
   ["dist/learning/phase5/b23-view.js",["aeb8697a51bbd6354e5512d61ff34af9ad5eed3ed8a00176522b0bd199306f5f","8b26ae5c0f8dde4cf7f88d2b20246d5d27e29cd749f6412ae774844237bca928"]],

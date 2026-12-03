@@ -6,6 +6,7 @@ import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-has
 
 test('#378 current reviewed view pins are exact and limited to known historical fingerprints',()=>{
  const rows=[
+  ["dist/v2.html","a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a","2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f"],
   ["dist/learning/phase5/b30-view.js","09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","c690f839cf1f7a6b2ffed69baed56d5bf56cec74dc125f9032783d877b6550c1"],
   ["dist/learning/phase5/b23-view.js","aeb8697a51bbd6354e5512d61ff34af9ad5eed3ed8a00176522b0bd199306f5f","8b26ae5c0f8dde4cf7f88d2b20246d5d27e29cd749f6412ae774844237bca928"],
   ["dist/learning/phase5/b08-view.js","b3afbe830e8eed6c56ca728e59bef0ffdf7c6ce35dd22e045d91e8320c55318a","e9bd3257d79c784bae220af15746e0d0fbe3c0676f9a35101db2188808d63c97"],
@@ -55,4 +56,15 @@ test('#378 current reviewed view pins are exact and limited to known historical 
  assert.equal(currentReviewedViewHash('dist/learning/workspace-flow.js','c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3'),'c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3');
  assert.equal(currentReviewedViewHash('dist/learning/learn.js','977d1a13ea4819b5a94b8b15b058f9725101ac637d6332254b114d0ddaa20ff6'),'977d1a13ea4819b5a94b8b15b058f9725101ac637d6332254b114d0ddaa20ff6','the superseded runtime pin is not a new historical fixture alias');
  assert.equal(currentReviewedViewHash('dist/learning/tasks.js','unchanged'),'unchanged');
+});
+
+// #499: review the exact single permitted edit, not a blanket hash exemption.
+test('retiring the experiment footer preserves the exact original v2 shell outside that one link',()=>{
+ const page=readFileSync(new URL('../dist/v2.html',import.meta.url),'utf8');
+ const marker='<a href="#about">地图与学习的依据</a>';
+ assert.equal(page.split(marker).length,2);
+ assert.ok(!page.includes('href="#lab"'));
+ const original=page.replace(marker,marker+' · <a href="#lab">原版实验室</a>');
+ assert.equal(createHash('sha256').update(original).digest('hex'),'a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a','reconstructing just the retired link yields the historical reviewed source');
+ assert.equal(createHash('sha256').update(page).digest('hex'),'2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f');
 });
