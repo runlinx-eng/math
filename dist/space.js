@@ -1337,9 +1337,9 @@ document.addEventListener('click',event=>{
   else if(action==='cylinder-entry-close'){closeCylinderEntries();updateOverlays();scene.dirty=true;$('[data-action="cylinder-origin"]')?.focus({preventScroll:true});}
   else if(action==='cylinder-entry')selectCylinderEntry(key);
   else if(action==='cylinder-option'&&scene.cylinderMap){const option=el.dataset.option;scene.setCylinderOption(option,!scene.cylinderOptions[option]);renderNetworkGuide();scheduleSave();}
-  else if(action==='map-version'){
+  else if(action==='map-version'||action==='formal-map'){
     if(journeyOpen||guideVisible||guideSuspended||panels.size){toast('请先返回知识空间，再切换星图。当前学习现场不会被重新加载。');return;}
-    clearTimeout(saveTimer);saveView();const url=new URL(location.href);url.searchParams.set('world','network');url.searchParams.set('layout',scene.cylinderMap?'53':'54');url.searchParams.set('surface','explore');url.searchParams.set('mapSwitch','1');url.hash='atlas';location.assign(url.href);
+    clearTimeout(saveTimer);saveView();const url=new URL(location.href);url.searchParams.set('world','network');url.searchParams.set('layout',action==='formal-map'?String(STAR_CUP_VERSION):scene.cylinderMap?'53':'54');url.searchParams.set('surface','explore');url.searchParams.set('mapSwitch','1');url.hash='atlas';location.assign(url.href);
   }
   else if(action==='network-view'){remember();scene.viewFrom(el.dataset.view);renderLocation();renderFocus();scheduleSave();}
   else if(action==='edge-display'){scene.setEdgeDisplay(el.dataset.edgeDisplay);renderNetworkGuide();scheduleSave();}
@@ -1587,6 +1587,11 @@ async function boot(){try {
     presets.append(...document.querySelectorAll('.tool-rail [data-action="network-view"]'));
     $('.cylinder-extra-tools').append(presets);
     $('.tool-rail .tool-divider.network-only')?.remove();
+  }else{
+    // Earlier defaults wrote layout=53 into the URL. Those links are
+    // indistinguishable from explicit historical selections; never force them.
+    const formal=document.createElement('button');formal.type='button';formal.dataset.action='formal-map';formal.textContent='打开正式星杯 v55';
+    $('[data-action="map-version"]').after(formal);
   }
   space.defaultNetworkVersion=chosenNetworkVersion;space.knowledgeNames=makeKnowledgeNames(atlas);
   document.body.dataset.networkVersion=String(space.networkVersion);
