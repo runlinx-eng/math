@@ -465,6 +465,8 @@ const aKey='node:mt_Ep7TDFuYUa';
   // Completed sessions may still have optional unsaved discoveries.
   await trail.locator('[data-lesson-record="equivalent"] [data-do="resume-lesson"][data-id="equivalent"]').click();
   const discovery=await awaitSession('equivalent');await foreground('learn');
+  assert.deepEqual(await learner('decimal'),JSON.parse(afterDecimal).lessons.decimal);
+  verify(await page.locator('#utility-drawer').isHidden(),'explicit Trail course selection opens that course without altering the parked decimal record');
   await stage(discovery,'reflect','record','completed course reopens at discovery');
   const earlier=await learner('equivalent');
   const pendingNote='这是未提交的下一次发现：同一位置可以用不同分数表示。';

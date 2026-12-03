@@ -989,12 +989,15 @@ function openJourney(step,{restore=false,preserveSurface=false}={}){
   $('#journey-surface [data-action="close-journey"]').textContent='返回知识空间 ×';
   updatePrimaryNavigation();scheduleSave();
 }
-function openLearningLesson(id,{restore=false,questionId=null,preserveSurface=false,refreshQuestionScene=false}={}){
+function openLearningLesson(id,{restore=false,questionId=null,preserveSurface=false,refreshQuestionScene=false,leaveTrailOnSuccess=false}={}){
  if(!sessionMeta(id))return false;
- if(parkedCylinderSession()){
-  if(id===activeSessionId&&questionId===activeQuestionId){navigateTaskSurface('learn');return true;}
-  if(!mayReplaceParkedCylinderSession(id,questionId))return false;
- }
+ const parked=parkedCylinderSession(),sameParked=parked&&id===activeSessionId&&questionId===activeQuestionId;
+ if(parked&&!sameParked&&!mayReplaceParkedCylinderSession(id,questionId))return false;
+ // Only the validated, visible V55 Trail iframe may request this transition.
+ // Retain the original mode/history handoff, but do not hide Trail or lose the
+ // explicit action's source until the parked lesson has passed its save guard.
+ if(leaveTrailOnSuccess){closeUtility();setTaskSurfaceUrl('explore',{replace:true});}
+ if(sameParked){navigateTaskSurface('learn');return true;}
  if(!preserveSurface)setTaskSurfaceUrl('learn',{replace:taskSurfaceFromUrl()==='learn'});journeySuspended=false;hideLearningHub();closeUtility();closePopovers();for(const key of [...panels.keys()])closePanel(key);
  if(guideVisible){guideVisible=false;guideSuspended=true;scene.clearGuideFocus();renderGuide();}
  activeRouteId=sessionRoute(id).id;scene.setLearningRoute(activeRouteId);activeSessionId=id;activeQuestionId=questionId;activeLessonId=BRIDGES[id]?.to||id;journeyOpen=true;$('#journey-surface').style.removeProperty('--learning-desired-height');scene.select('node:'+sessionMeta(id).topicId);setHash('node:'+sessionMeta(id).topicId);scene.setRelations(scene.relationshipMap?'source':'off');$('#journey-surface').hidden=false;document.body.classList.add('has-journey');$('#focus-card').hidden=true;$('#continue-card').hidden=true;
@@ -1511,6 +1514,10 @@ window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)ret
   if(fromUtility&&($('#utility-drawer').hidden||$('#utility-drawer').dataset.surface!==taskSurfaceFromUrl()))return;
   const trailSelection=fromUtility&&$('#utility-drawer').dataset.surface==='trail'&&kind==='node'&&space.byKey.has('node:'+id);
   if(trailSelection){choose('node:'+id,{openLesson:false,inPlace:true});return;}
+  if(fromUtility&&taskSurfaceFromUrl()==='trail'&&scene.networkVersion===STAR_CUP_VERSION&&kind==='lesson'&&sessionMeta(id)){
+    if(openLearningLesson(id,{leaveTrailOnSuccess:true})!==false)setTaskSurfaceUrl('learn',{replace:true});
+    return;
+  }
   if(fromUtility){closeUtility();setTaskSurfaceUrl('explore',{replace:true});}
   if(kind==='lesson'&&sessionMeta(id)){if(openLearningLesson(id)!==false)setTaskSurfaceUrl('learn',{replace:true});return;}if(['activity','legacy-activity'].includes(kind)&&activityIds.includes(id)){const node=ACTIVITIES[id].topicId;choose(objectKey('node',node),{openLesson:false});openPanel(node);}
   else if(['node','pack','theme'].includes(kind)&&space.byKey.has(objectKey(kind,id)))choose(objectKey(kind,id));else if(['map','atlas'].includes(kind))overview();
