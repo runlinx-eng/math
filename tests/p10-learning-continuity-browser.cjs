@@ -133,8 +133,8 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await damaged.close();
 
   // First-load cache is not an installer. Offline is a real network-disconnected context.
-  await page.goto(base+'index.html?world=network&layout=53#space');
-  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
+  await page.goto(base+'index.html?world=network&layout=55#space');
+  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.networkVersion===55&&mathSpace.snapshot().counts.nodes===587);
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.waitForFunction(async()=>{
    const keys=await caches.keys();return keys.some(k=>k.startsWith('math-explorer-'));
@@ -143,9 +143,11 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.goto(base+'learn.html#equivalent',{waitUntil:'domcontentloaded'});
   await waitLesson();
   check(await page.locator('#scene').getAttribute('data-stage')==='reflect','completed lesson reopens offline from cached resources');
-  await page.goto(base+'index.html?world=network&layout=53#space',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
-  check(!!(await page.evaluate(()=>window.mathSpace?.snapshot()?.counts?.nodes===587)),'cached 3D map reopens offline');
+  for(const layout of [55,53]){
+    await page.goto(base+'index.html?world=network&layout='+layout+'#space',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(v=>window.mathSpace?.snapshot()?.networkVersion===v&&mathSpace.snapshot().counts.nodes===587,layout);
+    check((await page.evaluate(()=>mathSpace.snapshot().visibleNodes.length))===(layout===55?587:537),'cached V'+layout+' 3D map reopens offline');
+  }
   await ctx.setOffline(false);
   await page.goto(base+'v2.html#trail');await page.locator('#import-file').waitFor({state:'attached'});
   check((await read(page)).lessons.equivalent.notes.length===1,'network restoration does not lose written discovery');

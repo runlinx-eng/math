@@ -74,6 +74,16 @@ async function checkDefaultStarCup(browser){
   check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'observing the map and returning keeps the active lesson mounted and running');
   await page.locator('#workbench-later').click();
   await page.waitForFunction(()=>mathSpace.snapshot().journeySuspended);
+  const otherKey=['node:mt_TqDq6jyOmL','node:mt_Ep7TDFuYUa'].find(key=>key!==candidate.key);
+  const sessionId=new URL(lessonURL).hash.slice(1);
+  const beforeParked=await page.evaluate(id=>{const s=JSON.parse(localStorage.getItem('math-explorer-v2'));return s.lessons[id]||s.daily.bridges[id];},sessionId);
+  await page.locator('[data-action="search"]').click();
+  await page.locator('#search-input').fill(otherKey.slice(5));
+  await page.locator('#search-results [data-key="'+otherKey+'"]').click();
+  await page.waitForFunction(key=>{const s=mathSpace.snapshot();return s.selected===key&&s.journeyOpen&&s.journeySuspended;},otherKey);
+  check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'selecting different knowledge after pause retains the live original lesson');
+  const afterParked=await page.evaluate(id=>{const s=JSON.parse(localStorage.getItem('math-explorer-v2'));return s.lessons[id]||s.daily.bridges[id];},sessionId);
+  check(!!beforeParked&&JSON.stringify(beforeParked)===JSON.stringify(afterParked),'map-only selection does not change the parked lesson record');
   await page.locator('[data-action="nav-learn"]').click();
   await page.waitForFunction(()=>mathSpace.snapshot().journeyOpen&&!mathSpace.snapshot().journeySuspended);
   check(await frame.locator('body').evaluate((body,original)=>body===original,lessonDocument),'the original native lesson resumes from the star cup');
@@ -93,7 +103,7 @@ async function checkDefaultStarCup(browser){
   },release,{timeout:90000});
   await context.setOffline(true);
   await page.reload();
-  await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&mathSpace.snapshot().journeySuspended);
+  await page.waitForFunction(key=>{const s=window.mathSpace?.snapshot();return s?.networkVersion===55&&s.journeyOpen&&s.journeySuspended&&s.selected===key;},otherKey);
   await page.locator('[data-action="nav-learn"]').click();
   await frame.locator('#workbench-stage').waitFor();
   check(await frame.locator('body').evaluate(body=>body.ownerDocument.URL)===lessonURL,'reloading offline restores the same parked native lesson');
@@ -104,6 +114,51 @@ async function checkDefaultStarCup(browser){
   throw error;
  }finally{await context.close();}
 }
+async function checkLegacyWorkspaceMigration(browser){
+ for(const layout of [53,54]){
+  const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  const page=await ctx.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  try{
+   const lessonKey='node:mt_TqDq6jyOmL',otherKey='node:mt_Ep7TDFuYUa';
+   const legacyKey=layout===53?'math-explorer-network-relationship-view-v1':'math-explorer-network-cylinder-view-v1';
+   const stateKey='math-explorer-v2',starKey='math-explorer-network-star-cup-view-v1';
+   await page.goto(base+'?world=network&layout='+layout+'&surface=learn#space/node/'+lessonKey.slice(5));
+   const child=page.frameLocator('#journey-frame');
+   await page.waitForFunction(v=>window.mathSpace?.snapshot().networkVersion===v&&document.querySelector('#journey-frame').contentWindow.mathLesson?.snapshot()?.id==='decimal',layout);
+   await child.locator('#actions [data-do="check"]').click();
+   for(let i=0;i<7;i++)await child.locator('#work [data-do="row-fill"]').click();
+   await child.locator('#work [data-field="decimal"]').fill('0.7');
+   const before=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).lessons.decimal,stateKey);
+   check(before.cases[0].attempts.length===1,'V'+layout+' records a real wrong attempt before migration');
+   // B was selected while learning on V53, or after pausing on V54.
+   if(layout===53){
+    await page.locator('#workbench-focus-toggle').click();
+    await page.locator('[data-action="search"]').click();
+    await page.locator('#search-input').fill(otherKey.slice(5));
+    await page.locator('#search-results [data-key="'+otherKey+'"]').click();
+   }
+   await page.locator('#workbench-later').click();
+   await page.waitForFunction(()=>mathSpace.snapshot().journeySuspended);
+   if(layout===54){
+    await page.locator('[data-action="search"]').click();
+    await page.locator('#search-input').fill(otherKey.slice(5));
+    await page.locator('#search-results [data-key="'+otherKey+'"]').click();
+   }
+   await page.waitForFunction(({key,otherKey})=>{const v=JSON.parse(localStorage.getItem(key));return v?.sessionId==='decimal'&&v.journeySuspended&&v.selected===otherKey;},{key:legacyKey,otherKey});
+   check(await page.evaluate(key=>localStorage.getItem(key)===null,starKey),'fresh V'+layout+' profile has no V55 view yet');
+   await page.goto(new URL('#space',base).href);
+   await page.waitForFunction(key=>{const s=window.mathSpace?.snapshot();return s?.networkVersion===55&&s.journeyOpen&&s.journeySuspended&&s.selected===key;},otherKey);
+   await page.locator('[data-action="nav-learn"]').click();
+   await page.waitForFunction(()=>document.querySelector('#journey-frame').contentWindow.mathLesson?.snapshot()?.id==='decimal'&&!mathSpace.snapshot().journeySuspended);
+   check(await child.locator('#work [data-field="decimal"]').inputValue()==='0.7','V'+layout+' pending correction restored through first V55 entry');
+   const after=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).lessons.decimal,stateKey);
+   const work=r=>({index:r.index,view:r.view,models:r.models,cases:r.cases,draft:r.draft,notes:r.notes});
+   check(JSON.stringify(work(before))===JSON.stringify(work(after)),'V'+layout+' original checked history and unsubmitted work survive V55 migration');
+   check(await page.evaluate(({key,otherKey})=>{const v=JSON.parse(localStorage.getItem(key));return v?.sessionId==='decimal'&&v.journeySuspended&&v.selected===otherKey;},{key:legacyKey,otherKey}),'V'+layout+' legacy view remains separately recoverable');
+  }finally{await ctx.close();}
+ }
+}
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({headless:true,executablePath:process.env.MATH_BROWSER_EXECUTABLE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -112,6 +167,7 @@ async function checkDefaultStarCup(browser){
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
   await checkDefaultStarCup(browser);
+  await checkLegacyWorkspaceMigration(browser);
   await page.goto(base+'?world=network&layout=53#atlas');
   await page.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().visibleNodes.length===537);
   const full=await snap();
@@ -178,8 +234,16 @@ async function checkDefaultStarCup(browser){
   await page.locator('#local-overview-exit').click();
   await page.waitForFunction(()=>mathSpace.snapshot().selected===null&&mathSpace.snapshot().visibleNodes.length===537);
   check(JSON.stringify((await snap()).positions)===initial,'return restores exactly the same 3D coordinate data');
-  check(errors.length===0,'no browser runtime errors');
   await page.screenshot({path:path.join(out,'04-return-overview.png')});
+  for(const layout of [53,54]){
+    await page.goto(base+'?world=network&layout='+layout+'#atlas');
+    await page.waitForFunction(v=>window.mathSpace?.snapshot().networkVersion===v,layout);
+    await page.locator('[data-action="menu"]').click();
+    await page.locator('#menu-popover [data-action="formal-map"]').click();
+    await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55);
+    check(new URL(page.url()).searchParams.get('layout')==='55'&&await page.locator('[data-action="formal-map"]').count()===0,'V'+layout+' can explicitly return to the formal map without removing legacy URLs');
+  }
+  check(errors.length===0,'no browser runtime errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,childTrial:false},null,2));
   console.log(JSON.stringify({passed:checks.length,errors}));
  }catch(err){

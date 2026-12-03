@@ -68,7 +68,7 @@ const changes=new Map([
   // #481: B04 explore-only chart operation cue; reviewed #478 runtime SHA256 c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3; historical fixture pin unchanged.
   ["dist/learning/workspace-flow.js",["3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"]],
   // Star cup release: the reviewed #489 learning runtime changes only its offline release identifier.
-  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","77a625b75845e001668829c34a97c16956eee9eae99c292727818178a5ba3cce"]]
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","be1d760ccd336c3fd7df07de289f167043fb20655dad711998523147c67c0d7d"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);

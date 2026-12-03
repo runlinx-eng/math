@@ -82,19 +82,22 @@ const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-exp
   const localEquivalent=incoming.state.lessons.equivalent;
   localEquivalent.models[0]=structuredClone(localEquivalent.cases[0].attempts[0].value);
   const conflictBuffer=Buffer.from(JSON.stringify(incoming));
-  await page.goto(base+'index.html?world=network&layout=53#space');
-  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
+  for(const layout of [53,55]){
+   await page.goto(base+'index.html?world=network&layout='+layout+'#space');
+   await page.waitForFunction(v=>window.mathSpace?.snapshot()?.networkVersion===v&&mathSpace.snapshot().counts.nodes===587,layout);
   const beforeImport=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
   await page.locator('#import-file').setInputFiles({name:'conflicting-real-backup.json',mimeType:'application/json',buffer:conflictBuffer});
   await page.waitForFunction(()=>document.querySelector('#toast')?.textContent?.includes('冲突'));
   check((await page.locator('#toast').innerText()).includes('冲突'),'3D entry reports conflicting imported workpiece');
   check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===beforeImport,'3D conflict rejection leaves original browser record unchanged');
-  await page.screenshot({path:path.join(out,'3d-import-conflict.png')});
+  await page.screenshot({path:path.join(out,layout===53?'3d-import-conflict.png':'v55-import-conflict.png')});
+  }
   // Corrupt data on the real 3D entry: raw rescue, never empty v2.
+  for(const layout of [53,55]){
   const broken=await browser.newContext({acceptDownloads:true,viewport:{width:1280,height:720}});
   const damaged=await broken.newPage();
-  await damaged.goto(base+'index.html?world=network&layout=53#space');
-  await damaged.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
+  await damaged.goto(base+'index.html?world=network&layout='+layout+'#space');
+  await damaged.waitForFunction(v=>window.mathSpace?.snapshot()?.networkVersion===v&&mathSpace.snapshot().counts.nodes===587,layout);
   const raw='{"schema":2,"lessons":{"broken":';
   await damaged.evaluate(text=>localStorage.setItem('math-explorer-v2',text),raw);
   await damaged.reload();await damaged.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
@@ -106,9 +109,10 @@ const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-exp
   check(fs.readFileSync(await rescue.path(),'utf8')===raw,'3D rescue preserves exact damaged data');
   check(await damaged.evaluate(()=>localStorage.getItem('math-explorer-v2'))===raw,'3D rescue does not overwrite damaged data');
   await broken.close();
+  }
   // Active worker reports completeness of entire manifest; deliberately remove one entry.
-  await page.goto(base+'index.html?world=network&layout=53#space');
-  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
+  await page.goto(base+'index.html?world=network&layout=55#space');
+  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.networkVersion===55&&mathSpace.snapshot().counts.nodes===587);
   await page.evaluate(()=>navigator.serviceWorker.ready);
   const report=async()=>page.evaluate(async()=>{
    const worker=navigator.serviceWorker.controller||(await navigator.serviceWorker.ready).active;
@@ -145,9 +149,11 @@ const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-exp
   await page.goto(base+'learn.html#argument38',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.mathLesson?.snapshot()?.id==='argument38');
   check((await snapshot(page)).lessons.argument38.cases[0].attempts.length===2,'offline task reopening preserves earlier errors and corrections');
-  await page.goto(base+'index.html?world=network&layout=53#space',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.counts?.nodes===587);
-  check(true,'offline 3D scene loads from cached bundle');
+  for(const layout of [55,53]){
+   await page.goto(base+'index.html?world=network&layout='+layout+'#space',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(v=>window.mathSpace?.snapshot()?.networkVersion===v&&mathSpace.snapshot().counts.nodes===587,layout);
+   check(await page.evaluate(v=>mathSpace.snapshot().visibleNodes.length===(v===55?587:537),layout),'offline V'+layout+' 3D scene loads from cached bundle');
+  }
   await ctx.setOffline(false);
   check(errors.length===0,'no uncaught Chromium errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,meaning:'First-case lifecycle across four real task systems; not full completion of all four lessons',mac:false,child:false,pedagogy:false},null,2));
