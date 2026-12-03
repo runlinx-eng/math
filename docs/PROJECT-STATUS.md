@@ -1,143 +1,89 @@
 # 数学项目状态与仓库治理
 
-**快照日期：** 2026-12-01
-**正式基线：** `main@58122b1286fda3b030cd5188b62903e003759c49`
+**快照日期：** 2026-12-03
+**正式产品基线：** `main@58122b1286fda3b030cd5188b62903e003759c49`（2026-12-01 最后一批题目合并）
 **仓库：** [runlinx-eng/math](https://github.com/runlinx-eng/math)
 
-## 项目状态
+## 1. 当前成果
 
-数学产品本阶段工程收尾完成，进入正常维护。后续不再为了持续开发而扩展逐题固定教学文案；只处理真实数学错误、操作无法完成、反馈与作品不符、Check/Next、保存恢复等问题。
+本阶段数学产品工程收尾完成，转入正常维护。保留单一 3D 知识空间、探索／学习／足迹、现有数学教具、判题、反馈、记录、备份与离线兼容。停止扩展逐题固定教学文案，不重复开发既有能力。
 
-| 项目 | 当前基线 |
+| 项目 | 已交付／盘点数量 |
 |---|---:|
-| 数学知识节点 | 587 |
-| 来源关系 | 1,223 |
+| 数学知识及思维节点 | 587 |
+| 原始数学关系 | 1,223 |
 | 原生学习题 | 1,996 |
 | 关联学习任务 | 1,552 |
 | 五至六年级主线工程整改 | 400/400 |
 | 第三学段拓展静态盘点 | 470/470 |
 
-400/400 表示本阶段工程合同与台账覆盖，不是400道题均经过儿童真人验收。470/470 表示完成静态盘点；保留3条风险线索（`datavocab:0`、`datasummary:0`、`datasummary:1`），并不表示已确诊缺陷或完成真实学习体验验收。
+400/400 是工程合同与台账覆盖，不是 400 道题均由儿童验收；470/470 是静态建档，仍有 3 条复杂控件风险线索（`datavocab:0`、`datasummary:0`、`datasummary:1`），不能当作已确诊缺陷。
 
-## 当前开发入口
+[最后一批 #489](https://github.com/runlinx-eng/math/pull/489#issuecomment-7301275208) 的正式 main 独立 Required / fallback 成功；Node 2498/2498、真实 Chromium 三视图启动/状态隔离 20 项、备份安全 44 项通过。候选与 main tree 一致；候选的定向浏览器证据与用户最后三页截图确认可复用，不宣称 main 又运行了完整浏览器矩阵。11 月 30 日用户已有实际纠错、学习记录持久化等验收，不重复安排全面验收。儿童长期学习效果、全题库体验及特殊设备场景尚未全面验证。
 
-- [Issue #378](https://github.com/runlinx-eng/math/issues/378)：数学题意、可见操作、判题反馈、纠错与继续流程的真实缺陷维护。只处理有证据的问题，不重开已收尾的固定文案批次。
-- [Issue #490](https://github.com/runlinx-eng/math/issues/490)：本地 AI 数学助教。先完成 Windows 11 / RTX 2070 实机 A0 预检，再评估真实模型加载、中文启发式与防泄漏能力；不提前宣称模型已运行。
-- [Issue #130](https://github.com/runlinx-eng/math/issues/130)：已关闭并冻结为历史总账，保留全部评论、收据和来源。
+## 2. 后续开发与维护
 
-## GitHub 治理快照
+- [#378 数学产品维护](https://github.com/runlinx-eng/math/issues/378)：只处理确实影响学习的数学错误、操作、检查、反馈、继续或记录问题。优先核实上述 3 条拓展风险；确诊才修，不重开 400 道主线整改。
+- [#490 本地 AI 数学助教](https://github.com/runlinx-eng/math/issues/490)：先证明可靠的中文数学引导，再决定是否接入；不把模型接入作为已经完成的数学产品的前置条件。#491 A0 预检仍是开放 Draft。仓库已有 13 项预检单测和正式候选 Required 成功，但未收录完整 Windows A0 可复现收据。12 月 1 日项目对话中的 Windows 基座/LoRA 对照试用显示：两者能直接解代表方程，LoRA 在学生错误前提下可能顺错，中性问法可以正确；解释能力也不稳定，有限同类方程的程序拦错验证不能代表全库。该信息是已报告的本机试用结果，不等于仓库独立可复现验收；完整模型版本、配置、记录和评估仍待汇总。不能单凭模型会解题就认定适合担任助教；A0/A1 仍需验证，未获学校或儿童教学效果证明。现阶段不接入生产页面，不把未验证模型视为已通过。
+- [#377 视觉维护](https://github.com/runlinx-eng/math/issues/377)：保留现有六类语义与前三态，第四态禁用；暂停非阻塞微观视觉精修和局部遮挡整改，只在实际妨碍使用时处理。旧 #70 等历史视觉任务已归并。
+- [#386 独立教研](https://github.com/runlinx-eng/math/issues/386)：原始资料与当前题目质量对照调查，先审计不修复；不把工程绿灯当作教学效果。#19–#22 独立教研验收继续保留。
 
-本轮清理前有31个开放 PR；先前已归档26个历史 PR，本轮又按用户决定归档4个 PR（#188、#483、#381、#209）。关闭 PR 时没有删除分支、提交、评论或 Artifact。
+## 3. 当前开放 Issue（12 个）
 
-当前保留2个开放 PR：
+以下为 2026-12-03 实际开放 Issue 清单，按职责分类，不代表开启新的开发。标记为建议标签，尚未实际批量应用。
 
-| PR | 用途 | 当前处理 |
+| Issue | 处理方向 | 建议标签 |
 |---|---|---|
-| [#492](https://github.com/runlinx-eng/math/pull/492) | 项目状态与仓库治理文档 | 文档候选，待最新 Required 完成 |
-| [#491](https://github.com/runlinx-eng/math/pull/491) | 本地助教 A0 预检 | 当前唯一产品开发候选，保持 Draft |
+| [#378](https://github.com/runlinx-eng/math/issues/378) | 数学真实缺陷维护 | `status:active`, `type:math`, `priority:p1` |
+| [#490](https://github.com/runlinx-eng/math/issues/490) | 本地助教能力验证 | `status:active`, `type:ai`, `priority:p1` |
+| [#386](https://github.com/runlinx-eng/math/issues/386) | 独立教研对照审计，不启动返工 | `status:active`, `type:research`, `priority:p1` |
+| [#377](https://github.com/runlinx-eng/math/issues/377) | 长期视觉维护，专项设计后置 | `status:deferred`, `type:ux`, `priority:p2` |
+| [#141](https://github.com/runlinx-eng/math/issues/141) | 六道数位取走题独立反馈候选，待授权评估，未入 main | `status:blocked`, `type:math`, `priority:p2` |
+| [#180](https://github.com/runlinx-eng/math/issues/180) | 离线模块重载根因保留，仅实际阻塞时处理 | `status:deferred`, `type:infrastructure`, `priority:p2` |
+| [#207](https://github.com/runlinx-eng/math/issues/207) | Mac 本地轻量模式暂停，现有运行方式不变 | `status:deferred`, `type:infrastructure`, `priority:p2` |
+| [#63](https://github.com/runlinx-eng/math/issues/63) | 安装交付、完整离线、真实历史备份和跨设备迁移后置 | `status:deferred`, `type:infrastructure`, `priority:p2` |
+| [#19](https://github.com/runlinx-eng/math/issues/19) | 537 个概念与 85 项来源研究风险审查 | `status:deferred`, `type:research`, `priority:p2` |
+| [#20](https://github.com/runlinx-eng/math/issues/20) | 1,223 条关系理由与实际使用审查 | `status:deferred`, `type:research`, `priority:p2` |
+| [#21](https://github.com/runlinx-eng/math/issues/21) | 15 张 SVG 人工审图与儿童理解迁移 | `status:deferred`, `type:research`, `priority:p2` |
+| [#22](https://github.com/runlinx-eng/math/issues/22) | 50 个数学思维节点教研 | `status:deferred`, `type:research`, `priority:p2` |
 
-当前开放 Issue 为17个。#94、#145、#187 已按用户决定以 not planned 关闭；#166 原质量专项与 #130 总账已按完成关闭。#141 仍开放，因为其独立数位取走反馈候选尚未进入 main。#207 保持开放但已暂停开发。#18、#23、#30、#34、#70 保留未完成的人工验收边界，不作为日常开发入口。
+P1 是现有产品维护、助教验证及独立教研工作线；P2 为长期、暂停或等待条件的事项。没有证据要求新增 P0 紧急任务。具体执行顺序由用户需求和已确认缺陷决定。
 
-## 分支与历史证据
+已确认仍开放的两份 PR（均 Draft）：
 
-当前共496个远程分支（包括本次文档治理分支）。已完成只读 GitHub 交叉盘点：290个分支的当前 HEAD 与已合入 main 的 PR head SHA 完全一致，且没有开放 PR 引用，可列为删除候选；167个分支未找到这样的精确合并记录，必须逐个本地核查；39个明确保留（main、5个 archive、2个开放 PR 分支及本轮已承诺保留的历史分支）。完整分支名、SHA、关联 PR 和分类见 [BRANCH-CLEANUP-REVIEW.md](BRANCH-CLEANUP-REVIEW.md)。
+| PR | 用途 |
+|---|---|
+| [#491](https://github.com/runlinx-eng/math/pull/491) | 助教 A0 预检工具，等待实机证据与后续决定 |
+| [#492](https://github.com/runlinx-eng/math/pull/492) | 本治理文档更新，待最新 HEAD 适用门禁与正式合并 |
 
-**本轮尚未删除任何远程分支。** 290个候选仍须在本地检查 worktree、未推送提交、Issue/PR/文档引用后，才能批量删除；167个未匹配分支禁止批量删除。不得仅凭名称或年龄删除。关闭 PR 不等于删除分支。
+## 4. 已归档事项与历史证据
 
-## 发布与安全边界
+2026-12-03 确认 #18、#23、#30、#34、#70 均已关闭为 completed，既有工程与阶段验收成果保留，不重复组织全面人工验收，不声称所有特殊场景已验。
 
-- VPS 预览发布为人工触发：选择 `main` 并确认 `confirm_deploy=true`。合并、push 或 CI 成功都不会自动发布。
-- 不在本次治理中部署 VPS，不修改学习记录、数学判题或 State-v2 格式。
-- `protect-main` ruleset 已启用，要求通过 PR 修改默认分支，并禁止删除/非快进更新。Required CI 是否被 GitHub ruleset 强制列为必需状态检查，仍需在仓库 Settings 中人工核实；不要仅凭 workflow 自动运行推断已强制。
-- GitHub Releases 当前为0。暂不为“有版本号”而创建发布；待 Mac/Windows 安装交付成熟后再建立正式版本、安装包哈希和回滚记录。
-- Qwen3.5-4B 基座公开标注 Apache-2.0；Socratic Tutor LoRA 适配器的再分发许可尚待核实。模型权重未作为数学项目附件分发；许可确认前不得打包或公开再分发。
+| 历史 Issue | 处置及证据 |
+|---|---|
+| [#18](https://github.com/runlinx-eng/math/issues/18) | 旧单一 3D 全景整合归档；剩余真实缺陷按 #378/#377 管理，历史通知清理未完成 |
+| [#23](https://github.com/runlinx-eng/math/issues/23) | P0–P5 核心整合归档；视觉、记录兼容、离线由 #377/#378/#63/#180 分流 |
+| [#30](https://github.com/runlinx-eng/math/issues/30) | 旧地图/学习区/足迹布局归档；#377 接管，不重开局部遮挡整改 |
+| [#34](https://github.com/runlinx-eng/math/issues/34) | [阶段结案](https://github.com/runlinx-eng/math/issues/34#issuecomment-7362706898)：603 条旧能力已分类，575 条旧练习完整配置等价；12 条独立旧练习不恢复自由探索；12 条旧活动变式、1 条早期路线、2 个原版实验、1 条旧测验保留历史/可选资料；不恢复旧操作入口，保留记录和兼容。已有真实验收复用 |
+| [#70](https://github.com/runlinx-eng/math/issues/70) | [阶段结案](https://github.com/runlinx-eng/math/issues/70#issuecomment-7362809242)：原 #71/#75/#76/#77 和 #377 后续 #403–#406 已合并；[剩余视觉职责归 #377](https://github.com/runlinx-eng/math/issues/377#issuecomment-7362808493) |
 
-## 已按用户决定归档
+此前治理决定：#188/#187 旧 CI 优化不再继续；#483 B04 布局诊断归档（不代表遮挡已修复）；#381 圆柱形旧视觉参考不合并、保留历史；#209 关闭暂停，#207 仍开放；#94/#145/#187 以 not planned 关闭；#166 原失败/纠正/重置质量专项按完成关闭，#141 独立候选例外保留；[#130](https://github.com/runlinx-eng/math/issues/130) 已关闭并冻结为历史总账，保留全部历史评论与证据，当前状态以本文件和对应维护 Issue 为准。
 
-- #188 与 Issue #187：不再继续旧 CI 分组优化，PR 与 Issue 关闭；保留分支和证据。
-- #483：B04 嵌入式布局诊断关闭；不代表遮挡已修复。
-- #381：不合并圆柱形视觉参考，只保留历史分支和文档。
-- #209：Mac 本地模式暂停，PR 关闭归档；#207 保持开放，现有运行方式不变。
-- #166：原失败/纠正/重置质量专项完成并关闭；#141 作为未发布的独立例外继续开放。
-- #130：关闭并冻结为历史总账，评论与证据完整保留。
+12 月 1 日治理记录曾为 17 个开放 Issue，本次归档上述 5 个历史总任务后为 12 个；不再使用旧快照中的 17/20 等数量。此前 26 个历史 PR 与用户决定的 #188/#483/#381/#209 已归档。关闭 Issue/PR 不删除提交、评论、分支或 Artifact。
 
-## 保留但暂不结案
+## 5. 分支、标签与未完成的仓库治理
 
-- #18、#23、#30、#34、#70：保留未完成的人工体验/产品验收边界，后续分别由 #377、#378、#386 接管日常工作。
-- #141：未发布的独立数位取走反馈候选，需单独确认授权与最新验收范围。
-- #207：Mac 本地运行模式暂停；未来有明确需求再重新评估。
+2026-12-01 的只读分支盘点快照为 496 个远程分支，其中 290 个 HEAD 与已合入 main 的 PR head SHA 精确一致、当时无开放 PR 引用；167 个需人工/本地 Git 历史核查；39 个明确保留（含 main、5 个 archive、2 个开放 PR 分支及已承诺保留的历史分支）。详见 [BRANCH-CLEANUP-REVIEW.md](BRANCH-CLEANUP-REVIEW.md)。这些是带日期的历史盘点数字，本轮未重新枚举所有远端分支。
 
-## Issue 标签建议
+**未删除任何远程分支。** 290 个仍为候选，删除前必须以实时 HEAD/引用和本地 worktree、未提交及未推送工作重新核对，并保留需要的历史引用；167 个禁止批量删除。待本机 Codex 或有适当权限的环境执行，未经确认不做不可逆操作。
 
-建议采用少量、可组合的标签：
+标签拟采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`（共 12 个）。当前连接器支持应用已有标签，但未提供创建仓库标签或删除分支操作。待标签实际创建后按第 3 节应用；不要求重新判断内容。历史 GitHub 通知核实与清理亦未完成，不批量改变用户通知。
 
-- 状态：`status:active`、`status:blocked`、`status:deferred`、`status:completed`
-- 类型：`type:math`、`type:ai`、`type:ux`、`type:research`、`type:infrastructure`
-- 优先级：`priority:p0`、`priority:p1`、`priority:p2`
+## 6. 发布与保护边界
 
-标签尚未在 GitHub 中创建或批量应用。当前 GitHub 连接支持给 Issue/PR 添加已有标签，但不提供创建仓库标签的操作。以下是我按当前 Issue 内容完成的初步分类建议，可直接用于后续批量应用；没有要求 Codex 再做一遍内容判断。
-
-| Issue | 建议标签 | 理由 |
-|---|---|---|
-| #378 | `status:active`, `type:math`, `priority:p1` | 真实数学/交互缺陷的现行维护入口 |
-| #490 | `status:active`, `type:ai`, `priority:p1` | 本地 AI 助教 A0/A1 验证入口 |
-| #386 | `status:active`, `type:research`, `priority:p1` | 正在进行的原始资料与教学质量对照审计 |
-| #141 | `status:blocked`, `type:math`, `priority:p2` | 独立数位取走反馈候选未获专项授权，保持暂停 |
-| #180 | `status:deferred`, `type:infrastructure`, `priority:p2` | 离线重载根因未结，但完整离线已后置 |
-| #207 | `status:deferred`, `type:infrastructure`, `priority:p2` | Mac 本地模式暂停，保持现有运行方式 |
-| #377 | `status:deferred`, `type:ux`, `priority:p2` | 视觉语义工程阶段收口，保留人工体验边界 |
-| #70 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P11 任务，后续由 #377 接管 |
-| #63 | `status:deferred`, `type:infrastructure`, `priority:p2` | Mac/Windows 安装包与完整离线交付后置 |
-| #34 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P7/P10 人工验收边界，日常工作由 #378/#377 接管 |
-| #30 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P6-B 视觉验收记录，局部遮挡已按决定暂不处理 |
-| #23 | `status:deferred`, `type:ux`, `priority:p2` | 旧 P0–P5 整合记录，保留历史/人工验收边界 |
-| #18 | `status:deferred`, `type:ux`, `priority:p2` | 旧单一 3D 全景验收记录 |
-| #22 | `status:deferred`, `type:research`, `priority:p2` | 50 个数学思维节点独立教研，UI 文案扩展已暂停 |
-| #19 | `status:deferred`, `type:research`, `priority:p2` | 537 个概念与85项来源研究风险审查 |
-| #20 | `status:deferred`, `type:research`, `priority:p2` | 1,223 条关系理由与活动实际使用审查 |
-| #21 | `status:deferred`, `type:research`, `priority:p2` | 15张 SVG 人工审图与儿童理解/迁移测试 |
-
-优先级说明：P1 表示当前实际推进的三条工作线；P2 表示保留但后置/等待条件的事项。本次不设置 P0，因为没有证据表明这些开放 Issue 需要紧急停机级处理。
-
-实际创建标签需要仓库管理员权限。当前 GitHub 连接没有创建仓库标签或删除分支的操作；可以由仓库 Settings → Issues → Labels 一次性创建上述11个标签，之后我可以直接把这17个 Issue 按上表批量加标签。
-
-## 未决事项判断资料（Issue #5 / #6 / #7）
-
-### #5：旧产品总任务
-
-这些 Issue 都有历史工程成果，但仍保留人工体验/教学验收边界。关闭不会删除记录；关键是判断这些边界是否已由当前 #377、#378、#386 接管。
-
-| Issue | 原任务 | 已完成的主要内容 | 仍未完成/被新任务接管的内容 | 建议 |
-|---|---|---|---|---|
-| [#18](https://github.com/runlinx-eng/math/issues/18) | 单一3D全景整合与PR #14/#12/#15/#3收尾 | 主全景、历史清理、源数据检查、CI及旧截图证据；主要代码已入main | 最新main的Mac实机、真实保存/刷新/返回/SW更新、完整双视口人工验收；与#23/#30/#377有重叠 | 保留为历史验收，或将剩余Mac检查并入#377后关闭 |
-| [#23](https://github.com/runlinx-eng/math/issues/23) | P0–P5统一数学树/学习工作区/足迹 | P0–P4工程成果已合入；P5有190/190 Node、24/24 Chromium和多视口Artifact | 真实旧V1/V2备份、跨版本SW升级、真实设备存储配额、Mac/键盘/视觉/儿童体验；后续P6/P7/P10已分流到#30/#34/#378/#63/#180 | 建议作为历史总任务冻结；保留真正未完成的备份/升级要求在#63/#180 |
-| [#30](https://github.com/runlinx-eng/math/issues/30) | P6-B地图可读性、详情卡、学习区、足迹布局 | PR #56/#55/#67–#69等相关工作已合入；P8/P10工程回归与多视口截图有记录 | Mac人工体验和儿童独立操作仍未验；局部遮挡#94/#145已按用户决定暂不处理；视觉语义由#377接管 | 建议由#377接管后关闭旧Issue；不重启局部遮挡整改 |
-| [#34](https://github.com/runlinx-eng/math/issues/34) | P7学习流程、P10学习连续性/离线/备份 | P10 R1/R2/R3均已合入；P7主要工程成果进入main | Mac完整学习闭环、儿童独立操作/教学效果未完成；题目交互审查已由#378接管，视觉由#377接管，研究由#386接管 | 建议迁移剩余人工验收清单后关闭旧Issue |
-| [#70](https://github.com/runlinx-eng/math/issues/70) | P11桌面视觉焦点、悬停、工作区层级 | PR #71–#80及#403–#406相关工程/文档成果已合入；前三态与六类语义试点已有自动/浏览器证据 | 第四态仍禁用；选做题归属/完成规则未授权；Mac/儿童人工体验未验；非阻塞微观视觉精修已按用户决定停止 | 建议以#377作为唯一现行视觉入口，#70转历史档案 |
-
-**判断重点：** #18/#23/#30/#34/#70 不再适合作为五条并行开发任务。它们主要剩余的是历史人工验收、Mac实机与儿童理解边界。若选择关闭，应该先确保仍有价值的剩余项目分别落在#377（视觉）、#378（数学交互）、#386（内容教研）、#63（本地安装）、#180（离线重载）中，不要把未完成事项直接标成已完成。
-
-### #6：旧数学质量任务
-
-**[#166](https://github.com/runlinx-eng/math/issues/166) 已于本轮关闭为 completed。** 依据不是只看旧Issue文字，而是逐项核对其后继PR状态：#167的14家族公共纠错修复，以及#159/#160/#161/#168/#169/#170/#171/#173/#175和#177等家族成果均已合入main。原目标是让真实失败、纠正、重试和reset历史可回放，不把失败洗成成功；该批工程目标已由后续合并成果承接。
-
-**[#141](https://github.com/runlinx-eng/math/issues/141) 仍保持开放。** 它不是#166已发布成果的一部分：六道数位取走题的独立反馈合同曾在写入 `thinking-feedback.js` 时遇到专项授权审查阻塞，没有创建可合并PR，也没有进入main。若未来要继续，必须单独确认授权并按最新main重新验收。
-
-因此当前建议是：#166保持关闭；#141保留为单独待评估事项。若用户希望把#166重新打开，GitHub可直接reopen，历史记录不会丢失。
-
-### #7：项目总账 #130
-
-[#130](https://github.com/runlinx-eng/math/issues/130) 原本是P9严格数学证据规模化开发与连续验收追踪，现有410条评论，保存了大量历史main SHA、PR/CI结果、Artifact、数学覆盖和风险交接。它不是一张简短的当前任务清单，正文和旧评论包含多个历史时间点的“当前状态”，容易与2026-12-01的最新项目状态混淆。
-
-本轮已将#130关闭并冻结为历史总账，关闭评论明确列出新的工作入口#378和#490。关闭不会删除410条评论、链接、提交或Artifact，也不会阻止未来重新打开。
-
-建议维持关闭；当前状态以本文件和#378/#490为准。若用户希望继续把#130作为唯一总控，可以重新打开，但需重写其顶部状态入口，避免旧P9快照被误认为当前状态。
-
-## 后续仓库规则建议
-
-- 每个新工作从最新 `main` 建立单一目的分支；一个 PR 只处理一个可验收范围。
-- PR 必须说明精确来源、改动边界、测试证据、未验证事项；最新 HEAD 的 Required 与适用专项通过后才可考虑合并。
-- 合并后核验新 main 的独立门禁；不能用旧 HEAD 的绿灯替代。
-- 关闭 PR 时写明“合并、被替代、诊断归档、暂缓”中的准确原因；不把关闭写成缺陷修复。
-- 合并后只删除已确认不再需要的分支；有独立取证价值的提交/分支保留并注明原因。
-- Issue 只保留清楚的活动目标；历史验收和研究事项要么明确长期保留，要么经确认后关闭，不把未验收事项伪装为完成。
+- VPS 预览只允许人工触发 `main` 并确认 `confirm_deploy=true`；合并、push 或 CI 不自动发布。不在本轮治理部署。
+- 不修改数学任务、判题、State-v2、真实学习数据、Service Worker 或部署配置；旧记录不删除。
+- 12 月 1 日治理核查记录：`protect-main` ruleset 已启用、要求 PR 修改默认分支、禁止删除/非快进更新；Required 状态是否被规则集强制仍须在仓库 Settings 人工核实。GitHub Releases 当时为 0，本轮未重新核实；不为版本号而发布。
+- Qwen3.5-4B 基座公开标注 Apache-2.0；Socratic Tutor LoRA 再分发许可仍待核实；不打包或分发权重。
+- 新工作从最新 main 建单一目的分支，精确记录范围、测试和未验证项；最新 HEAD 门禁与合并后新 main 独立核验，不使用旧绿灯代替。不因归档声明未验证事项已完成。只有确认的实际缺陷才另行处理，不重启已归档总任务。
