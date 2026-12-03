@@ -39,6 +39,9 @@ async function checkDefaultStarCup(browser){
   const edgeKey=(a,b)=>a+'>'+b;
   const expectedDirect=direct.map(e=>edgeKey('node:'+e.prerequisiteId,'node:'+e.topicId)).sort();
   check(preview.selection===null&&JSON.stringify(preview.hover.edges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedDirect),'hover previews exactly the direct source edges without selecting');
+  await page.mouse.move(8,8);
+  await page.waitForFunction(()=>!mathSpace.hoverPreview().key);
+  check((await page.evaluate(()=>mathSpace.hoverPreview())).edges.length===0,'leaving an unlocked point clears its temporary relations');
   await page.mouse.click(candidate.x,candidate.y);
   await page.mouse.move(8,page.viewportSize().height-10);
   await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,candidate.key);
