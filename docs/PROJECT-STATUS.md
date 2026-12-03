@@ -1,7 +1,7 @@
 # 数学项目状态与仓库治理
 
 **快照日期：** 2026-12-04
-**正式产品基线：** `main@b69b11eb43b614cb72f6471964a619ab71e18442`（V55 正式地图；2026-12-01 题库整改基线仍为 `58122b1286fda3b030cd5188b62903e003759c49`）
+**正式产品基线：** `main@303dfe1b10e0acdb8a3fa16abc696bfd8b801738`（V55 正式地图；2026-12-01 题库整改基线仍为 `58122b1286fda3b030cd5188b62903e003759c49`）
 **仓库：** [runlinx-eng/math](https://github.com/runlinx-eng/math)
 
 ## 1. 当前成果
@@ -26,6 +26,10 @@
 V55 星杯正式地图由 #494 合入，2026-12-04 用户明确确认体验验收通过，#493 已结案；历史版本依赖审计与保留/归档方案登记为 [#495](https://github.com/runlinx-eng/math/issues/495)，未授权删除。
 
 [#494](https://github.com/runlinx-eng/math/pull/494) 的工程证据：587 个节点坐标指纹、1,223 条源关系复核，45 项布局等检查、45 项实际 Chromium 地图检查、126 项原工作台检查通过。合并后 main 独立 [Required](https://github.com/runlinx-eng/math/actions/runs/47169414518) 与 [P9 fallback](https://github.com/runlinx-eng/math/actions/runs/47169414459) 成功；完整浏览器矩阵未重新运行。用户验收记录见 [#493](https://github.com/runlinx-eng/math/issues/493#issuecomment-7393921796)。保留 V53/V54 明确版本入口、旧学习数据与兼容；本次不扩大为儿童教学效果验收，未核实本机/VPS 实际版本，不部署。
+
+[#497](https://github.com/runlinx-eng/math/pull/497#issuecomment-7395011796) 完成暂停现场保护、足迹课程切换、旧版返回 V55 与长期离线/升级/备份维护修复。最终候选七组验收通过，合并后正式产品 `303dfe1b` 与候选 tree 一致；独立 [Required](https://github.com/runlinx-eng/math/actions/runs/47221853659) 及 [P9 fallback](https://github.com/runlinx-eng/math/actions/runs/47221853662) 均成功。主线未重跑完整浏览器矩阵。复用已确认的 V55 用户验收，不再次安排全量验收；数学内容、判题和历史记录兼容不变。
+
+[#495 只读审计与决策依据](https://github.com/runlinx-eng/math/issues/495#issuecomment-7395011188)：保留 V55 唯一正式维护目标、V53/V54 等历史恢复兼容及共用运行/数据生成代码；根目录 47 个 HTML/JS/CSS 文件已核对直接文本引用，非全仓动态依赖证明。两个独立实验合计约占 dist 跟踪文件大小的 18.66%，旧 V1 app.js 仅约 0.27%。优先决定独立实验是否归档；不为版本数或微小体积收益移除共享代码。涉及现有入口、离线能力或删除的动作须用户确认，并完成全仓检出扫描、缓存升级与历史恢复验证。现阶段未删除、未部署。
 
 ## 2. 后续开发与维护
 
