@@ -30,9 +30,9 @@
 
 ## 3. 当前开放 Issue（12 个）
 
-以下为 2026-12-03 实际开放 Issue 清单，按职责分类，不代表开启新的开发。标记为建议标签，尚未实际批量应用。
+以下为 2026-12-03 实际开放 Issue 清单，按职责分类，不代表开启新的开发。12 个 Issue 已通过 GitHub 逐项添加下表标签，并独立回读核实；3 个 active、1 个 blocked、8 个 deferred。
 
-| Issue | 处理方向 | 建议标签 |
+| Issue | 处理方向 | 已应用标签 |
 |---|---|---|
 | [#378](https://github.com/runlinx-eng/math/issues/378) | 数学真实缺陷维护 | `status:active`, `type:math`, `priority:p1` |
 | [#490](https://github.com/runlinx-eng/math/issues/490) | 本地助教能力验证 | `status:active`, `type:ai`, `priority:p1` |
@@ -78,7 +78,7 @@ P1 是现有产品维护、助教验证及独立教研工作线；P2 为长期�
 
 **未删除任何远程分支。** 290 个仍为候选，删除前必须以实时 HEAD/引用和本地 worktree、未提交及未推送工作重新核对，并保留需要的历史引用；167 个禁止批量删除。待本机 Codex 或有适当权限的环境执行，未经确认不做不可逆操作。
 
-标签拟采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`（共 12 个）。当前连接器支持应用已有标签，但未提供创建仓库标签或删除分支操作。待标签实际创建后按第 3 节应用；不要求重新判断内容。历史 GitHub 通知核实与清理亦未完成，不批量改变用户通知。
+标签采用简洁的状态、类型、优先级组合：`status:active` / `status:blocked` / `status:deferred` / `status:completed`；`type:math` / `type:ai` / `type:ux` / `type:research` / `type:infrastructure`；`priority:p0` / `priority:p1` / `priority:p2`。2026-12-03 已用 GitHub 添加标签接口完成全部 12 个开放 Issue 的实际分类，并独立回读确认各有 3 个标签、共使用 10 个不同标签。`status:completed` 与 `priority:p0` 当前未应用，无需为此修改历史任务或虚构紧急事项。不需要 Codex 创建本批标签。未改变 Issue 开放/关闭状态。历史 GitHub 通知核实与清理仍未完成；当前连接未提供删除分支操作。
 
 ## 6. 发布与保护边界
 
