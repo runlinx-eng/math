@@ -81,7 +81,7 @@ async function checkDefaultStarCup(browser){
   await lockCard.waitFor({state:'visible'});
   check(await hoverCard.isHidden()&&await lockCard.getAttribute('data-focus-presentation')==='locked'&&await lockCard.locator('.focus-heading .overline').textContent()==='已选中 · 知识点','one persistent information card replaces hover');
   check(JSON.stringify(await readRows(lockCard))===JSON.stringify(directNames)&&Number(await lockCard.locator('[data-upstream-count]').getAttribute('data-upstream-count'))===upstream.size-1,'lock retains the same direct summary and adds exact unique hard ancestors');
-  check(await lockCard.locator('.star-cup-lock-progress').isVisible()&&await lockCard.locator('[data-action="open"]:visible').count()===1&&await lockCard.locator('#cylinder-node-details summary').isVisible(),'only the locked card shows learning status, one learning action and additional details');
+  check(await lockCard.locator('.star-cup-lock-progress').isVisible()&&await lockCard.locator('[data-action="open"]:visible').count()===1&&await lockCard.locator('#cylinder-node-details > summary').isVisible(),'only the locked card shows learning status, one learning action and additional details');
   await page.locator('.spatial-focus-links path[data-relation-depth="1"]').first().waitFor({state:'attached'});
   const lockEdges=await readEdges();
   check(hoverEdges.every(h=>lockEdges.some(l=>l.from===h.from&&l.to===h.to&&l.width>h.width&&l.opacity>h.opacity)),'same rendered direct edges strengthen on lock without changing source endpoints');
