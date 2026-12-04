@@ -226,7 +226,7 @@ export class SpatialScene {
     this.canvas.addEventListener('pointerdown',e=>{this.down={x:e.clientX,y:e.clientY,button:e.button,moved:false};});
     this.canvas.addEventListener('pointerup',e=>{if(this.down?.button===0&&!this.down.moved&&Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)<5){const key=this.hit(e);if(key)callbacks.onSelect?.(key);else if(this.cylinderMap)callbacks.onMapBlank?.();}this.down=null;});
     this.canvas.addEventListener('pointercancel',()=>{this.down=null;});
-    this.canvas.addEventListener('pointermove',e=>{if(this.down){if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>=5)this.down.moved=true;return;}if(e.pointerType==='touch'&&(this.starCupOrdinaryFocus||this.starCupGuideFocus)){this.setMapHover(null);return;}const key=this.hit(e);this.hovered=key;this.setMapHover(key);this.canvas.style.cursor=key?(this.guideFocus&&!this.guideFocus.targetKeys?.has(key)?'default':'pointer'):this.mode==='rotate'?'grab':'move';this.dirty=true;});
+    this.canvas.addEventListener('pointermove',e=>{if(this.down){if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>=5)this.down.moved=true;return;}if(e.pointerType==='touch'&&(this.starCupOrdinaryFocus||this.starCupGuideFocus)){this.setMapHover(null);return;}const key=this.hit(e);this.hovered=key;this.setMapHover(key);this.canvas.style.cursor=key?(this.guideFocus&&!this.guideFocus.targetKeys?.has(key)&&this.starCupGuideSelection!==key?'default':'pointer'):this.mode==='rotate'?'grab':'move';this.dirty=true;});
     this.canvas.addEventListener('pointerleave',e=>{if(e.relatedTarget?.closest?.('.space-label'))return;this.hovered=null;this.setMapHover(null);this.dirty=true;});
     this.canvas.addEventListener('dblclick',e=>{const key=this.hit(e),o=space.byKey.get(key);if(o?.kind==='node')callbacks.onOpen?.(o.id);});
     this.canvas.addEventListener('keydown',e=>{if(['+','=','-','_'].includes(e.key)){e.preventDefault();this.zoom(e.key==='-'||e.key==='_'?1.3:.77);}if(e.key==='Home'){e.preventDefault();callbacks.onOverview?.();}});
@@ -943,7 +943,7 @@ export class SpatialScene {
       // Task permissions follow the source key even when decluttering hides
       // its projected label; the clickable cue remains independently visible.
       el.classList.toggle('guide-target',!!this.guideFocus?.targetKeys?.has(o.key));
-      el.classList.toggle('guide-locked',!!this.guideFocus&&!this.guideFocus.targetKeys?.has(o.key));
+      el.classList.toggle('guide-locked',!!this.guideFocus&&!this.guideFocus.targetKeys?.has(o.key)&&this.starCupGuideSelection!==o.key);
       el.classList.toggle('guide-visited',!!this.guideFocus?.visitedKeys?.has(o.key));
       el.classList.toggle('guide-current',!!this.guideFocus&&o.key===(this.starCupGuideFocus?this.starCupGuideSelection:this.selected));
       el.classList.toggle('hovered',o.key===this.hovered||o.key===this.previewKey);
@@ -994,7 +994,7 @@ export class SpatialScene {
       const operational=o.key===this.activeTargetKey;
       el.classList.toggle('active-target',operational);
       if(operational)el.setAttribute('aria-current','true');el.classList.toggle('guide-target',!!this.guideFocus?.targetKeys?.has(o.key));
-      el.classList.toggle('guide-locked',!!this.guideFocus&&!this.guideFocus.targetKeys?.has(o.key));
+      el.classList.toggle('guide-locked',!!this.guideFocus&&!this.guideFocus.targetKeys?.has(o.key)&&this.starCupGuideSelection!==o.key);
       el.classList.toggle('guide-visited',!!this.guideFocus?.visitedKeys?.has(o.key));
       el.classList.toggle('guide-current',!!this.guideFocus&&o.key===(this.starCupGuideFocus?this.starCupGuideSelection:this.selected));
       if(this.guideFocus)el.setAttribute('aria-disabled',String(!this.guideFocus.targetKeys?.has(o.key)&&this.starCupGuideSelection!==o.key));

@@ -228,7 +228,10 @@ async function checkStarCupGuide(browser){
   await page.mouse.click(other.x,other.y);
   check((await snap()).guide.step===0&&(await snap()).guide.observationKey===null&&await card.isHidden(),'non-target source node can be inspected but cannot advance or select');
   await page.mouse.move(8,8);
-  await cue().click();
+  const orientation=cue();
+  await orientation.waitFor({state:'visible'});
+  check((await orientation.getAttribute('data-key')).startsWith('theme:'),'formal map offers the original real domain entrance even when its decorative label is near the upper boundary');
+  await orientation.click();
   await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===1);
   check((await snap()).guide.observationKey===null,'guide anchor is not a user lock');
   const firstKey=await cue().getAttribute('data-key');
@@ -283,7 +286,11 @@ async function checkStarCupGuide(browser){
   check((await snap()).guide.observationKey===null&&await card.isHidden(),'return from actual lesson restores guide step, not stale lock');
   await page.locator('[data-action="guide-exit"]').click();
   check((await snap()).guide===null,'guide exit restores ordinary map permissions');
- }catch(error){await page.screenshot({path:path.join(out,'star-cup-guide-failure.png')}).catch(()=>{});throw error;}
+ }catch(error){
+  const diagnostic=await page.evaluate(()=>({guide:window.mathSpace?.snapshot().guide,pose:window.mathSpace?.motion(),cues:[...document.querySelectorAll('#guide-cues .guide-cue')].map(el=>({key:el.dataset.key,action:el.dataset.action,hidden:el.hidden,text:el.textContent,projection:mathSpace.project(el.dataset.key),rect:el.getBoundingClientRect().toJSON()})),hover:document.querySelector('#cylinder-hover-inspector')?.outerHTML,card:document.querySelector('#focus-card')?.outerHTML?.slice(0,2000)})).catch(()=>null);
+  console.error('V55_GUIDE_FAILURE '+JSON.stringify(diagnostic));
+  await page.screenshot({path:path.join(out,'star-cup-guide-failure.png')}).catch(()=>{});throw error;
+ }
  finally{await context.close();}
 }
 async function checkLegacyWorkspaceMigration(browser){

@@ -154,10 +154,16 @@ function renderGuideCues(){
     const object=space.byKey.get(target.key);
     if(!object||!scene.canLocate(object))continue;
     const p=scene.project(object.position);
-    const clear=p.visible&&p.x>50&&p.x<innerWidth-90&&p.y>155&&p.y<innerHeight-120
+    // V55 places domain anchors above the real highest nodes. A projected
+    // source inside the canvas is still reachable through its displaced cue,
+    // even if it sits above the old V53 inset or behind the instruction card.
+    // Cue placement below independently reserves all interactive panels.
+    const formal=scene.starCupGuideFocus;
+    const clear=formal?(object.kind==='theme'||p.visible&&p.x>=0&&p.x<=scene.width&&p.y>=0&&p.y<=scene.height):
+      p.visible&&p.x>50&&p.x<innerWidth-90&&p.y>155&&p.y<innerHeight-120
       &&!(p.x>panel.left-45&&p.x<panel.right+75&&p.y>panel.top-40&&p.y<panel.bottom+65);
     if(clear){
-      projections.set(target.key,{x:p.x,y:p.y,visible:true});
+      projections.set(target.key,{x:p.x,y:p.y,visible:!formal||p.visible&&p.x>=0&&p.x<=scene.width&&p.y>=0&&p.y<=scene.height});
       shown.push(`<button type="button" class="guide-cue" data-action="guide-visit" data-key="${esc(target.key)}" aria-label="${esc(target.label)}：${esc(displayTitle(object))}" title="${esc(target.label)}：${esc(displayTitle(object))}"><span class="guide-cue-action"><span class="guide-cue-dot" aria-hidden="true"></span>${esc(target.label)}</span><strong class="guide-cue-name">${esc(displayTitle(object))}</strong></button>`);
     }else{
       const cx=Math.max(panel.right+100,Math.min(innerWidth-135,Math.max(p.x||0,0))),cy=Math.max(185,Math.min(innerHeight-155,Math.max(p.y||0,0)));
@@ -171,7 +177,10 @@ function renderGuideCues(){
   const html='<svg class="guide-cue-leaders" aria-hidden="true"></svg>'+shown.join('');
   if(lastGuideCueMarkup!==html){layer.innerHTML=html;lastGuideCueMarkup=html;}
   const occupied=[{x:panel.left,y:panel.top,w:panel.width,h:panel.height}],tethers=[];
-  if(scene.starCupGuideSelection&&!$('#focus-card').hidden){const r=$('#focus-card').getBoundingClientRect();if(r.width&&r.height)occupied.push({x:r.left,y:r.top,w:r.width,h:r.height});}
+  if(scene.starCupGuideFocus)for(const el of document.querySelectorAll('#focus-card,.tool-rail,.primary-nav,.top-tools')){
+    if(el.hidden||!el.getClientRects().length)continue;
+    const r=el.getBoundingClientRect();if(r.width&&r.height)occupied.push({x:r.left,y:r.top,w:r.width,h:r.height});
+  }
   // Keep persistent theme landmarks unobstructed. The map labels themselves
   // retain their full text and remain clickable throughout the guide.
   for(const el of document.querySelectorAll('.space-label.theme:not([hidden])')){
