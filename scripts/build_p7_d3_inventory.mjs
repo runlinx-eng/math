@@ -39,7 +39,7 @@ const placement={
  'legacy-practice':{uiRole:UI_ROLES.retained,showWhen:'不以新工作区已统一为理由判定旧自由操作重复；原可见 play 入口的现状须另行实测。',accessGuarantee:'保留 PRACTICE 与 models[-1]；若已无法可视访问，记为待修复，不标已合并。'},
  'legacy-activity':{uiRole:UI_ROLES.retained,showWhen:'不进入当前主操作的常驻菜单；旧工作面按其已有入口独立可达。',accessGuarantee:'保留 v2.html 原入口、原模型/变式与活动历史，等效替代前不删。'},
  'legacy-journey':{uiRole:UI_ROLES.retained,showWhen:'仅在原早期路线/恢复场景中显示，不能作为新学习的额外必经层。',accessGuarantee:'保留 journey.html 与 journeys 独立记录和恢复路径。'},
- experiment:{uiRole:UI_ROLES.retained,showWhen:'在原版实验室入口供主动探索，不在日常学题区堆两个固定入口。',accessGuarantee:'保留两个原版实验的真实 URL 与独立交互。'},
+ experiment:{uiRole:UI_ROLES.retained,showWhen:'原版仅作历史资料；旧实验地址接入正式学习，不再独立显示。',accessGuarantee:'原版完整文件与许可保留在 vendor；旧 URL 提供正式课程的离线兼容跳转。'},
  'old-quiz':{uiRole:UI_ROLES.retained,showWhen:'不可冒充当前学习运行器；原独立入口尚未验证。',accessGuarantee:'保留源码及旧记录迁移；若原入口不可达应显式登记风险。'},
  persistence:{uiRole:UI_ROLES.background,showWhen:'判题、作品快照、自动保存、压缩、备份与数据兼容不常驻题面；只显示必要成功/异常状态。',accessGuarantee:'导入导出需经足迹/工具入口可达；保存失败明确提示并保留草稿。'},
  continuation:{uiRole:UI_ROLES.contextual,showWhen:'有真实待续任务或待续问题时才显示「继续」；恢复机制不生成第二套学习入口。',accessGuarantee:'恢复从同一知识/同一作品进入；本机记录、场景和相机不重置。'},
@@ -150,8 +150,8 @@ export function buildInventory(){
  }
  const extras=[
    ['legacy-journey','dist/journey-model.js + dist/journey.js','早期路线 A','3D 原节点 / 原早期路线 A；journey.html#step','独立观察/倒杯/检查/原学习证据','journey-model.js + exploration-core.js journeys','index.html #journey-frame → journey.html','保留早期路线与存档，核对新流程等效性','4 · 暂不归并到新运行器'],
-   ['experiment','dist/experiments/hidden-cubes/index.html','hidden-cubes','v2.html#lab → 原版实验室','旋转观察隐藏立方体（英文原版）','独立实验，不写新版学习掌握证据','v2.html → experiments/hidden-cubes/','保留原版，可选跳转','4 · 单独实验室入口'],
-   ['experiment','dist/experiments/bee-builder/index.html','bee-builder','v2.html#lab → 原版实验室','拼搭六边形（英文原版）','独立实验，不写新版学习掌握证据','v2.html → experiments/bee-builder/','保留原版，可选跳转','4 · 单独实验室入口'],
+   ['experiment','vendor/os-taxonomy/.agents/skills/marble-builder/examples/hidden-cubes/experience.html','hidden-cubes','原 v2.html#lab / experiments/hidden-cubes/index.html','旋转观察隐藏立方体（英文原版）','原版不写新版学习掌握证据；正式课程沿用原判题','index.html?surface=learn#space/node/mt_d7XktBQPxm','原版历史归档；现有 hidden 课程接替教学用途，旧地址兼容','3 · 原版历史参考，正式替代入口待浏览器验收'],
+   ['experiment','vendor/os-taxonomy/.agents/skills/marble-builder/examples/bee-builder/experience.html','bee-builder','原 v2.html#lab / experiments/bee-builder/index.html','拼搭六边形（英文原版）','原版不写新版学习掌握证据；正式课程沿用原判题','index.html?surface=learn#space/node/mt_XjwUlmxdCT / index.html?surface=learn#space/node/mt_61Nhj8W78f','原版历史归档；shapepieces / patternfloor 接替教学用途，旧地址兼容','3 · 原版历史参考，正式替代入口待浏览器验收'],
    ['persistence','dist/learning/state.js','lesson-record','learn.html → 自动保存/打开任务','提交、提示、错误尝试、重试、解释草稿及文字记录','freshLesson/submitLesson/currentSubmission/lessonSummary/validateLesson/mergeLesson','学习区及足迹','保留提交快照，修改后必须重新检查','1 · 源码链路已接入'],
    ['continuation','dist/learning/daily.js','daily-continuation','3D 学习/问题/足迹','暂停、恢复现场、当日回顾、问题稍后再想','captureSession/resumeQuestion/continuation/mergeDaily','#continue-card / learn.js / v2.html#journal','保留场景与位姿恢复；人工验证跨刷新','1 · 源码链路已接入'],
    ['persistence','dist/storage.js + dist/exploration-core.js','backup-offline','3D 菜单/记录与依据','本机存储、压缩、离线、导出、导入和旧数据迁移','packText/unpackText/backup/parseBackup/merge/migrateLegacy','space.js / v2.html / sw.js','保留旧版数据与导入冲突保护','1 · 源码链路已接入'],
