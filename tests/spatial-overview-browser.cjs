@@ -209,7 +209,12 @@ async function checkStarCupGuide(browser){
   await page.goto(new URL('#space',base).href);
   await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
   const initial=await snap();
-  await page.locator('[data-action="guide-start"]').click();
+  // V55 retains the original guide entry inside the on-demand view options.
+  const options=page.locator('#network-guide .cylinder-extra-tools');
+  check(await options.locator(':scope > summary').isVisible(),'formal map exposes its native view options');
+  check(!(await options.evaluate(el=>el.open)),'view options remain collapsed by default');
+  await options.locator(':scope > summary').click();
+  await page.locator('[data-action="guide-start"]:visible').click();
   await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===0);
   check((await snap()).guide.observationKey===null&&await card.isHidden(),'V55 guide orientation does not invent a selected knowledge');
   const other=await page.evaluate(()=>{
