@@ -1,12 +1,12 @@
 import {registerClientRelease,releaseWorkerURL,isReleaseWorker,isCurrentReleaseReady} from './sw-client.js';
-const RELEASE='math-explorer-star-cup-hover-lock-20261204';
+const RELEASE='math-explorer-star-cup-guide-lock-20261204';
 registerClientRelease(RELEASE);
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from './storage.js';
 import {assertNoImportConflicts} from './import-conflicts.js';
 import {SpatialScene} from './spatial-scene.js';
 import {relationsFor,LAYOUT_VERSION,parseView,objectKey,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView,
   STAR_CUP_VERSION,STAR_CUP_VIEW_KEY,CYLINDER_VIEW_KEY,RELATIONSHIP_MAP_VIEW_KEY} from './spatial-model.js';
-import {buildCylinderInspection} from './spatial-focus-filter.js';
+import {buildCylinderInspection,buildCylinderLock} from './spatial-focus-filter.js';
 import {buildRelationshipSpace,RELATIONSHIP_VERSION} from './spatial-relationship.js';
 import {activityForms,activityGlyph,ACTIVITY_FORMS} from './spatial-activities.js';
 import {makeKnowledgeNames} from './spatial-names.js';
@@ -171,6 +171,7 @@ function renderGuideCues(){
   const html='<svg class="guide-cue-leaders" aria-hidden="true"></svg>'+shown.join('');
   if(lastGuideCueMarkup!==html){layer.innerHTML=html;lastGuideCueMarkup=html;}
   const occupied=[{x:panel.left,y:panel.top,w:panel.width,h:panel.height}],tethers=[];
+  if(scene.starCupGuideSelection&&!$('#focus-card').hidden){const r=$('#focus-card').getBoundingClientRect();if(r.width&&r.height)occupied.push({x:r.left,y:r.top,w:r.width,h:r.height});}
   // Keep persistent theme landmarks unobstructed. The map labels themselves
   // retain their full text and remain clickable throughout the guide.
   for(const el of document.querySelectorAll('.space-label.theme:not([hidden])')){
@@ -218,7 +219,7 @@ function renderGuide(){
       ${index<4?button('guide-step',nextText,`data-step="${index+1}" ${guideReady()?'':'disabled'}`,'primary-button'):''}
       <div class="guide-actions-secondary">
         ${index?button('guide-step','上一步',`data-step="${index-1}"`,'plain-button'):''}
-        ${index>0?button('guide-learn','动手试试',`data-id="${step.anchor}"`,'plain-button'):''}
+        ${index>0&&!scene.starCupGuideSelection?button('guide-learn','动手试试',`data-id="${step.anchor}"`,'plain-button'):''}
         ${button('guide-exit','退出引导','','plain-button')}
       </div>
     </div>`;
@@ -237,7 +238,9 @@ function activateGuide(index,{record=true,animate=true,fit=true,rememberView=fal
   renderFocus();renderGuide();renderLocation();scheduleSave();
 }
 function visitGuideTarget(key){
-  if(!guideVisible||!guideTargets().some(t=>t.key===key))return false;
+  if(!guideVisible)return false;
+  if(scene.starCupGuideSelection===key){clearGuideObservation();return true;}
+  if(!guideTargets().some(t=>t.key===key))return false;
   const index=learning.daily.guide?.step||0;
   if(index===4){
     leaveGuide();
@@ -247,14 +250,16 @@ function visitGuideTarget(key){
   guideWalkSeen.add(key);guideObserved.add(key);
   if(index===0){activateGuide(1);return true;}
   scene.setGuideTargets(guideTargets().map(t=>t.key),[...guideObserved]);
-  renderGuide();scheduleSave();
+  if(scene.starCupGuideFocus&&key.startsWith('node:'))scene.setGuideObservation(key);
+  renderGuide();renderFocus();renderLocation();scheduleSave();
   return true;
 }
-function leaveGuide({record=true}={}){if(!guideVisible&&!guideSuspended)return;const step=learning.daily.guide?.step||0;guideVisible=false;guideSuspended=false;guideWalkSeen=new Set();guideObserved=new Set();scene.clearGuideFocus();if(record)recordGuide(step,false);renderGuide();renderFocus();renderLocation();scheduleSave();}
+function clearGuideObservation(){if(!scene?.starCupGuideFocus)return false;if(scene.starCupGuideSelection){scene.setGuideObservation(null);renderGuide();renderFocus();renderLocation();}return true;}
+function leaveGuide({record=true}={}){if(!guideVisible&&!guideSuspended)return;const step=learning.daily.guide?.step||0;const clearSelection=scene.starCupGuideFocus;guideVisible=false;guideSuspended=false;guideWalkSeen=new Set();guideObserved=new Set();scene.clearGuideFocus();if(clearSelection){scene.select(null);setHash(null);}if(record)recordGuide(step,false);renderGuide();renderFocus();renderLocation();scheduleSave();}
 function returnFromLesson(){if(journeySuspended)resumeJourney();const resumeGuide=guideSuspended&&learning.daily.guide?.active&&scene.relationshipMap&&guideSteps[learning.daily.guide.step];if(!resumeGuide)guideSuspended=false;const stableKnowledge=scene.relationshipMap&&!resumeGuide&&space.byKey.get(scene.selected)?.kind==='node';const selected=scene.selected;closeJourney(!resumeGuide&&!stableKnowledge);if(resumeGuide)activateGuide(learning.daily.guide.step,{record:false});else if(stableKnowledge){scene.select(selected);scene.setRelations('source');setHash(selected);renderFocus();renderLocation();scheduleSave();}setTaskSurfaceUrl('explore',{replace:true});restoreTaskSurface();}
 function closePopovers(){document.querySelectorAll('.popover').forEach(p=>p.hidden=true);}
 function setHash(key){history.replaceState(null,'',key?'#space/'+key.replace(':','/'):'#space');}
-function deselectKnowledge(){if(!scene)return;remember();
+function deselectKnowledge(){if(!scene||clearGuideObservation())return;remember();
   // Closing B returns map selection to A; never unload A's live workpiece.
   const learningKey=journeyOpen&&!journeySuspended&&activeSessionId?'node:'+sessionMeta(activeSessionId)?.topicId:null;
   scene.select(learningKey||null);
@@ -370,6 +375,7 @@ function toggleCylinderTheme(id){
   scene.setCylinderThemeFilter(next);renderLocation();scheduleSave();
 }
 function selectMapKey(key){
+  if(scene.starCupGuideFocus){visitGuideTarget(key);return;}
   if(!pauseCylinderForMap())return;
   if(cylinderExplorer()){
     const o=space.byKey.get(key);
@@ -625,11 +631,11 @@ function renderNetworkGuide(){
     }
   }else hoverTitle.removeAttribute('title');
   if(scene.cylinderMap){
-    const inspector=$('#cylinder-hover-inspector'),show=cylinderExplorer()&&!cylinderEntriesOpen()&&!scene.selected&&hoverObject?.kind==='node';
+    const inspector=$('#cylinder-hover-inspector'),show=(scene.starCupGuideFocus&&guideVisible&&!blocksMapExploration()&&!scene.starCupGuideSelection||cylinderExplorer()&&!cylinderEntriesOpen()&&!scene.selected)&&hoverObject?.kind==='node';
     if(inspector){
       if(show&&inspector.dataset.key!==hoverObject.key){
         const formal=scene.networkVersion===STAR_CUP_VERSION;
-        inspector.innerHTML=(formal?'<span class="star-cup-observation-state">正在观察</span>':'')+'<strong>'+esc(displayTitle(hoverObject))+'</strong>'+cylinderInspection(hoverObject)+'<small>'+(formal?'点击选中，查看完整前置知识':'点击锁定真实前置链')+'</small>';
+        inspector.innerHTML=(formal?'<span class="star-cup-observation-state">正在观察</span>':'')+'<strong>'+esc(displayTitle(hoverObject))+'</strong>'+cylinderInspection(hoverObject)+'<small>'+(formal?(scene.starCupGuideFocus&&!scene.guideFocus.targetKeys?.has(hoverObject.key)?'可观察，按导览提示选择目标':'点击选中，查看完整前置知识'):'点击锁定真实前置链')+'</small>';
         inspector.dataset.key=hoverObject.key;
       }
       inspector.hidden=!show;if(!show)delete inspector.dataset.key;
@@ -940,7 +946,23 @@ function conceptExplanationHtml(id){
     '<details class="concept-alternatives"><summary>没看懂？换种方式理解</summary><div class="concept-modes">'+content+'</div></details>'+
   '</section>';
 }
-function renderFocus(){if(!scene)return;const card=$('#focus-card'),o=space.byKey.get(scene.selected);
+function cylinderCompactBody(o,action,locked,formal,details,wasOpen){
+  return `<div class="cylinder-compact-inspection">${cylinderInspection(o,{locked})}${formal?`<p class="star-cup-lock-progress">学习状态：${esc(visibleProgress(o.id))}</p>`:''}${action}</div><details id="cylinder-node-details" ${wasOpen?'open':''}><summary>更多知识详情与联系</summary>${details}</details>`;
+}
+function renderGuideObservation(card){
+  const o=space.byKey.get(scene.starCupGuideSelection);
+  if(!o||blocksMapExploration()){card.hidden=true;delete card.dataset.focusPresentation;document.body.classList.remove('has-context-card');return;}
+  const same=card.dataset.currentKey===o.key,wasOpen=same&&!!card.querySelector('#cylinder-node-details[open]'),scroll=same?card.scrollTop:0;
+  const lesson=lessonForTopic(o.id),record=lesson&&learning.lessons?.[lesson],unfinished=!!record&&!lessonSummary(record).completed&&(Object.keys(record.models||{}).length>0||Object.values(record.cases||{}).some(c=>c.attempts?.length)||!!record.draft?.trim());
+  const lock=buildCylinderLock(space.atlas,space.relationshipIds,o.id),ancestors=new Set([o.id]);
+  for(const id of ancestors)for(const edge of lock.links)if(edge.strength==='hard'&&edge.topicId===id)ancestors.add(edge.prerequisiteId);
+  ancestors.delete(o.id);
+  const details=conceptExplanationHtml(o.id)+`<section class="focus-context-section"><h3>关键前置知识</h3><ul>${[...ancestors].map(id=>'<li>'+esc(displayTitle(space.byKey.get('node:'+id)))+'</li>').join('')||'<li>无</li>'}</ul></section>`;
+  card.dataset.kind='node';card.dataset.focusPresentation='locked';card.dataset.currentKey=o.key;card.style.setProperty('--object-color',o.color);
+  card.innerHTML=`<div class="focus-sticky"><div class="focus-heading"><span class="overline">已选中 · 知识点</span>${button('deselect','×','aria-label="取消选择，不移动镜头"','plain-button')}</div><h2>${esc(displayTitle(o))}</h2></div>`+cylinderCompactBody(o,lesson?button('guide-learn',unfinished?'继续学习':'开始学习',`data-id="${esc(o.id)}"`,'primary-button'):'',true,true,details,wasOpen);
+  card.hidden=false;card.scrollTop=scroll;document.body.classList.add('has-context-card');updateOverlays();
+}
+function renderFocus(){if(!scene)return;const card=$('#focus-card');if(guideVisible&&scene.starCupGuideFocus){renderGuideObservation(card);return;}const o=space.byKey.get(scene.selected);
   const learningTopic=activeSessionId&&sessionMeta(activeSessionId)?.topicId;
   const learningKey=journeyOpen&&!journeySuspended&&learningTopic?'node:'+learningTopic:null;
   const exploringDuringLesson=!isV54Map()&&!!learningKey&&!!o&&o.key!==learningKey;
@@ -964,7 +986,7 @@ function renderFocus(){if(!scene)return;const card=$('#focus-card'),o=space.byKe
   else body=`<p>${esc(o.description)}</p><p class="quiet">${o.children.length} 簇想法，点一个名字靠近。</p>`;
   if(o.kind==='pack'||o.kind==='theme')body+=renderGradeDistribution(o);
   const wasOpen=same&&!!card.querySelector('#cylinder-node-details[open]');
-  if(compactAction)body=`<div class="cylinder-compact-inspection">${cylinderInspection(o,{locked:scene.cylinderLocked})}${lockedStarCup?`<p class="star-cup-lock-progress">学习状态：${esc(visibleProgress(o.id))}</p>`:''}${compactAction}</div><details id="cylinder-node-details" ${wasOpen?'open':''}><summary>更多知识详情与联系</summary>${body}</details>`;
+  if(compactAction)body=cylinderCompactBody(o,compactAction,scene.cylinderLocked,lockedStarCup,body,wasOpen);
   const previouslyOpen=new Set([...card.querySelectorAll('.grade-stage-list[open],.grade-group-list[open]')].map(el=>el.classList.contains('grade-group-list')?'groups':el.dataset.stage));
   card.innerHTML=`<div class="focus-sticky"><div class="focus-heading"><span class="overline">${lockedStarCup?'已选中 · 知识点':objectLevelLabel(o)}</span>${scene.canLocate(o)?button('focus-selected','聚焦所选','','plain-button'):''}${button('deselect','×','aria-label="取消选择，不移动镜头"','plain-button')}</div><h2>${esc(displayTitle(o))}</h2></div>${body}${relations.length&&!(scene.global&&o.kind==='node')?`<div class="relationship-key">${button('toggle-relations',scene.relationMode==='off'?'看看这里的联系':'收起联系',`aria-pressed="${scene.relationMode!=='off'}"`,'plain-button')}</div>`:''}`;card.hidden=false;card.dataset.currentKey=scene.selected;document.body.classList.add('has-context-card');
   if(same)for(const details of card.querySelectorAll('.grade-stage-list,.grade-group-list'))if(previouslyOpen.has(details.classList.contains('grade-group-list')?'groups':details.dataset.stage))details.open=true;
@@ -1080,7 +1102,7 @@ function exploringMapLeft(side,panelWidth){
 }
 function updateOverlays(){
   positionGuide();renderGuideCues();syncCylinderEntries();
-  const o=space.byKey.get(scene.selected),card=$('#focus-card');if(o&&!card.hidden){const p=scene.project(o.position);if(worldLayout!=='network'&&!p.visible)card.style.visibility='hidden';else {card.style.visibility='visible';const minCardTop=innerWidth>800?112:innerWidth>620?138:112;
+  const o=space.byKey.get(scene.starCupGuideSelection||scene.selected),card=$('#focus-card');if(o&&!card.hidden){const p=scene.project(o.position);if(worldLayout!=='network'&&!p.visible)card.style.visibility='hidden';else {card.style.visibility='visible';const minCardTop=innerWidth>800?112:innerWidth>620?138:112;
     if(worldLayout==='network'){
       // A single stable context rail: no chasing projected nodes and no
       // shifting the knowledge card as the camera or selected node changes.
@@ -1088,7 +1110,7 @@ function updateOverlays(){
       const compact=innerWidth<=800,side=compact?12:innerWidth<=1100?18:24;
       const guideRect=scene.cylinderMap?$('#network-guide')?.getBoundingClientRect():null;
       const topBase=Math.max(compact?143:94,guideRect?.width>=innerWidth*.7?guideRect.bottom+12:0);
-      const closedInspector=cylinderExplorer()&&o.kind==='node'&&card.querySelector('#cylinder-node-details:not([open])');
+      const closedInspector=(cylinderExplorer()||scene.starCupGuideFocus)&&o.kind==='node'&&card.querySelector('#cylinder-node-details:not([open])');
       const panelWidth=compact?Math.min(360,innerWidth-24,Math.max(260,Math.round(innerWidth*.45))):Math.min(354,Math.max(285,innerWidth*.265));
       const nav=scene.cylinderMap&&cylinderEntriesOpen()?$('#cylinder-entry-nav'):null;
       const dockedEntry=nav?.dataset.compact==='true';
@@ -1414,6 +1436,8 @@ document.addEventListener('click',event=>{
 function cardHide(){$('#focus-card').hidden=true;document.body.classList.remove('has-context-card');}
 // The header identifies the parent theme; the map preview keeps its own level.
 const themeOfLegendTarget=target=>target?.closest?.('#network-legend [data-action="network-theme"]')?.dataset.id||null;
+// Guide cues are hit targets, not different mathematical nodes.
+for(const type of ['pointerover','pointerout'])$('#guide-cues').addEventListener(type,event=>{const cue=event.target.closest?.('[data-action="guide-visit"]');if(!scene?.starCupGuideFocus||!cue||event.pointerType==='touch'||cue.contains(event.relatedTarget))return;scene.setMapHover(type==='pointerover'?cue.dataset.key:null);});
 function syncHoverHeader(){
   if(!scene)return;
   const object=space.byKey.get(scene.hoverMapKey);
@@ -1545,7 +1569,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveView();
 document.addEventListener('wheel',e=>{if(e.ctrlKey&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
 window.addEventListener('gesturestart',e=>{if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
 window.addEventListener('gesturechange',e=>{if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}if(e.key==='Escape'){if(document.querySelector('.popover:not([hidden])')){closePopovers();return;}if(document.body.classList.contains('has-explore-selection')){deselectKnowledge();return;}if(journeyOpen&&!journeySuspended){navigateTaskSurface('explore',{replace:true});return;}if(!$('#learning-hub').hidden||!$('#utility-drawer').hidden){navigateTaskSurface('explore',{replace:true});return;}if(scene.selected)deselectKnowledge();}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}if(e.key==='Escape'){if(document.querySelector('.popover:not([hidden])')){closePopovers();return;}if(clearGuideObservation())return;if(document.body.classList.contains('has-explore-selection')){deselectKnowledge();return;}if(journeyOpen&&!journeySuspended){navigateTaskSurface('explore',{replace:true});return;}if(!$('#learning-hub').hidden||!$('#utility-drawer').hidden){navigateTaskSurface('explore',{replace:true});return;}if(scene.selected)deselectKnowledge();}});
 
 async function offline(){
   const status=$('#offline-status');
@@ -1619,7 +1643,7 @@ async function boot(){try {
   if(!readBlocked)readLearning();
   $('#network-legend').innerHTML=worldLayout==='network'?[...space.themes.values()].map(t=>button('network-theme',`<i style="--object-color:${esc(t.color)}" aria-hidden="true"></i>${esc(t.title)}${cylinder?`<small class="cylinder-theme-count">${space.cylinderDomainCounts[t.id]}</small>`:''}`,`data-id="${t.id}" aria-pressed="false"`)).join(''):'';
   if(!readBlocked){try {const old=readStored(OLD_KEY);if(old){learning=validate(merge(learning,migrateLegacy(JSON.parse(old),atlas.nodes.map(n=>n.id))),atlas);writeStored(KEY,JSON.stringify(learning));}}catch{readBlocked=true;warning('旧版记录暂时无法读取，已停止覆盖原数据。');}}
-  scene=new SpatialScene($('#space-canvas'),space,{isCylinderExplorer:cylinderExplorer,isCylinderEntryNavigation:cylinderEntriesOpen,isCylinderPointPresentation:()=>cylinderSessionState().points,onSelect:selectMapKey,onMapBlank:()=>{if(isV54Map()&&nativeWorkbenchActive()){pauseCylinderForMap();return;}if(cylinderExplorer()&&scene.selected)deselectKnowledge();},onOpen:id=>{if(guideVisible)return;if(isV54Map()||cylinderExplorer()){pauseCylinderForMap();return;}if(taskSurfaceFromUrl()==='trail'){choose('node:'+id,{openLesson:false});return;}if(taskSurfaceFromUrl()==='learn'){choose('node:'+id,{openLesson:!journeyOpen});return;}return lessonForTopic(id)?openLearningLesson(lessonForTopic(id)):openPanel(id);},onOverview:overview,onMapHover:syncHoverHeader,onMove:updateOverlays,onCameraChange:()=>{if(scene){renderNetworkGuide();scheduleSave();}},onSettled:scheduleSave,onError:warning});
+  scene=new SpatialScene($('#space-canvas'),space,{isCylinderExplorer:cylinderExplorer,isCylinderEntryNavigation:cylinderEntriesOpen,isCylinderPointPresentation:()=>cylinderSessionState().points,onSelect:selectMapKey,onMapBlank:()=>{if(clearGuideObservation())return;if(isV54Map()&&nativeWorkbenchActive()){pauseCylinderForMap();return;}if(cylinderExplorer()&&scene.selected)deselectKnowledge();},onOpen:id=>{if(guideVisible)return;if(isV54Map()||cylinderExplorer()){pauseCylinderForMap();return;}if(taskSurfaceFromUrl()==='trail'){choose('node:'+id,{openLesson:false});return;}if(taskSurfaceFromUrl()==='learn'){choose('node:'+id,{openLesson:!journeyOpen});return;}return lessonForTopic(id)?openLearningLesson(lessonForTopic(id)):openPanel(id);},onOverview:overview,onMapHover:syncHoverHeader,onMove:updateOverlays,onCameraChange:()=>{if(scene){renderNetworkGuide();scheduleSave();}},onSettled:scheduleSave,onError:warning});
   if(scene.cylinderMap)matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches)scene.setCylinderOption('orbit',false);renderNetworkGuide();scene.dirty=true;});
   const defaultMode=worldLayout==='network'?'rotate':'pan';scene.setMode(defaultMode);document.querySelectorAll('[data-action="mode"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===defaultMode)));
   const readView=key=>{try{return JSON.parse(readStored(key));}catch{return null;}};
@@ -1668,7 +1692,7 @@ async function boot(){try {
   refreshLearning();renderLocation();if(stored)restoreFocus(stored);restoreTaskSurface({initial:true});renderGradeMapFilter();$('#loading').hidden=true;$('#space-app').classList.add('ready');offline();
   if(worldLayout==='network'&&scene.relationshipMap)ensureGradePanoramaData().then(()=>{renderGradeMapFilter();renderFocus();}).catch(error=>{$('#grade-map-filter-status').textContent='课程映射读取失败：'+error.message;});
   // Read-only diagnostics used by local browser checks; no learning-state setters.
-  window.mathSpace={cylinder:()=>scene.cylinderMap?{version:space.cylinderLayout.version,sectors:space.cylinderLayout.sectors.map(s=>({...s})),spines:space.cylinderLayout.spines.map(s=>({rootId:s.rootId,themeId:s.themeId,index:s.index,isGlobalRoot:s.isGlobalRoot,nodeIds:[...s.nodeIds],edges:s.edges.map(e=>({...e}))})),bridges:space.cylinderLayout.bridges.map(e=>({...e})),thinking:[...space.cylinderById.values()].filter(n=>n.thinking).map(n=>n.id),accentCount:scene.cylinderVisuals.edgeCount,bridgeCount:scene.cylinderVisuals.bridgeCount,domainCounts:{...space.cylinderDomainCounts},thinkingCount:space.cylinderThinkingCount,milestones:[...space.cylinderMilestoneIds],presentation:{referenceCaption:scene.cylinderReferencePlacement,entryPreview:scene.cylinderEntryPreview?{key:scene.cylinderEntryPreview.key,themeId:scene.cylinderEntryPreview.themeId,nodeIds:[...scene.cylinderEntryPreview.nodeIds],edgeKeys:[...scene.cylinderEntryPreview.edgeKeys]}:null,entryEdges:scene.cylinderVisuals.accents.children.filter(o=>o.userData.edge).map(o=>({key:o.userData.edge.prerequisiteId+'>'+o.userData.edge.topicId,opacity:o.material.opacity})),originMarker:{position:[...space.cylinderOriginPosition],projected:scene.project(space.cylinderOriginPosition),visible:!scene.cylinderOriginMarker?.hidden},primaryPoint:scene.cylinderPrimary?.key||null,focusHalo:scene.halo.visible?scene.halo.position.toArray():null,focusHaloStyle:{state:scene.halo.userData.focusPresentation||null,visible:scene.halo.visible,radiusPx:scene.halo.scale.x*scene.globalScale(),strokePx:2*scene.halo.geometry.parameters.tube*scene.halo.scale.x*scene.globalScale(),opacity:scene.halo.material.opacity},spines:scene.cylinderVisuals.accents.visible,rings:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='rings'&&o.visible).length,coreGuides:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='thinking'&&o.visible).length,crossBackgroundEdges:[...scene.networkEdges.userData.edges,...scene.networkSoftEdges.userData.edges].filter(e=>{const a=space.cylinderById.get(e.prerequisiteId),b=space.cylinderById.get(e.topicId);return a.thinking!==b.thinking||!a.thinking&&!b.thinking&&a.themeId!==b.themeId;}).length,orbit:scene.controls.autoRotate}}:null,motion:()=>({zoom:scene.camera.zoom,transition:scene.viewTransition?.kind||null,progress:scene.viewTransition?scene.transitionProgress():null,tween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null}),snapshot:()=>({...scene.snapshot(),layout:worldLayout,relationBands:space.relationLayout?{before:space.relationLayout.before,after:space.relationLayout.after}:null,backgroundEdges:(scene.networkEdges?.geometry.attributes.position.count||0)/2+(scene.networkSoftEdges?.geometry.attributes.position.count||0)/2,backgroundEdgesVisible:!!scene.networkEdges?.visible,structureMode:scene.structureMode,focusDirection:scene.focusDirection,focusDepth:scene.focusDepth,focusFilterCounts:scene.focusView?.counts||null,focusFilterEdges:scene.focusView?.links?.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))||[],structureExamples:scene.overviewStructure?.paths?.map(p=>({role:p.role,edges:p.links})),structureLandmarks:scene.overviewStructure?.landmarks||[],structureStats:scene.overviewStructure?.stats||{},focusTransition:scene.viewTransition?{kind:scene.viewTransition.kind,progress:scene.transitionProgress(),fromCount:scene.viewTransition.fromKeys.size}:null,zoomEnabled:scene.controls.enableZoom,cameraTween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null,overviewShellCount:scene.overviewShells?.length||0,overviewShellsEnabled:!!scene.overviewShellsEnabled,overviewShellsVisible:!!scene.overviewShellGroup?.visible,sourceLayers:scene.global?space.globalInfo.maxLayer+1:null,globalCoordinates:scene.global,guide:scene.guideFocus?{step:learning.daily.guide?.step,seenNodes:[...scene.guideFocus.seenNodes],currentNodes:[...scene.guideFocus.currentNodes],edges:scene.guideFocus.edges.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))}:null,guideSuspended,journeySuspended,gradeStageFilter:scene.gradeStageId,gradeStageMatchedIds:[...scene.gradeStageIds],progressBackground:scene.progressBackground||[],previewKey:scene.previewKey,previewEdges:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type!=='ConeGeometry').map(c=>({from:c.userData.relation[0],to:c.userData.relation[1],opacity:c.material.opacity,geometry:c.geometry.type})),traceArrows:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type==='ConeGeometry').length,traceNodes:scene.traceResult?.nodes.map(id=>({id,distance:scene.traceResult.distances.get(id)}))||[],traceEdgeCount:scene.traceResult?.edges.length||0,sceneMarkers:[...(scene.savedScenes||[])],questionMarkers:[...(scene.queuedQuestions||[])],counts:{themes:space.themes.size,packs:space.packs.size,nodes:space.nodes.size,edges:atlas.edges.length},journeyOpen,visibleNodes:[...(scene.visibleNodes||[])],relations:scene.relations.map(l=>({from:l.from,to:l.to,count:l.edges.length,strength:l.edges[0]?.strength,lit:!!l.lit})),panels:[...panels.values()].map(p=>({id:p.id,anchor:[...p.anchor],tab:p.tab})),positions:space.objects.map(o=>({key:o.key,position:[...o.position]})),rendered:true}),project:key=>{const o=space.byKey.get(key);return scene.canLocate(o)?scene.project(o.position):null;},nodeRadius:key=>scene.nodeScreenRadius(key),nodeTint:key=>{const i=scene.nodeList.findIndex(n=>n.key===key);return i<0?null:[...scene.nodeMesh.instanceColor.array.slice(i*3,i*3+3)];},completionMarker:key=>scene.completionMarkerVisible(key),hoverPreview:()=>({key:scene.hoverMapKey,themeId:scene.hoverThemeId,related:[...scene.hoverRelatedKeys],edges:scene.hoverVisualLinks.map(l=>({from:l.fromKey,to:l.toKey,soft:l.soft}))})};
+  window.mathSpace={cylinder:()=>scene.cylinderMap?{version:space.cylinderLayout.version,sectors:space.cylinderLayout.sectors.map(s=>({...s})),spines:space.cylinderLayout.spines.map(s=>({rootId:s.rootId,themeId:s.themeId,index:s.index,isGlobalRoot:s.isGlobalRoot,nodeIds:[...s.nodeIds],edges:s.edges.map(e=>({...e}))})),bridges:space.cylinderLayout.bridges.map(e=>({...e})),thinking:[...space.cylinderById.values()].filter(n=>n.thinking).map(n=>n.id),accentCount:scene.cylinderVisuals.edgeCount,bridgeCount:scene.cylinderVisuals.bridgeCount,domainCounts:{...space.cylinderDomainCounts},thinkingCount:space.cylinderThinkingCount,milestones:[...space.cylinderMilestoneIds],presentation:{referenceCaption:scene.cylinderReferencePlacement,entryPreview:scene.cylinderEntryPreview?{key:scene.cylinderEntryPreview.key,themeId:scene.cylinderEntryPreview.themeId,nodeIds:[...scene.cylinderEntryPreview.nodeIds],edgeKeys:[...scene.cylinderEntryPreview.edgeKeys]}:null,entryEdges:scene.cylinderVisuals.accents.children.filter(o=>o.userData.edge).map(o=>({key:o.userData.edge.prerequisiteId+'>'+o.userData.edge.topicId,opacity:o.material.opacity})),originMarker:{position:[...space.cylinderOriginPosition],projected:scene.project(space.cylinderOriginPosition),visible:!scene.cylinderOriginMarker?.hidden},primaryPoint:scene.cylinderPrimary?.key||null,focusHalo:scene.halo.visible?scene.halo.position.toArray():null,focusHaloStyle:{state:scene.halo.userData.focusPresentation||null,visible:scene.halo.visible,radiusPx:scene.halo.scale.x*scene.globalScale(),strokePx:2*scene.halo.geometry.parameters.tube*scene.halo.scale.x*scene.globalScale(),opacity:scene.halo.material.opacity},spines:scene.cylinderVisuals.accents.visible,rings:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='rings'&&o.visible).length,coreGuides:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='thinking'&&o.visible).length,crossBackgroundEdges:[...scene.networkEdges.userData.edges,...scene.networkSoftEdges.userData.edges].filter(e=>{const a=space.cylinderById.get(e.prerequisiteId),b=space.cylinderById.get(e.topicId);return a.thinking!==b.thinking||!a.thinking&&!b.thinking&&a.themeId!==b.themeId;}).length,orbit:scene.controls.autoRotate}}:null,motion:()=>({zoom:scene.camera.zoom,transition:scene.viewTransition?.kind||null,progress:scene.viewTransition?scene.transitionProgress():null,tween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null}),snapshot:()=>({...scene.snapshot(),layout:worldLayout,relationBands:space.relationLayout?{before:space.relationLayout.before,after:space.relationLayout.after}:null,backgroundEdges:(scene.networkEdges?.geometry.attributes.position.count||0)/2+(scene.networkSoftEdges?.geometry.attributes.position.count||0)/2,backgroundEdgesVisible:!!scene.networkEdges?.visible,structureMode:scene.structureMode,focusDirection:scene.focusDirection,focusDepth:scene.focusDepth,focusFilterCounts:scene.focusView?.counts||null,focusFilterEdges:scene.focusView?.links?.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))||[],structureExamples:scene.overviewStructure?.paths?.map(p=>({role:p.role,edges:p.links})),structureLandmarks:scene.overviewStructure?.landmarks||[],structureStats:scene.overviewStructure?.stats||{},focusTransition:scene.viewTransition?{kind:scene.viewTransition.kind,progress:scene.transitionProgress(),fromCount:scene.viewTransition.fromKeys.size}:null,zoomEnabled:scene.controls.enableZoom,cameraTween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null,overviewShellCount:scene.overviewShells?.length||0,overviewShellsEnabled:!!scene.overviewShellsEnabled,overviewShellsVisible:!!scene.overviewShellGroup?.visible,sourceLayers:scene.global?space.globalInfo.maxLayer+1:null,globalCoordinates:scene.global,guide:scene.guideFocus?{step:learning.daily.guide?.step,...(scene.starCupGuideFocus?{observationKey:scene.starCupGuideSelection}:{}),seenNodes:[...scene.guideFocus.seenNodes],currentNodes:[...scene.guideFocus.currentNodes],edges:scene.guideFocus.edges.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))}:null,guideSuspended,journeySuspended,gradeStageFilter:scene.gradeStageId,gradeStageMatchedIds:[...scene.gradeStageIds],progressBackground:scene.progressBackground||[],previewKey:scene.previewKey,previewEdges:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type!=='ConeGeometry').map(c=>({from:c.userData.relation[0],to:c.userData.relation[1],opacity:c.material.opacity,geometry:c.geometry.type})),traceArrows:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type==='ConeGeometry').length,traceNodes:scene.traceResult?.nodes.map(id=>({id,distance:scene.traceResult.distances.get(id)}))||[],traceEdgeCount:scene.traceResult?.edges.length||0,sceneMarkers:[...(scene.savedScenes||[])],questionMarkers:[...(scene.queuedQuestions||[])],counts:{themes:space.themes.size,packs:space.packs.size,nodes:space.nodes.size,edges:atlas.edges.length},journeyOpen,visibleNodes:[...(scene.visibleNodes||[])],relations:scene.relations.map(l=>({from:l.from,to:l.to,count:l.edges.length,strength:l.edges[0]?.strength,lit:!!l.lit})),panels:[...panels.values()].map(p=>({id:p.id,anchor:[...p.anchor],tab:p.tab})),positions:space.objects.map(o=>({key:o.key,position:[...o.position]})),rendered:true}),project:key=>{const o=space.byKey.get(key);return scene.canLocate(o)?scene.project(o.position):null;},nodeRadius:key=>scene.nodeScreenRadius(key),nodeTint:key=>{const i=scene.nodeList.findIndex(n=>n.key===key);return i<0?null:[...scene.nodeMesh.instanceColor.array.slice(i*3,i*3+3)];},completionMarker:key=>scene.completionMarkerVisible(key),hoverPreview:()=>({key:scene.hoverMapKey,themeId:scene.hoverThemeId,related:[...scene.hoverRelatedKeys],edges:scene.hoverVisualLinks.map(l=>({from:l.fromKey,to:l.toKey,soft:l.soft}))})};
  }catch(error){$('#loading').innerHTML=`<h1>空间暂时没有展开</h1><p>${esc(error.message)}</p><p>学习记录没有被清除。请刷新页面重试；已有记录不会因地图故障而清除。</p><a href="index.html#atlas" class="primary-button">重新打开三维关系全景</a>`;}}
 setInterval(()=>{if(scene&&!document.hidden&&dayKey()!==renderedDay){readLearning();refreshLearning();}},60000);
 boot();

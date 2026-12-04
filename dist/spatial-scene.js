@@ -226,7 +226,7 @@ export class SpatialScene {
     this.canvas.addEventListener('pointerdown',e=>{this.down={x:e.clientX,y:e.clientY,button:e.button,moved:false};});
     this.canvas.addEventListener('pointerup',e=>{if(this.down?.button===0&&!this.down.moved&&Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)<5){const key=this.hit(e);if(key)callbacks.onSelect?.(key);else if(this.cylinderMap)callbacks.onMapBlank?.();}this.down=null;});
     this.canvas.addEventListener('pointercancel',()=>{this.down=null;});
-    this.canvas.addEventListener('pointermove',e=>{if(this.down){if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>=5)this.down.moved=true;return;}if(e.pointerType==='touch'&&this.starCupOrdinaryFocus){this.setMapHover(null);return;}const key=this.hit(e);this.hovered=key;this.setMapHover(key);this.canvas.style.cursor=key?(this.guideFocus&&!this.guideFocus.targetKeys?.has(key)?'default':'pointer'):this.mode==='rotate'?'grab':'move';this.dirty=true;});
+    this.canvas.addEventListener('pointermove',e=>{if(this.down){if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>=5)this.down.moved=true;return;}if(e.pointerType==='touch'&&(this.starCupOrdinaryFocus||this.starCupGuideFocus)){this.setMapHover(null);return;}const key=this.hit(e);this.hovered=key;this.setMapHover(key);this.canvas.style.cursor=key?(this.guideFocus&&!this.guideFocus.targetKeys?.has(key)?'default':'pointer'):this.mode==='rotate'?'grab':'move';this.dirty=true;});
     this.canvas.addEventListener('pointerleave',e=>{if(e.relatedTarget?.closest?.('.space-label'))return;this.hovered=null;this.setMapHover(null);this.dirty=true;});
     this.canvas.addEventListener('dblclick',e=>{const key=this.hit(e),o=space.byKey.get(key);if(o?.kind==='node')callbacks.onOpen?.(o.id);});
     this.canvas.addEventListener('keydown',e=>{if(['+','=','-','_'].includes(e.key)){e.preventDefault();this.zoom(e.key==='-'||e.key==='_'?1.3:.77);}if(e.key==='Home'){e.preventDefault();callbacks.onOverview?.();}});
@@ -240,7 +240,9 @@ export class SpatialScene {
   get cylinderMap(){return this.relationshipMap&&!!this.space.cylinderLayout;}
   get cylinderPointMode(){return this.cylinderMap&&!!(this.callbacks.isCylinderPointPresentation?.()??this.callbacks.isCylinderExplorer?.());}
   get starCupOrdinaryFocus(){return this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION&&!this.guideFocus&&!!this.callbacks.isCylinderExplorer?.()&&!this.callbacks.isCylinderEntryNavigation?.();}
-  get cylinderPrimary(){if(!this.cylinderPointMode)return null;const selected=this.space.byKey.get(this.selected),hover=this.space.byKey.get(this.cylinderEntryPreview?.key||this.hoverMapKey);return selected?.kind==='node'?selected:hover?.kind==='node'?hover:null;}
+  get starCupGuideFocus(){return this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION&&!!this.guideFocus;}
+  get starCupGuideSelection(){return this.starCupGuideFocus?this.guideFocus.observationKey||null:null;}
+  get cylinderPrimary(){if(this.starCupGuideFocus)return this.space.byKey.get(this.starCupGuideSelection||(this.hoverMapKey?.startsWith('node:')?this.hoverMapKey:null))||null;if(!this.cylinderPointMode)return null;const selected=this.space.byKey.get(this.selected),hover=this.space.byKey.get(this.cylinderEntryPreview?.key||this.hoverMapKey);return selected?.kind==='node'?selected:hover?.kind==='node'?hover:null;}
   get knowledgeFocus(){return this.relationshipMap&&this.space.byKey.get(this.selected)?.kind==='node'&&!this.guideFocus;}
   get localRelationshipFocus(){return this.knowledgeFocus&&!this.traceResult;}
   // v53 remains one navigable spatial map whether or not a knowledge point
@@ -352,8 +354,9 @@ export class SpatialScene {
   setGuideFocus(steps,index,{animate=true,fit=true}={}){if(!this.relationshipMap||!steps[index])return;
     // Guided observation is an in-place overlay on the panorama. Cancel an
     // unfinished camera animation; never refit, rotate or zoom for a guide step.
-    this.tween=null;this.viewTransition=null;const current=steps[index],seen=steps.slice(0,index+1),byEdge=new Map();for(const step of seen)for(const edge of step.edges)byEdge.set(edge.prerequisiteId+'>'+edge.topicId,edge);this.guideFocus={step:index,edges:[...byEdge.values()],current:new Set(current.edges.map(e=>e.prerequisiteId+'>'+e.topicId)),currentNodes:new Set(current.nodes.map(id=>'node:'+id)),seenNodes:new Set(seen.flatMap(step=>step.nodes.map(id=>'node:'+id)))};this.traceMode='direct';this.traceResult=null;this.previewKey=null;this.hovered=null;this.hoverMapKey=null;this.hoverThemeId=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.labelHoverAnchor=null;this.select(current.overview?null:'node:'+current.anchor);this.setRelations('source');this.dirty=true;}
+    this.tween=null;this.viewTransition=null;const current=steps[index],seen=steps.slice(0,index+1),byEdge=new Map();for(const step of seen)for(const edge of step.edges)byEdge.set(edge.prerequisiteId+'>'+edge.topicId,edge);if(this.networkVersion===STAR_CUP_VERSION)this.cylinderLocked=false;this.guideFocus={step:index,edges:[...byEdge.values()],current:new Set(current.edges.map(e=>e.prerequisiteId+'>'+e.topicId)),currentNodes:new Set(current.nodes.map(id=>'node:'+id)),seenNodes:new Set(seen.flatMap(step=>step.nodes.map(id=>'node:'+id)))};this.traceMode='direct';this.traceResult=null;this.previewKey=null;this.hovered=null;this.hoverMapKey=null;this.hoverThemeId=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.labelHoverAnchor=null;this.select(current.overview?null:'node:'+current.anchor);this.setRelations('source');this.dirty=true;}
   setGuideTargets(keys=[],visited=[]){if(!this.guideFocus)return;this.guideFocus.targetKeys=new Set(keys);this.guideFocus.visitedKeys=new Set(visited);for(const {object,el} of this.labels){const target=this.guideFocus.targetKeys.has(object.key);el.setAttribute('aria-disabled',String(!target));el.classList.toggle('guide-target',target);el.classList.toggle('guide-locked',!target);el.classList.toggle('guide-visited',this.guideFocus.visitedKeys.has(object.key));}this.dirty=true;}
+  setGuideObservation(key){if(!this.starCupGuideFocus)return;const object=this.space.byKey.get(key);this.guideFocus.observationKey=object?.kind==='node'?object.key:null;this.setMapHover(null);this.hovered=null;this.labelHoverAnchor=null;this.rebuildRelations();this.dirty=true;}
   clearGuideFocus(){if(!this.guideFocus)return;this.guideFocus=null;for(const {el} of this.labels){el.removeAttribute('aria-disabled');el.classList.remove('guide-locked','guide-target','guide-current','guide-visited');}this.hovered=null;this.hoverMapKey=null;this.hoverThemeId=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.explorationTrail=this.space.byKey.get(this.selected)?.kind==='node'?[this.selected]:[];this.rebuildRelations();this.dirty=true;}
   setCylinderOption(key,value){if(!this.cylinderMap||!Object.hasOwn(this.cylinderOptions,key)||typeof value!=='boolean')return;if(key==='orbit'&&matchMedia('(prefers-reduced-motion: reduce)').matches)value=false;this.cylinderOptions[key]=value;if(key==='thinking'||key==='crossEdges')this.refreshNetworkEdges();if(key==='orbit'&&!value){this.controls.autoRotate=false;}this.dirty=true;}
   focusCylinderEntries(){if(!this.cylinderMap)return;this.networkView='oblique';this.setCylinderOption('orbit',false);const ids=new Set(this.space.cylinderLayout.spines.filter(s=>s.index===0).map(s=>s.rootId));const height=this.space.cylinderOffset*2;const roots=this.nodeList.filter(n=>ids.has(n.id)||n.domainId!=='thinking'&&this.space.cylinderById.get(n.id).y<=height*.27);this.fitGlobalView(true,roots);}
@@ -386,10 +389,10 @@ export class SpatialScene {
   }
   setMapHover(key){
     // The persistent V55 lock owns visual selection, not the pointer hit test.
-    if(this.starCupOrdinaryFocus&&(this.cylinderLocked||!key)){
+    if((this.starCupOrdinaryFocus||this.starCupGuideFocus)&&(this.cylinderLocked||this.starCupGuideSelection||!key)){
       this.hovered=null;this.labelHoverAnchor=null;
     }
-    const object=this.relationshipMap&&!(this.cylinderMap&&this.cylinderLocked)?this.space.byKey.get(key):null;
+    const object=this.relationshipMap&&!this.starCupGuideSelection&&!(this.cylinderMap&&this.cylinderLocked)?this.space.byKey.get(key):null;
     const next=object&&(object.kind!=='node'||this.canLocate(object))?object.key:null;
     if(this.hoverMapKey===next&&(next||!this.hoverThemeId))return;
     this.hoverMapKey=next;this.hoverThemeId=object?.kind==='theme'?object.id:null;
@@ -629,6 +632,7 @@ export class SpatialScene {
       transition=this.viewTransition,progress=this.transitionProgress(),fadeIn=transition?.kind==='to-overview',fadeOut=transition?.kind==='to-focus';
     // Keep the real graph legible beside a task without stealing focus from selected or source-related knowledge.
     const emphasis=o=>{if(o.key===this.previewKey)return 1;if(this.guideFocus){
+      if(this.starCupGuideSelection)return o.key===this.starCupGuideSelection?1:this.related?.has(o.key)?.9:this.guideFocus.targetKeys?.has(o.key)?.75:.17;
       // A temporary hover reads the full map just like the panorama. The
       // underlying guide selection and the allowed click targets do not move.
       if(hoverObject?.kind==='node')return o.key===hoverObject.key?1:this.hoverRelatedKeys.has(o.key)?.9:.17;
@@ -691,7 +695,7 @@ export class SpatialScene {
        const filteredRadius=this.gradeStageId!=='all'&&!selected&&!this.guideFocus?(this.gradeStageIds.has(o.id)?Math.max(contextRadius,5.3):Math.min(contextRadius,2.7)):contextRadius;
        let size=this.relationshipMap?filteredRadius/pixelsPerUnit:(this.global?5:this.network?4:3.2)*cap*(structureActive?(structuralNode?1.6:.65):1);
       const cp=this.cylinderMap?this.space.cylinderById.get(o.id):null;
-      if(cp){const inspection=o.key===this.selected||o.key===this.activeTargetKey||o.key===this.hoverMapKey||o.key===this.previewKey,related=this.related?.has(o.key)||this.hoverRelatedKeys.has(o.key),dim=this.gradeStageId!=='all'&&!this.gradeStageIds.has(o.id)&&!inspection&&!related&&!this.guideFocus;
+      if(cp){const inspection=(this.starCupGuideFocus?o.key===this.starCupGuideSelection:o.key===this.selected)||o.key===this.activeTargetKey||o.key===this.hoverMapKey||o.key===this.previewKey,related=this.related?.has(o.key)||this.hoverRelatedKeys.has(o.key),dim=this.gradeStageId!=='all'&&!this.gradeStageIds.has(o.id)&&!inspection&&!related&&!this.guideFocus;
         const spine=this.space.cylinderSpineIds.has(o.id),theme=selected?.kind==='theme'?selected.id:this.hoverThemeId||(!selected&&!hoverObject?this.cylinderThemeFilter:null),themeDim=theme&&(cp.thinking||cp.themeId!==theme),// Mild depth cue for ordinary stars; inspection remains a constant
         // screen-space target. Never change the graph's real positions.
         depthCue=clamp(1+V(o.position).sub(this.controls.target).dot(this.camera.position.clone().sub(this.controls.target).normalize())/1900,.82,1.18),
@@ -728,7 +732,7 @@ export class SpatialScene {
     this.overviewShellGroup.visible=this.relationshipMap&&!this.selected&&this.overviewShellsEnabled;
     if(this.cylinderMap){const cv=this.cylinderVisuals;for(const m of [cv.glowMesh,cv.thinkingMesh,cv.milestoneMesh]){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;}cv.setEmphasis(this);const filtered=this.gradeStageId!=='all',focus=!!(this.cylinderEntryPreview||this.selected||this.hoverMapKey||this.hoverThemeId||this.cylinderThemeFilter||this.guideFocus);this.networkEdges.material.color.set(0x8294bb);this.networkSoftEdges.material.color.set(0x879ac4);this.networkEdges.material.opacity=focus?.020:filtered?.017:this.edgeDisplay==='outline'?.046:.19;this.networkSoftEdges.material.opacity=focus?.008:filtered?.008:.065;}
   }
-  rebuildRelations(){this.focusVisualLinks=[];this.focusView=this.localRelationshipFocus?
+  rebuildRelations(){this.focusVisualLinks=[];this.focusView=this.starCupGuideSelection?buildCylinderLock(this.space.atlas,this.space.relationshipIds,this.starCupGuideSelection.slice(5)):this.localRelationshipFocus?
     (this.cylinderMap&&this.cylinderLocked?buildCylinderLock(this.space.atlas,this.space.relationshipIds,this.selected.slice(5)):buildFocusFilter(this.space.atlas,this.space.relationshipIds,this.selected.slice(5),this.focusDirection,this.focusDepth)):null;
     for(const child of [...this.edgesGroup.children]){child.geometry?.dispose();child.material?.dispose();this.edgesGroup.remove(child);}
     this.progressBackground=[];
@@ -740,7 +744,7 @@ export class SpatialScene {
     const pairs=new Map();for(const link of this.space.themeLinks){const key=[link.from,link.to].sort().join('|');if(!pairs.has(key))pairs.set(key,{...link,edges:[]});pairs.get(key).edges.push(...link.edges);}
     let links=this.guideFocus?this.guideFocus.edges.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e],guideCurrent:this.guideFocus.current.has(e.prerequisiteId+'>'+e.topicId)})):this.relationMode==='off'?personalRelations(this.space.atlas,this.space.byKey.get(this.selected),this.litConnections||[],this.selectedRoute()):this.relationMode==='route'?routeLinks(this.space.atlas).map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e]})):this.global&&this.traceResult?this.traceResult.edges.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e]})):this.selected?relationsFor(this.space,this.selected):[...pairs.values()];
     if(this.focusView&&this.relationMode!=='off')links=this.focusView.links.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e]}));
-    if(this.guideFocus){const shown=new Set(links.map(l=>l.from+'>'+l.to));for(const l of personalRelations(this.space.atlas,null,this.litConnections||[],null))if(l.lit&&!shown.has(l.from+'>'+l.to))links.push({...l,guideCurrent:false});}
+    if(this.guideFocus&&!this.starCupGuideSelection){const shown=new Set(links.map(l=>l.from+'>'+l.to));for(const l of personalRelations(this.space.atlas,null,this.litConnections||[],null))if(l.lit&&!shown.has(l.from+'>'+l.to))links.push({...l,guideCurrent:false});}
     if(this.localRelationshipFocus&&this.explorationTrail.length>1&&!(this.starCupOrdinaryFocus&&this.cylinderLocked)){
       const seen=new Set(links.map(l=>l.from+'>'+l.to));
       for(const link of this.trailLinks())if(!seen.has(link.from+'>'+link.to)){links.push(link);seen.add(link.from+'>'+link.to);}
@@ -758,8 +762,8 @@ export class SpatialScene {
       const traced=this.relationshipMap&&!!this.traceResult,hop=traced?Math.min(this.traceResult.distances.get(a.id)??0,this.traceResult.distances.get(b.id)??0):0;
       // v53 focused view: a source-linked screen-space line, never a zoom-inflated 3D tube.
       if(this.relationshipMap&&this.selected){
-        const soft=l.edges[0]?.strength==='soft',muted=this.guideFocus&&!l.guideCurrent;
-        this.focusVisualLinks.push({from:v,to:w,control:c,color,soft,muted,arrow:!soft&&!l.trail&&(!this.guideFocus||l.guideCurrent),
+        const soft=l.edges[0]?.strength==='soft',muted=this.guideFocus&&!this.starCupGuideSelection&&!l.guideCurrent;
+        this.focusVisualLinks.push({from:v,to:w,control:c,color,soft,muted,arrow:!soft&&!l.trail&&(!this.guideFocus||this.starCupGuideSelection||l.guideCurrent),
           fromKey:l.from,toKey:l.to,lit:!!l.lit});
         continue;
       }
@@ -794,15 +798,15 @@ export class SpatialScene {
       const isPreview=this.previewKey&&(l.fromKey===this.previewKey||l.toKey===this.previewKey);
       const fading=this.previewKey&&!isPreview;
       const thinkingLink=this.cylinderMap&&(this.space.byKey.get(l.fromKey)?.domainId==='thinking'||this.space.byKey.get(l.toKey)?.domainId==='thinking');
-      const activeKey=hoverLinks?this.hoverMapKey:this.selected;
+      const activeKey=hoverLinks?this.hoverMapKey:this.starCupGuideSelection||this.selected;
       // #377: ordinary V54 exploration only; preserve guide, task and personal overlays.
-      const semantic=this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive&&!transitioningOut&&activeKey?.startsWith('node:')&&(hoverLinks||this.relationMode==='source')
-        ?cylinderRelationPresentation({from:l.fromKey.slice(5),to:l.toKey.slice(5),active:activeKey.slice(5),distances:this.focusView?.distances,locked:!hoverLinks&&this.cylinderLocked,preview:this.starCupOrdinaryFocus&&!!hoverLinks,thinking:thinkingLink,soft:l.soft}):null;
+      const semantic=this.cylinderMap&&(!this.guideFocus||this.starCupGuideFocus&&(!!hoverLinks||!!this.starCupGuideSelection))&&!this.taskWorkspaceActive&&!transitioningOut&&activeKey?.startsWith('node:')&&(hoverLinks||this.relationMode==='source')
+        ?cylinderRelationPresentation({from:l.fromKey.slice(5),to:l.toKey.slice(5),active:activeKey.slice(5),distances:this.focusView?.distances,locked:!hoverLinks&&(this.cylinderLocked||!!this.starCupGuideSelection),preview:(this.starCupOrdinaryFocus||this.starCupGuideFocus)&&!!hoverLinks,thinking:thinkingLink,soft:l.soft}):null;
       const stroke=semantic?.stroke??(this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive?(thinkingLink?'#d5b4ff':l.fromKey===activeKey?'#ffd085':l.toKey===activeKey||this.cylinderLocked?'#7ce2ff':l.lit?'#f5c451':l.color===0x985b2f?'#7ce2ff':'#ffd085'):this.cylinderMap?(l.lit?'#f5c451':l.color===0x985b2f?'#ffb780':l.soft?'#b8a2e9':'#72d8ff'):'#'+l.color.toString(16).padStart(6,'0'));
       const lineOpacity=fading?.12:(semantic?.opacity??(l.muted?.33:l.soft?.66:this.guideFocus?.97:contextLinks?.94:.84));
       const width=semantic?.width??(l.lit?2.6:isPreview?2.8:l.soft?1.3:this.guideFocus?(l.muted?1.65:3.15):contextLinks?2.8:2);
       const semanticAttrs=semantic?' data-relation-depth="'+semantic.depth+'" data-relation-from="'+encodeURIComponent(l.fromKey.slice(5))+'" data-relation-to="'+encodeURIComponent(l.toKey.slice(5))+'"':'';
-      if(this.guideFocus&&!l.muted&&!fading){
+      if(this.guideFocus&&!semantic&&!l.muted&&!fading){
         // Highlight the exact projected endpoints of existing source edges,
         // not new waypoints or spatial coordinates.
         for(const node of [l.from,l.to]){
@@ -835,7 +839,7 @@ export class SpatialScene {
     if(Math.abs(this.width-bounds.width)>1||Math.abs(this.height-bounds.height)>1)this.resize();
     // Hover temporarily reuses the clicked-theme label policy, but never
     // changes the persisted selection or camera.
-    const hoverObject=this.space.byKey.get(this.hoverMapKey),selected=this.hoverThemeId?this.space.themes.get(this.hoverThemeId):this.space.byKey.get(this.selected),candidates=[],scale=this.global?this.globalScale():0,pointMode=this.cylinderPointMode,primary=this.cylinderPrimary;
+    const hoverObject=this.space.byKey.get(this.hoverMapKey),selected=this.hoverThemeId?this.space.themes.get(this.hoverThemeId):this.space.byKey.get(this.selected),candidates=[],scale=this.global?this.globalScale():0,pointMode=this.cylinderPointMode||this.starCupGuideFocus,primary=this.cylinderPrimary;
     // Preview at most four real direct neighbors, prioritizing hard source
     // relations and nearby projected points. The saved map focus is unchanged.
     const hoverNeighbors=new Set();
@@ -849,7 +853,7 @@ export class SpatialScene {
       direct.sort((a,b)=>Number(a.soft)-Number(b.soft)||a.distance-b.distance||a.key.localeCompare(b.key));
       for(const link of direct){if(hoverNeighbors.size>=4)break;hoverNeighbors.add(link.key);}
     }
-    for(const entry of this.labels){const {object:o,el}=entry,p=this.project(o.position),isSelected=o.key===this.selected,related=this.related?.has(o.key);let show=false,priority=0;
+    for(const entry of this.labels){const {object:o,el}=entry,p=this.project(o.position),isSelected=o.key===(this.starCupGuideFocus?this.starCupGuideSelection:this.selected),related=this.related?.has(o.key);let show=false,priority=0;
       if(o.kind==='theme'){show=p.distance>410;priority=50;}
       else if(o.kind==='pack'){show=p.distance<1200&&p.distance>115&&((!this.network&&this.showAllNodes)||selected?.kind==='theme'&&o.themeId===selected.id||o.key===this.selected);priority=o.id==='same-amount'?35:25;}
       else {const parent=this.space.packs.get(o.packId),near=this.camera.position.distanceTo(V(parent.position));show=this.nodeVisible(o)&&(this.showAllNodes?near<320:true);priority=10;if(related&&selected?.kind==='node'){show=true;priority=70;}}
@@ -920,7 +924,7 @@ export class SpatialScene {
       if(!this.canLocate(o)||this.relationshipMap&&o.kind!=='node'&&selected?.kind==='node'&&!this.guideFocus)show=false;
        if(this.relationshipMap&&o.kind==='node'&&(this.localRelationshipFocus||this.traceResult||this.guideFocus)&&!this.nodeVisible(o))show=false;
       if(isSelected&&o.kind==='theme')show=false;
-      if(o.key===this.cylinderEntryPreview?.key){show=true;priority=Math.max(priority,120);}
+      if(o.key===this.cylinderEntryPreview?.key||this.starCupGuideSelection===o.key){show=true;priority=Math.max(priority,120);}
       // Persistent selection stays above secondary hover labels. No change to
       // WebGL hit targets, learning state, source relations, or camera.
       if(o.kind==='node'){
@@ -941,7 +945,7 @@ export class SpatialScene {
       el.classList.toggle('guide-target',!!this.guideFocus?.targetKeys?.has(o.key));
       el.classList.toggle('guide-locked',!!this.guideFocus&&!this.guideFocus.targetKeys?.has(o.key));
       el.classList.toggle('guide-visited',!!this.guideFocus?.visitedKeys?.has(o.key));
-      el.classList.toggle('guide-current',!!this.guideFocus&&o.key===this.selected);
+      el.classList.toggle('guide-current',!!this.guideFocus&&o.key===(this.starCupGuideFocus?this.starCupGuideSelection:this.selected));
       el.classList.toggle('hovered',o.key===this.hovered||o.key===this.previewKey);
       el.setAttribute('aria-pressed','false');
       const cylinderMilestone=this.cylinderMap&&o.kind==='node'&&priority===34&&!isSelected&&!anchor&&o.key!==this.hovered&&o.key!==this.previewKey;
@@ -992,8 +996,8 @@ export class SpatialScene {
       if(operational)el.setAttribute('aria-current','true');el.classList.toggle('guide-target',!!this.guideFocus?.targetKeys?.has(o.key));
       el.classList.toggle('guide-locked',!!this.guideFocus&&!this.guideFocus.targetKeys?.has(o.key));
       el.classList.toggle('guide-visited',!!this.guideFocus?.visitedKeys?.has(o.key));
-      el.classList.toggle('guide-current',!!this.guideFocus&&o.key===this.selected);
-      if(this.guideFocus)el.setAttribute('aria-disabled',String(!this.guideFocus.targetKeys?.has(o.key)));
+      el.classList.toggle('guide-current',!!this.guideFocus&&o.key===(this.starCupGuideFocus?this.starCupGuideSelection:this.selected));
+      if(this.guideFocus)el.setAttribute('aria-disabled',String(!this.guideFocus.targetKeys?.has(o.key)&&this.starCupGuideSelection!==o.key));
       else el.removeAttribute('aria-disabled');
       el.classList.toggle('preview-theme-target',hoverObject?.kind==='theme'&&o.key===this.hoverMapKey);
       const hoverNode=hoverObject?.kind==='node',target=hoverNode&&o.key===this.hoverMapKey,neighbor=hoverNode&&this.hoverRelatedKeys.has(o.key)&&!target;
@@ -1066,8 +1070,8 @@ export class SpatialScene {
     if(this.cylinderMap)this.controls.autoRotate=this.cylinderOptions.orbit&&!this.down&&!this.tween&&!this.selected&&!this.cylinderThemeFilter&&!this.hoverThemeId&&!this.hoverMapKey&&!this.cylinderEntryPreview&&this.gradeStageId==='all'&&!this.taskWorkspaceActive&&!this.guideFocus&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     const changed=this.controls.update();if(!this.dirty&&!changed&&!moving){if(this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);this.renderer.render(this.scene,this.camera);}return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
     const cap=this.relationshipMap?Math.min(1,7/(5*Math.max(.001,this.globalScale()))):1;for(const shape of this.edgesGroup.children)if(shape.userData.limitScreenScale)shape.scale.setScalar(cap);
-    const primary=this.cylinderPrimary,o=primary||this.space.byKey.get(this.selected);
-    const focusPresentation=this.starCupOrdinaryFocus&&primary?(this.cylinderLocked&&primary.key===this.selected?'locked':primary.key===this.hoverMapKey?'hover':null):null;
+    const primary=this.cylinderPrimary,o=primary||(this.starCupGuideFocus?null:this.space.byKey.get(this.selected));
+    const focusPresentation=(this.starCupOrdinaryFocus||this.starCupGuideFocus)&&primary?(this.starCupGuideSelection===primary.key||this.cylinderLocked&&primary.key===this.selected?'locked':primary.key===this.hoverMapKey?'hover':null):null;
     const appearance=starCupFocusAppearance(focusPresentation);
     this.halo.userData.focusPresentation=focusPresentation;
     this.halo.geometry=focusPresentation==='locked'&&this.starCupLockedHaloGeometry?this.starCupLockedHaloGeometry:this.defaultHaloGeometry;

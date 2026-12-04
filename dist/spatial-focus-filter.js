@@ -97,7 +97,7 @@ export function cylinderRelationPresentation({from,to,active,distances,locked=fa
  };
 }
 
-// V55 ordinary exploration only. One focus halo is independent of mastery rings.
+// V55 exploration and guided observation share a focus halo independent of mastery rings.
 export function starCupFocusAppearance(state){
  if(state==='hover')return {radiusPx:8.5,tube:.075,opacity:.55,color:0xa6c8ed};
  if(state==='locked')return {radiusPx:12,tube:.12,opacity:.98,color:0xc4e9ff};

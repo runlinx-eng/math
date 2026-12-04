@@ -189,6 +189,98 @@ async function checkDefaultStarCup(browser){
   throw error;
  }finally{await context.close();}
 }
+async function checkStarCupGuide(browser){
+ const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
+ const snap=()=>page.evaluate(()=>mathSpace.snapshot()),cue=()=>page.locator('#guide-cues [data-action="guide-visit"]').first();
+ const hover=page.locator('#cylinder-hover-inspector'),card=page.locator('#focus-card');
+ const rows=loc=>loc.locator('[data-relation-kind]').evaluateAll(es=>es.map(e=>[e.dataset.relationKind,e.dataset.relationCount,[...e.querySelectorAll('[data-relation-id]')].map(x=>x.dataset.relationId)]));
+ const atlas=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../dist/data/atlas.json')));
+ const verifyLock=async key=>{
+  const id=key.slice(5),upstream=new Set([id]);
+  for(const topic of upstream)for(const e of atlas.edges)if(e.strength==='hard'&&e.topicId===topic)upstream.add(e.prerequisiteId);
+  check(Number(await card.locator('[data-upstream-count]').getAttribute('data-upstream-count'))===upstream.size-1,'guide reports actual unique hard ancestors of '+key);
+  const expected=atlas.edges.filter(e=>e.prerequisiteId===id||e.topicId===id||e.strength==='hard'&&upstream.has(e.prerequisiteId)&&upstream.has(e.topicId)).map(e=>e.prerequisiteId+'>'+e.topicId).sort();
+  check(JSON.stringify((await snap()).focusFilterEdges.map(e=>e.from+'>'+e.to).sort())===JSON.stringify(expected),'guide lock contains exact direct and upstream source edges of '+key);
+  return upstream.size-1;
+ };
+ const readLines=()=>page.locator('.spatial-focus-links path[data-relation-depth="1"]').evaluateAll(es=>es.map(e=>({from:e.dataset.relationFrom,to:e.dataset.relationTo,width:Number(e.getAttribute('stroke-width')),opacity:Number(e.getAttribute('opacity'))})));
+ try{
+  await page.goto(new URL('#space',base).href);
+  await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+  const initial=await snap();
+  await page.locator('[data-action="guide-start"]').click();
+  await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===0);
+  check((await snap()).guide.observationKey===null&&await card.isHidden(),'V55 guide orientation does not invent a selected knowledge');
+  const other=await page.evaluate(()=>{
+   const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)}));
+   const canvas=document.querySelector('#space-canvas canvas');
+   return points.find(p=>p.visible&&p.x>340&&p.x<innerWidth-380&&p.y>160&&p.y<innerHeight-165&&document.elementFromPoint(p.x,p.y)===canvas&&points.every(q=>q===p||Math.hypot(q.x-p.x,q.y-p.y)>15));
+  });
+  check(!!other,'an actual non-target source node is reachable during orientation');
+  await page.mouse.move(other.x,other.y);await hover.waitFor({state:'visible'});
+  await page.waitForFunction(key=>mathSpace.hoverPreview().key===key,other.key);
+  await page.mouse.click(other.x,other.y);
+  check((await snap()).guide.step===0&&(await snap()).guide.observationKey===null&&await card.isHidden(),'non-target source node can be inspected but cannot advance or select');
+  await page.mouse.move(8,8);
+  await cue().click();
+  await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===1);
+  check((await snap()).guide.observationKey===null,'guide anchor is not a user lock');
+  const firstKey=await cue().getAttribute('data-key');
+  await cue().hover();await hover.waitFor({state:'visible'});
+  await page.waitForFunction(()=>mathSpace.cylinder().presentation.focusHaloStyle.state==='hover');
+  const firstRows=await rows(hover),weak=await page.evaluate(()=>mathSpace.cylinder().presentation.focusHaloStyle),weakLines=await readLines();
+  check(await hover.locator('button,a,[data-upstream-count]').count()===0,'guided hover uses passive direct summary');
+  await page.screenshot({path:path.join(out,'star-cup-guide-hover.png')});
+  await page.mouse.move(8,8);await hover.waitFor({state:'hidden'});
+  check((await snap()).guide.observationKey===null,'pointer exit retains guide without a lock');
+  await cue().click();await card.waitFor({state:'visible'});
+  await page.waitForFunction(()=>mathSpace.cylinder().presentation.focusHaloStyle.state==='locked');
+  const strong=await page.evaluate(()=>mathSpace.cylinder().presentation.focusHaloStyle),strongLines=await readLines();
+  check((await snap()).guide.observationKey===firstKey&&await card.getAttribute('data-current-key')===firstKey,'permitted target creates one persistent lock');
+  check(JSON.stringify(await rows(card))===JSON.stringify(firstRows)&&await verifyLock(firstKey)===0,'root lock adds zero ancestors without changing direct summary');
+  check(strong.radiusPx>weak.radiusPx&&strong.strokePx>weak.strokePx&&strong.opacity>weak.opacity,'guide uses the same stronger actual lock halo');
+  check(weakLines.length>0&&weakLines.every(h=>strongLines.some(l=>l.from===h.from&&l.to===h.to&&l.width>h.width&&l.opacity>h.opacity)),'same rendered guide direct source edges strengthen on selection');
+  check(await card.locator('.star-cup-lock-progress').isVisible()&&await card.locator('[data-action="guide-learn"]:visible').count()===1&&await page.locator('#guide-panel [data-action="guide-learn"]').count()===0,'one selected knowledge learning action replaces anchor action');
+  await page.screenshot({path:path.join(out,'star-cup-guide-root-lock.png')});
+  const secondKey=await cue().getAttribute('data-key');
+  await cue().hover();
+  check((await snap()).guide.observationKey===firstKey&&await hover.isHidden(),'hovering another permitted target does not replace lock');
+  await cue().click();await page.waitForFunction(key=>mathSpace.snapshot().guide?.observationKey===key,secondKey);
+  check(await card.getAttribute('data-current-key')===secondKey&&await page.locator('[data-action="guide-step"][data-step="2"]').isEnabled(),'next permitted click switches lock and preserves original readiness');
+  await verifyLock(secondKey);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>mathSpace.snapshot().guide?.observationKey===null);
+  check(await card.isHidden()&&await page.locator('[data-action="guide-step"][data-step="2"]').isEnabled(),'Escape clears observation without undoing guide task');
+  await page.locator('[data-action="guide-step"][data-step="2"]').click();
+  await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===2);
+  const forkKey=await cue().getAttribute('data-key');
+  await cue().click();await card.waitFor({state:'visible'});
+  check(await verifyLock(forkKey)>=2,'branch exercises multi-level source prerequisites');
+  const fork=await snap();
+  check(fork.guide.observationKey&&JSON.stringify(fork.positions)===JSON.stringify(initial.positions),'new step permits fresh lock on unchanged coordinates');
+  for(const name of ['position','target'])check(Math.hypot(...fork[name].map((v,i)=>v-initial[name][i]))<1e-7,'guide hover, lock and step preserve camera '+name);
+  check(fork.cameraZoom===initial.cameraZoom,'guide lock preserves camera zoom');
+  await page.screenshot({path:path.join(out,'star-cup-guide-branch-lock.png')});
+  await card.locator('[data-action="deselect"]').click();
+  check(await card.isHidden()&&(await snap()).guide.step===2,'close card clears selection without leaving guide');
+  const nextKey=await cue().getAttribute('data-key');
+  await cue().click();await card.waitFor({state:'visible'});
+  check(await card.getAttribute('data-current-key')===nextKey&&await page.locator('[data-action="guide-step"][data-step="3"]').isEnabled(),'second branch remains available after cancelling');
+  const expectedLesson=await page.evaluate(async key=>(await import('./learning/catalog.js')).lessonForTopic(key.slice(5)),nextKey);
+  await card.locator('[data-action="guide-learn"]').click();
+  const frame=page.frameLocator('#journey-frame');
+  await frame.locator('#workbench-stage').waitFor({timeout:45000});
+  check(await page.evaluate(id=>document.querySelector('#journey-frame').contentWindow.mathLesson?.snapshot()?.id===id,expectedLesson),'selected branch opens its actual native lesson');
+  check((await snap()).guideSuspended,'opening selected lesson suspends rather than destroys guide');
+  await page.locator('[data-action="close-journey"]:visible').click();
+  await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===2);
+  check((await snap()).guide.observationKey===null&&await card.isHidden(),'return from actual lesson restores guide step, not stale lock');
+  await page.locator('[data-action="guide-exit"]').click();
+  check((await snap()).guide===null,'guide exit restores ordinary map permissions');
+ }catch(error){await page.screenshot({path:path.join(out,'star-cup-guide-failure.png')}).catch(()=>{});throw error;}
+ finally{await context.close();}
+}
 async function checkLegacyWorkspaceMigration(browser){
  for(const layout of [53,54]){
   const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
@@ -242,6 +334,7 @@ async function checkLegacyWorkspaceMigration(browser){
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
   await checkDefaultStarCup(browser);
+  await checkStarCupGuide(browser);
   await checkLegacyWorkspaceMigration(browser);
   await page.goto(base+'?world=network&layout=53#atlas');
   await page.waitForFunction(()=>window.mathSpace&&mathSpace.snapshot().visibleNodes.length===537);
