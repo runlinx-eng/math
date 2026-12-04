@@ -276,9 +276,16 @@ async function checkStarCupGuide(browser){
   await cue().click();await card.waitFor({state:'visible'});
   check(await card.getAttribute('data-current-key')===nextKey&&await page.locator('[data-action="guide-step"][data-step="3"]').isEnabled(),'second branch remains available after cancelling');
   const expectedLesson=await page.evaluate(async key=>(await import('./learning/catalog.js')).lessonForTopic(key.slice(5)),nextKey);
+  check(typeof expectedLesson==='string'&&expectedLesson.length>0,'selected guide node has a real catalog lesson');
   await card.locator('[data-action="guide-learn"]').click();
   const frame=page.frameLocator('#journey-frame');
   await frame.locator('#workbench-stage').waitFor({timeout:45000});
+  // The HTML workbench shell is visible before the asynchronous lesson module
+  // has fetched its source, opened the activity and exposed mathLesson.
+  await page.waitForFunction(id=>{
+   const child=document.querySelector('#journey-frame').contentWindow;
+   return child?.location.hash==='#'+id&&child.mathLesson?.snapshot()?.id===id;
+  },expectedLesson,{timeout:45000});
   check(await page.evaluate(id=>document.querySelector('#journey-frame').contentWindow.mathLesson?.snapshot()?.id===id,expectedLesson),'selected branch opens its actual native lesson');
   check((await snap()).guideSuspended,'opening selected lesson suspends rather than destroys guide');
   await page.locator('[data-action="close-journey"]:visible').click();
@@ -287,7 +294,7 @@ async function checkStarCupGuide(browser){
   await page.locator('[data-action="guide-exit"]').click();
   check((await snap()).guide===null,'guide exit restores ordinary map permissions');
  }catch(error){
-  const diagnostic=await page.evaluate(()=>({guide:window.mathSpace?.snapshot().guide,pose:window.mathSpace?.motion(),cues:[...document.querySelectorAll('#guide-cues .guide-cue')].map(el=>({key:el.dataset.key,action:el.dataset.action,hidden:el.hidden,text:el.textContent,projection:mathSpace.project(el.dataset.key),rect:el.getBoundingClientRect().toJSON()})),hover:document.querySelector('#cylinder-hover-inspector')?.outerHTML,card:document.querySelector('#focus-card')?.outerHTML?.slice(0,2000)})).catch(()=>null);
+  const diagnostic=await page.evaluate(()=>({guide:window.mathSpace?.snapshot().guide,guideSuspended:window.mathSpace?.snapshot().guideSuspended,lesson:(()=>{const f=document.querySelector('#journey-frame'),d=f?.contentDocument;return {url:f?.contentWindow?.location.href,snapshot:f?.contentWindow?.mathLesson?.snapshot?.(),warning:d?.querySelector('#storage-warning')?.textContent,warningHidden:d?.querySelector('#storage-warning')?.hidden};})(),pose:window.mathSpace?.motion(),cues:[...document.querySelectorAll('#guide-cues .guide-cue')].map(el=>({key:el.dataset.key,action:el.dataset.action,hidden:el.hidden,text:el.textContent,projection:mathSpace.project(el.dataset.key),rect:el.getBoundingClientRect().toJSON()})),hover:document.querySelector('#cylinder-hover-inspector')?.outerHTML,card:document.querySelector('#focus-card')?.outerHTML?.slice(0,2000)})).catch(()=>null);
   console.error('V55_GUIDE_FAILURE '+JSON.stringify(diagnostic));
   await page.screenshot({path:path.join(out,'star-cup-guide-failure.png')}).catch(()=>{});throw error;
  }
