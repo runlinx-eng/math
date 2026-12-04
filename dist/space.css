@@ -1888,6 +1888,9 @@ body[data-network-version="55"] #focus-card[data-focus-presentation="locked"] .f
 body[data-network-version="55"] #focus-card[data-focus-presentation="locked"] .star-cup-lock-progress{
   color:#d7e6fa;font-size:12px;line-height:1.5;margin:2px 0;
 }
-body[data-world="network"][data-network-version="55"][data-cylinder-map]:not(.guide-mode) .space-label.node.cylinder-point-primary.preview-target:not(.selected){
+body[data-world="network"][data-network-version="55"][data-cylinder-map] .space-label.node.cylinder-point-primary.preview-target:not(.selected){
   color:#c8dcf2!important;font-weight:600!important;
 }
+
+/* V55 guide instruction and knowledge selection are distinct. */
+body.guide-mode[data-network-version="55"] .space-label.node.cylinder-point-primary{text-shadow:none}
