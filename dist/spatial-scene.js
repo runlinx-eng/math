@@ -7,7 +7,7 @@ import {GLOBAL_VERSION,restoreNetworkCoordinates} from './spatial-global.js';
 import {overviewShellCandidates} from './spatial-relationship.js';
 import {createCylinderVisuals,placeCylinderReferenceCaption} from './spatial-cylinder-visuals.js';
 import {buildOverviewStructure,OVERVIEW_ROLES} from './spatial-overview-structure.js';
-import {buildFocusFilter,buildCylinderLock,cylinderRelationPresentation,FOCUS_DIRECTIONS,FOCUS_DEPTHS} from './spatial-focus-filter.js';
+import {buildFocusFilter,buildCylinderLock,cylinderRelationPresentation,starCupFocusAppearance,FOCUS_DIRECTIONS,FOCUS_DEPTHS} from './spatial-focus-filter.js';
 import {activityForms,activityGlyph,ACTIVITY_FORMS} from './spatial-activities.js';
 import {traceCritical} from './spatial-trace.js';
 import {ACTIVITIES,activityIds} from './exploration-content.js';
@@ -164,6 +164,8 @@ export class SpatialScene {
       this.globalAxisPoints=[{text:'沿关键关系向上',position:[x,info.ceiling+45,z]},{text:'起始层',position:[x,info.floor-32,z]}];
     }
     this.halo=new THREE.Mesh(new THREE.TorusGeometry(1,.075,8,64),new THREE.MeshBasicMaterial({color:this.cylinderMap?0xa6d9ff:0x234c45,transparent:true,opacity:.85,depthTest:false}));this.halo.visible=false;this.halo.renderOrder=4;this.scene.add(this.halo);
+    this.defaultHaloGeometry=this.halo.geometry;
+    this.starCupLockedHaloGeometry=this.networkVersion===STAR_CUP_VERSION?new THREE.TorusGeometry(1,starCupFocusAppearance('locked').tube,8,64):null;
     this.labelLayer=document.createElement('div');this.labelLayer.className='space-labels';host.append(this.labelLayer);
     if(this.cylinderMap){
       const marker=document.createElement('button');marker.type='button';marker.id='cylinder-origin-marker';marker.dataset.action='cylinder-origin-marker';
@@ -224,7 +226,7 @@ export class SpatialScene {
     this.canvas.addEventListener('pointerdown',e=>{this.down={x:e.clientX,y:e.clientY,button:e.button,moved:false};});
     this.canvas.addEventListener('pointerup',e=>{if(this.down?.button===0&&!this.down.moved&&Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)<5){const key=this.hit(e);if(key)callbacks.onSelect?.(key);else if(this.cylinderMap)callbacks.onMapBlank?.();}this.down=null;});
     this.canvas.addEventListener('pointercancel',()=>{this.down=null;});
-    this.canvas.addEventListener('pointermove',e=>{if(this.down){if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>=5)this.down.moved=true;return;}const key=this.hit(e);this.hovered=key;this.setMapHover(key);this.canvas.style.cursor=key?(this.guideFocus&&!this.guideFocus.targetKeys?.has(key)?'default':'pointer'):this.mode==='rotate'?'grab':'move';this.dirty=true;});
+    this.canvas.addEventListener('pointermove',e=>{if(this.down){if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>=5)this.down.moved=true;return;}if(e.pointerType==='touch'&&this.starCupOrdinaryFocus){this.setMapHover(null);return;}const key=this.hit(e);this.hovered=key;this.setMapHover(key);this.canvas.style.cursor=key?(this.guideFocus&&!this.guideFocus.targetKeys?.has(key)?'default':'pointer'):this.mode==='rotate'?'grab':'move';this.dirty=true;});
     this.canvas.addEventListener('pointerleave',e=>{if(e.relatedTarget?.closest?.('.space-label'))return;this.hovered=null;this.setMapHover(null);this.dirty=true;});
     this.canvas.addEventListener('dblclick',e=>{const key=this.hit(e),o=space.byKey.get(key);if(o?.kind==='node')callbacks.onOpen?.(o.id);});
     this.canvas.addEventListener('keydown',e=>{if(['+','=','-','_'].includes(e.key)){e.preventDefault();this.zoom(e.key==='-'||e.key==='_'?1.3:.77);}if(e.key==='Home'){e.preventDefault();callbacks.onOverview?.();}});
@@ -237,6 +239,7 @@ export class SpatialScene {
   get relationshipMap(){return this.network&&this.networkVersion===this.space.relationshipVersion;}
   get cylinderMap(){return this.relationshipMap&&!!this.space.cylinderLayout;}
   get cylinderPointMode(){return this.cylinderMap&&!!(this.callbacks.isCylinderPointPresentation?.()??this.callbacks.isCylinderExplorer?.());}
+  get starCupOrdinaryFocus(){return this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION&&!this.guideFocus&&!!this.callbacks.isCylinderExplorer?.()&&!this.callbacks.isCylinderEntryNavigation?.();}
   get cylinderPrimary(){if(!this.cylinderPointMode)return null;const selected=this.space.byKey.get(this.selected),hover=this.space.byKey.get(this.cylinderEntryPreview?.key||this.hoverMapKey);return selected?.kind==='node'?selected:hover?.kind==='node'?hover:null;}
   get knowledgeFocus(){return this.relationshipMap&&this.space.byKey.get(this.selected)?.kind==='node'&&!this.guideFocus;}
   get localRelationshipFocus(){return this.knowledgeFocus&&!this.traceResult;}
@@ -382,6 +385,10 @@ export class SpatialScene {
     this.hoverThemeId=next;this.dirty=true;this.callbacks.onMapHover?.();
   }
   setMapHover(key){
+    // The persistent V55 lock owns visual selection, not the pointer hit test.
+    if(this.starCupOrdinaryFocus&&(this.cylinderLocked||!key)){
+      this.hovered=null;this.labelHoverAnchor=null;
+    }
     const object=this.relationshipMap&&!(this.cylinderMap&&this.cylinderLocked)?this.space.byKey.get(key):null;
     const next=object&&(object.kind!=='node'||this.canLocate(object))?object.key:null;
     if(this.hoverMapKey===next&&(next||!this.hoverThemeId))return;
@@ -734,7 +741,7 @@ export class SpatialScene {
     let links=this.guideFocus?this.guideFocus.edges.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e],guideCurrent:this.guideFocus.current.has(e.prerequisiteId+'>'+e.topicId)})):this.relationMode==='off'?personalRelations(this.space.atlas,this.space.byKey.get(this.selected),this.litConnections||[],this.selectedRoute()):this.relationMode==='route'?routeLinks(this.space.atlas).map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e]})):this.global&&this.traceResult?this.traceResult.edges.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e]})):this.selected?relationsFor(this.space,this.selected):[...pairs.values()];
     if(this.focusView&&this.relationMode!=='off')links=this.focusView.links.map(e=>({from:'node:'+e.prerequisiteId,to:'node:'+e.topicId,edges:[e]}));
     if(this.guideFocus){const shown=new Set(links.map(l=>l.from+'>'+l.to));for(const l of personalRelations(this.space.atlas,null,this.litConnections||[],null))if(l.lit&&!shown.has(l.from+'>'+l.to))links.push({...l,guideCurrent:false});}
-    if(this.localRelationshipFocus&&this.explorationTrail.length>1){
+    if(this.localRelationshipFocus&&this.explorationTrail.length>1&&!(this.starCupOrdinaryFocus&&this.cylinderLocked)){
       const seen=new Set(links.map(l=>l.from+'>'+l.to));
       for(const link of this.trailLinks())if(!seen.has(link.from+'>'+link.to)){links.push(link);seen.add(link.from+'>'+link.to);}
     }
@@ -790,7 +797,7 @@ export class SpatialScene {
       const activeKey=hoverLinks?this.hoverMapKey:this.selected;
       // #377: ordinary V54 exploration only; preserve guide, task and personal overlays.
       const semantic=this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive&&!transitioningOut&&activeKey?.startsWith('node:')&&(hoverLinks||this.relationMode==='source')
-        ?cylinderRelationPresentation({from:l.fromKey.slice(5),to:l.toKey.slice(5),active:activeKey.slice(5),distances:this.focusView?.distances,locked:!hoverLinks&&this.cylinderLocked,thinking:thinkingLink,soft:l.soft}):null;
+        ?cylinderRelationPresentation({from:l.fromKey.slice(5),to:l.toKey.slice(5),active:activeKey.slice(5),distances:this.focusView?.distances,locked:!hoverLinks&&this.cylinderLocked,preview:this.starCupOrdinaryFocus&&!!hoverLinks,thinking:thinkingLink,soft:l.soft}):null;
       const stroke=semantic?.stroke??(this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive?(thinkingLink?'#d5b4ff':l.fromKey===activeKey?'#ffd085':l.toKey===activeKey||this.cylinderLocked?'#7ce2ff':l.lit?'#f5c451':l.color===0x985b2f?'#7ce2ff':'#ffd085'):this.cylinderMap?(l.lit?'#f5c451':l.color===0x985b2f?'#ffb780':l.soft?'#b8a2e9':'#72d8ff'):'#'+l.color.toString(16).padStart(6,'0'));
       const lineOpacity=fading?.12:(semantic?.opacity??(l.muted?.33:l.soft?.66:this.guideFocus?.97:contextLinks?.94:.84));
       const width=semantic?.width??(l.lit?2.6:isPreview?2.8:l.soft?1.3:this.guideFocus?(l.muted?1.65:3.15):contextLinks?2.8:2);
@@ -1059,7 +1066,15 @@ export class SpatialScene {
     if(this.cylinderMap)this.controls.autoRotate=this.cylinderOptions.orbit&&!this.down&&!this.tween&&!this.selected&&!this.cylinderThemeFilter&&!this.hoverThemeId&&!this.hoverMapKey&&!this.cylinderEntryPreview&&this.gradeStageId==='all'&&!this.taskWorkspaceActive&&!this.guideFocus&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     const changed=this.controls.update();if(!this.dirty&&!changed&&!moving){if(this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);this.renderer.render(this.scene,this.camera);}return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
     const cap=this.relationshipMap?Math.min(1,7/(5*Math.max(.001,this.globalScale()))):1;for(const shape of this.edgesGroup.children)if(shape.userData.limitScreenScale)shape.scale.setScalar(cap);
-    const primary=this.cylinderPrimary,o=primary||this.space.byKey.get(this.selected);this.halo.visible=this.canLocate(o)&&(!this.relationshipMap||o.kind==='node');if(this.halo.visible){this.halo.position.copy(V(o.position));this.halo.quaternion.copy(this.camera.quaternion);this.halo.scale.setScalar(this.relationshipMap?(primary?(o.key===this.selected?10.5:8.8):this.taskWorkspaceActive?14:9.8)/Math.max(.001,this.globalScale()):(o.kind==='theme'?18:o.kind==='pack'?10:this.global?11:6.5)*cap);}
+    const primary=this.cylinderPrimary,o=primary||this.space.byKey.get(this.selected);
+    const focusPresentation=this.starCupOrdinaryFocus&&primary?(this.cylinderLocked&&primary.key===this.selected?'locked':primary.key===this.hoverMapKey?'hover':null):null;
+    const appearance=starCupFocusAppearance(focusPresentation);
+    this.halo.userData.focusPresentation=focusPresentation;
+    this.halo.geometry=focusPresentation==='locked'&&this.starCupLockedHaloGeometry?this.starCupLockedHaloGeometry:this.defaultHaloGeometry;
+    this.halo.material.opacity=appearance?.opacity??.85;
+    this.halo.material.color.set(appearance?.color??(this.cylinderMap?0xa6d9ff:0x234c45));
+    this.halo.visible=this.canLocate(o)&&(!this.relationshipMap||o.kind==='node');
+    if(this.halo.visible){this.halo.position.copy(V(o.position));this.halo.quaternion.copy(this.camera.quaternion);this.halo.scale.setScalar(this.relationshipMap?(appearance?.radiusPx??(primary?(o.key===this.selected?10.5:8.8):this.taskWorkspaceActive?14:9.8))/Math.max(.001,this.globalScale()):(o.kind==='theme'?18:o.kind==='pack'?10:this.global?11:6.5)*cap);}
     this.updateProjection();this.camera.updateMatrixWorld();this.paintObjects();if(this.cylinderMap){
       // The independent focus halo must not cover either painted progress ring.
       if(this.halo.visible&&o?.kind==='node'){const rim=this.progressOuterRadius(o.key);if(rim>0)this.halo.scale.setScalar(Math.max(this.halo.scale.x,(rim+1.7/Math.max(.001,this.globalScale()))/(1-this.halo.geometry.parameters.tube)));}

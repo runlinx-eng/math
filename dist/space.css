@@ -1871,3 +1871,23 @@ body[data-world="network"][data-network-version="54"].has-journey[data-workbench
 }
 
 body[data-cylinder-map] .cylinder-camera-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+/* V55 ordinary exploration: reuse the single contextual reading slot.
+   Preview is passive and quiet; selection is persistent and actionable. */
+body[data-network-version="55"] #cylinder-hover-inspector{
+  background:#101827ed;border-color:#3b4b62;box-shadow:0 7px 24px #0003;
+}
+body[data-network-version="55"] #cylinder-hover-inspector .star-cup-observation-state{
+  display:block;font-size:11px;color:#adc1dd;line-height:1.5;margin-bottom:4px;
+}
+body[data-network-version="55"] #cylinder-hover-inspector strong{display:block;color:#dce7f8;font-weight:600}
+body[data-world="network"][data-network-version="55"][data-cylinder-map] #focus-card[data-focus-presentation="locked"]{
+  border-color:#6485ad;box-shadow:0 9px 30px #0005;
+}
+body[data-network-version="55"] #focus-card[data-focus-presentation="locked"] .focus-heading .overline{color:#c4e1ff;font-weight:600}
+body[data-network-version="55"] #focus-card[data-focus-presentation="locked"] .star-cup-lock-progress{
+  color:#d7e6fa;font-size:12px;line-height:1.5;margin:2px 0;
+}
+body[data-world="network"][data-network-version="55"][data-cylinder-map]:not(.guide-mode) .space-label.node.cylinder-point-primary.preview-target:not(.selected){
+  color:#c8dcf2!important;font-weight:600!important;
+}
