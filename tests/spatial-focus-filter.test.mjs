@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildFocusFilter,buildCylinderLock,buildCylinderInspection,cylinderRelationPresentation} from '../dist/spatial-focus-filter.js';
+import {buildFocusFilter,buildCylinderLock,buildCylinderInspection,cylinderRelationPresentation,starCupFocusAppearance} from '../dist/spatial-focus-filter.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const ids=new Set(atlas.nodes.filter(n=>n.domainId!=='thinking').map(n=>n.id));
 const ROOT='mt_WcfaSfVT33';
@@ -158,4 +158,17 @@ test('#377 every original locked edge has a consistent visual depth and directio
    if(!direct){assert.equal(e.strength,'hard');assert.ok(s.width<1.75&&s.opacity<.82);}
   }
  }
+});
+
+test('V55 ordinary hover and persistent selection have distinct single-halo and direct-edge strengths',()=>{
+ const hover=starCupFocusAppearance('hover'),lock=starCupFocusAppearance('locked');
+ assert.equal(starCupFocusAppearance(null),null);assert.equal(starCupFocusAppearance('guide'),null);
+ assert.ok(lock.radiusPx>hover.radiusPx&&lock.opacity>hover.opacity&&lock.radiusPx*lock.tube>hover.radiusPx*hover.tube);
+ for(const soft of [false,true])for(const thinking of [false,true]){
+  const args={from:'A',to:'B',active:'B',soft,thinking};
+  const a=cylinderRelationPresentation({...args,preview:true}),b=cylinderRelationPresentation({...args,locked:true});
+  assert.equal(a.depth,1);assert.equal(a.direction,b.direction);assert.equal(a.stroke,b.stroke);
+  assert.ok(a.width<b.width&&a.opacity<b.opacity&&a.arrowWidth<b.arrowWidth);
+ }
+ assert.equal(cylinderRelationPresentation({from:'A',to:'B',active:'C',preview:true}),null);
 });

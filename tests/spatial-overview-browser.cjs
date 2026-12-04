@@ -27,10 +27,11 @@ async function checkDefaultStarCup(browser){
     const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)}));
     const canvas=document.querySelector('#space-canvas canvas');
     return points.find(p=>p.visible&&p.x>300&&p.x<innerWidth-170&&p.y>130&&p.y<innerHeight-165&&
-      document.elementFromPoint(p.x,p.y)===canvas&&edges.some(e=>e.strength==='hard'&&'node:'+e.topicId===p.key)&&
+      document.elementFromPoint(p.x,p.y)===canvas&&edges.some(e=>e.strength==='hard'&&'node:'+e.topicId===p.key&&edges.some(f=>f.strength==='hard'&&f.topicId===e.prerequisiteId))&&
       points.every(q=>q===p||Math.hypot(q.x-p.x,q.y-p.y)>15));
   });
-  check(!!candidate,'a real node can be reached directly on the formal canvas');
+  check(!!candidate,'a real node with a multi-hop hard prerequisite can be reached directly on the formal canvas');
+  const untouched=await page.evaluate(()=>({url:location.href,record:localStorage.getItem('math-explorer-v2')}));
   await page.mouse.move(candidate.x,candidate.y);
   await page.waitForFunction(key=>mathSpace.hoverPreview().key===key,candidate.key);
   const preview=await page.evaluate(()=>({hover:mathSpace.hoverPreview(),selection:mathSpace.snapshot().selected}));
@@ -39,9 +40,32 @@ async function checkDefaultStarCup(browser){
   const edgeKey=(a,b)=>a+'>'+b;
   const expectedDirect=direct.map(e=>edgeKey('node:'+e.prerequisiteId,'node:'+e.topicId)).sort();
   check(preview.selection===null&&JSON.stringify(preview.hover.edges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedDirect),'hover previews exactly the direct source edges without selecting');
+  const hoverCard=page.locator('#cylinder-hover-inspector'),lockCard=page.locator('#focus-card');
+  await hoverCard.waitFor({state:'visible'});
+  await page.waitForFunction(()=>mathSpace.cylinder().presentation.focusHaloStyle.state==='hover'&&mathSpace.cylinder().presentation.focusHaloStyle.visible);
+  const hoverHalo=await page.evaluate(()=>mathSpace.cylinder().presentation.focusHaloStyle);
+  const readRows=loc=>loc.locator('[data-relation-kind]').evaluateAll(rows=>rows.map(row=>({kind:row.dataset.relationKind,count:Number(row.dataset.relationCount),ids:[...row.querySelectorAll('[data-relation-id]')].map(el=>el.dataset.relationId)})));
+  const directNames=await readRows(hoverCard);
+  const unique=values=>[...new Set(values)];
+  const thinking=new Set(atlas.nodes.filter(n=>n.domainId==='thinking').map(n=>n.id));
+  const expectedRows=[
+   {kind:'before',ids:unique(direct.filter(e=>e.strength==='hard'&&e.topicId===id).map(e=>e.prerequisiteId))},
+   {kind:'after',ids:unique(direct.filter(e=>e.strength==='hard'&&e.prerequisiteId===id).map(e=>e.topicId))},
+   {kind:'thinking',ids:unique(direct.map(e=>e.topicId===id?e.prerequisiteId:e.topicId).filter(other=>thinking.has(other)!==thinking.has(id)))}
+  ].map(row=>({kind:row.kind,count:row.ids.length,ids:row.ids.slice(0,3)}));
+  check(JSON.stringify(directNames)===JSON.stringify(expectedRows),'read-only hover card displays exact source-backed direct names and totals');
+  check(await hoverCard.locator('.star-cup-observation-state').textContent()==='正在观察'&&await hoverCard.locator('button,a,[data-upstream-count]').count()===0&&await lockCard.isHidden(),'hover is explicitly passive without upstream totals or actions');
+  check(JSON.stringify(await page.evaluate(()=>({url:location.href,record:localStorage.getItem('math-explorer-v2')})))===JSON.stringify(untouched),'hover leaves URL and learning storage exactly unchanged');
+  const readEdges=()=>page.locator('.spatial-focus-links path[data-relation-depth="1"]').evaluateAll(paths=>paths.map(p=>({from:p.dataset.relationFrom,to:p.dataset.relationTo,width:Number(p.getAttribute('stroke-width')),opacity:Number(p.getAttribute('opacity'))})));
+  const hoverEdges=await readEdges();
+  check(hoverEdges.length>0,'the real hover draws at least one source direct line');
+  await page.screenshot({path:path.join(out,'star-cup-hover.png')});
   await page.mouse.move(8,8);
   await page.waitForFunction(()=>!mathSpace.hoverPreview().key);
   check((await page.evaluate(()=>mathSpace.hoverPreview())).edges.length===0,'leaving an unlocked point clears its temporary relations');
+  await hoverCard.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!mathSpace.cylinder().presentation.focusHaloStyle.visible);
+  check(await lockCard.isHidden(),'pointer exit removes the temporary card and halo');
   await page.mouse.click(candidate.x,candidate.y);
   await page.mouse.move(8,page.viewportSize().height-10);
   await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,candidate.key);
@@ -50,6 +74,18 @@ async function checkDefaultStarCup(browser){
   for(const topic of upstream)for(const edge of atlas.edges)if(edge.topicId===topic&&edge.strength==='hard')upstream.add(edge.prerequisiteId);
   const expectedLock=atlas.edges.filter(e=>direct.includes(e)||e.strength==='hard'&&upstream.has(e.prerequisiteId)&&upstream.has(e.topicId)).map(e=>edgeKey(e.prerequisiteId,e.topicId)).sort();
   check(JSON.stringify(locked.focusFilterEdges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedLock),'the lock retains all hard ancestors and direct relations after the pointer leaves');
+  check(expectedLock.length>expectedDirect.length,'the exercised source really has indirect prerequisite edges');
+  await page.waitForFunction(()=>mathSpace.cylinder().presentation.focusHaloStyle.state==='locked'&&mathSpace.cylinder().presentation.focusHaloStyle.visible);
+  const lockHalo=await page.evaluate(()=>mathSpace.cylinder().presentation.focusHaloStyle);
+  check(lockHalo.radiusPx>hoverHalo.radiusPx&&lockHalo.strokePx>hoverHalo.strokePx&&lockHalo.opacity>hoverHalo.opacity,'the actual lock halo is larger, thicker and brighter than the actual hover halo');
+  await lockCard.waitFor({state:'visible'});
+  check(await hoverCard.isHidden()&&await lockCard.getAttribute('data-focus-presentation')==='locked'&&await lockCard.locator('.focus-heading .overline').textContent()==='已选中 · 知识点','one persistent information card replaces hover');
+  check(JSON.stringify(await readRows(lockCard))===JSON.stringify(directNames)&&Number(await lockCard.locator('[data-upstream-count]').getAttribute('data-upstream-count'))===upstream.size-1,'lock retains the same direct summary and adds exact unique hard ancestors');
+  check(await lockCard.locator('.star-cup-lock-progress').isVisible()&&await lockCard.locator('[data-action="open"]:visible').count()===1&&await lockCard.locator('#cylinder-node-details > summary').isVisible(),'only the locked card shows learning status, one learning action and additional details');
+  await page.locator('.spatial-focus-links path[data-relation-depth="1"]').first().waitFor({state:'attached'});
+  const lockEdges=await readEdges();
+  check(hoverEdges.every(h=>lockEdges.some(l=>l.from===h.from&&l.to===h.to&&l.width>h.width&&l.opacity>h.opacity)),'same rendered direct edges strengthen on lock without changing source endpoints');
+  const originalRecord=await page.evaluate(()=>JSON.parse(localStorage.getItem('math-explorer-v2')||'{}').lessons||{});
   check(JSON.stringify(locked.positions)===JSON.stringify(initial.positions),'hover and lock preserve every world coordinate');
   for(const name of ['position','target']){
     const distance=Math.hypot(...locked[name].map((v,i)=>v-initial[name][i]));
@@ -57,8 +93,47 @@ async function checkDefaultStarCup(browser){
   }
   check(locked.cameraZoom===initial.cameraZoom,'hover and lock preserve camera zoom');
   await page.screenshot({path:path.join(out,'star-cup-locked.png')});
+  const alternate=await page.evaluate(original=>{
+   const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)}));
+   const canvas=document.querySelector('#space-canvas canvas');
+   return points.find(p=>p.key!==original&&p.visible&&p.x>320&&p.x<innerWidth-385&&p.y>145&&p.y<innerHeight-180&&document.elementFromPoint(p.x,p.y)===canvas&&points.every(q=>q===p||Math.hypot(q.x-p.x,q.y-p.y)>15));
+  },candidate.key);
+  check(!!alternate,'another real unobstructed node is available while locked');
+  await page.mouse.move(alternate.x,alternate.y);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  check(await page.evaluate(({a,b})=>mathSpace.snapshot().selected===a&&mathSpace.snapshot().cylinderLocked&&!mathSpace.hoverPreview().key&&!document.querySelector('.space-label[data-key="'+b+'"]')?.classList.contains('hovered'),{a:candidate.key,b:alternate.key}),'pointer over another point cannot replace lock or leak a transient label');
+  check(await hoverCard.isHidden(),'locked selection does not open a competing preview card');
+  await page.mouse.click(alternate.x,alternate.y);
+  await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,alternate.key);
+  check(await lockCard.getAttribute('data-current-key')===alternate.key,'click switches to the new lock rather than just hovering');
+  await page.mouse.click(alternate.x,alternate.y);
+  await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  check(await lockCard.isHidden(),'a second click on the same point cancels the lock');
+  await page.mouse.click(candidate.x,candidate.y);
+  await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,candidate.key);
+  const blank=await page.evaluate(()=>{
+   const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>mathSpace.project(o.key)).filter(p=>p.visible);
+   const canvas=document.querySelector('#space-canvas canvas');
+   for(let y=145;y<innerHeight-180;y+=40)for(let x=330;x<innerWidth-385;x+=40)
+     if(document.elementFromPoint(x,y)===canvas&&points.every(p=>Math.hypot(p.x-x,p.y-y)>25))return{x,y};
+   return null;
+  });
+  check(!!blank,'a true empty canvas area is available');
+  await page.mouse.click(blank.x,blank.y);
+  await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  check(await lockCard.isHidden(),'clicking empty canvas cancels the lock');
+  // Also test the real zero-upstream knowledge shown in the user screenshot.
+  const root='node:mt_WcfaSfVT33';
+  await page.locator('[data-action="search"]').click();
+  await page.locator('#search-input').fill(root.slice(5));
+  await page.locator('#search-results [data-key="'+root+'"]').click();
+  await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,root);
+  check(Number(await lockCard.locator('[data-upstream-count]').getAttribute('data-upstream-count'))===0,'the screenshot knowledge genuinely reports zero hard ancestors');
+  await page.screenshot({path:path.join(out,'star-cup-root-lock.png')});
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  check(await lockCard.isHidden(),'Escape cancels selection without an extra state');
+  check(JSON.stringify(await page.evaluate(()=>JSON.parse(localStorage.getItem('math-explorer-v2')||'{}').lessons||{}))===JSON.stringify(originalRecord),'exploring and switching locks creates no lesson attempts or work');
   await page.mouse.click(candidate.x,candidate.y);
   await page.locator('#focus-card [data-action="open"]:visible').first().click();
   const frame=page.frameLocator('#journey-frame');
