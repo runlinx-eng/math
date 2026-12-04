@@ -4,6 +4,30 @@ import {buildCylinderLayout,cylinderDomainRadiusBounds} from './spatial-cylinder
 import {STAR_CUP_VERSION} from './spatial-model.js';
 export {CYLINDER_VIEW_KEY} from './spatial-model.js';
 export const CYLINDER_VERSION=54;
+// Experimental structural layer, not an ID, age, difficulty, or compulsory course order.
+export function buildHardKnowledgeLevels(atlas){
+  const ids=atlas.nodes.map(n=>n.id),levels=new Map(ids.map(id=>[id,1]));
+  if(levels.size!==ids.length)throw Error('duplicate knowledge ID');
+  const indegree=new Map(ids.map(id=>[id,0])),outgoing=new Map(ids.map(id=>[id,[]]));
+  for(const edge of atlas.edges){
+    if(edge.strength!=='hard')continue;
+    if(!levels.has(edge.prerequisiteId)||!levels.has(edge.topicId))throw Error('unknown hard edge endpoint');
+    outgoing.get(edge.prerequisiteId).push(edge.topicId);
+    indegree.set(edge.topicId,indegree.get(edge.topicId)+1);
+  }
+  const queue=ids.filter(id=>indegree.get(id)===0);
+  for(let i=0;i<queue.length;i++){
+    const id=queue[i];
+    for(const next of outgoing.get(id)){
+      levels.set(next,Math.max(levels.get(next),levels.get(id)+1));
+      indegree.set(next,indegree.get(next)-1);
+      if(indegree.get(next)===0)queue.push(next);
+    }
+  }
+  if(queue.length!==ids.length)throw Error('cyclic hard knowledge graph');
+  return levels;
+}
+
 const PALETTE={numbers:'#4e8cff',space:'#5ecbff',measure:'#f26d85',patterns:'#a78bfa',data:'#f5c451'};
 export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION){
  const space=buildRelationshipSpace(atlas),layout=buildCylinderLayout(atlas,grade,version);

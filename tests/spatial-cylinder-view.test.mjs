@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildCylinderSpace,CYLINDER_VERSION,CYLINDER_VIEW_KEY} from '../dist/spatial-cylinder-view.js';
+import {buildCylinderSpace,buildHardKnowledgeLevels,CYLINDER_VERSION,CYLINDER_VIEW_KEY} from '../dist/spatial-cylinder-view.js';
 import {buildRelationshipSpace,RELATIONSHIP_VERSION} from '../dist/spatial-relationship.js';
 import {restoreNetworkCoordinates} from '../dist/spatial-global.js';
 import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView} from '../dist/spatial-model.js';
@@ -118,4 +118,18 @@ test('Mac stage 04: optional stage caption yields to real labels and overlays',(
  const edge=placeCylinderReferenceCaption({x:990,y:500,visible:true},1000,1200,w);
  assert.ok(edge.x>=12&&edge.x+edge.w<=988);
  assert.deepEqual(a,{x:600,y:400,visible:true});
+});
+
+// This candidate is isolated from all existing view/record contracts.
+test('numbering preview uses only hard dependencies, with deterministic parallel levels',()=>{
+  const source=JSON.stringify(atlas),levels=buildHardKnowledgeLevels(atlas);
+  assert.equal(levels.size,587);assert.equal(Math.max(...levels.values()),26);
+  assert.equal([...levels.values()].filter(v=>v===1).length,37);
+  for(const edge of atlas.edges.filter(e=>e.strength==='hard'))assert.ok(levels.get(edge.topicId)>levels.get(edge.prerequisiteId));
+  for(const [id,level] of [['mt_WcfaSfVT33',1],['mt_dmNvjroCPT',2],['mt_OvyoRo47K-',3],['mt_zuKAX6lcYR',3],['mt_PgsHGYJMH-',4],['mt_yJmvUCCym7',5]])assert.equal(levels.get(id),level);
+  const shuffled=buildHardKnowledgeLevels({...atlas,nodes:[...atlas.nodes].reverse(),edges:[...atlas.edges].reverse()});
+  assert.ok([...levels].every(([id,level])=>shuffled.get(id)===level));
+  const hardOnly=buildHardKnowledgeLevels({...atlas,edges:atlas.edges.filter(e=>e.strength==='hard')});
+  assert.ok([...levels].every(([id,level])=>hardOnly.get(id)===level));
+  assert.equal(JSON.stringify(atlas),source);
 });

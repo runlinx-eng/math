@@ -5,6 +5,36 @@ const out=process.env.MATH_OVERVIEW_OUTPUT||path.resolve(__dirname,'../verificat
 const base=process.env.MATH_OVERVIEW_BASE||'http://127.0.0.1:43827/';
 const checks=[],errors=[],check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
 
+
+// Dedicated candidate acceptance: opt in only by query on a fresh origin.
+async function checkKnowledgeNumbering(browser){
+  const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  try{
+    const url=new URL(base);url.searchParams.set('layout','55');url.hash='#atlas';
+    await page.goto(url.href);
+    await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+    const positions=await page.evaluate(()=>JSON.stringify(mathSpace.snapshot().positions));
+    check(await page.locator('body[data-numbering-preview]').count()===0,'numbering is not a default V55 feature');
+    url.searchParams.set('numbering','1');url.hash='#space/node/mt_WcfaSfVT33';
+    await page.goto(url.href);
+    await page.waitForFunction(()=>window.mathSpace?.snapshot().selected==='node:mt_WcfaSfVT33'&&document.querySelector('#space-app.ready'));
+    check(await page.locator('body[data-numbering-preview="true"]').count()===1,'numbering is explicit opt-in');
+    check(await page.locator('#focus-card h2').textContent().then(t=>t.startsWith('01 · ')),'real selected root has structural level 01');
+    check(await page.locator('#focus-card [data-relation-id="mt_dmNvjroCPT"]').textContent().then(t=>t.startsWith('02 · ')),'real next node has structural level 02');
+    check(await page.evaluate(()=>JSON.stringify(mathSpace.snapshot().positions))===positions,'numbering leaves all 3D positions unchanged');
+    await page.screenshot({path:path.join(out,'numbering-root.png')});
+    await page.locator('[data-action="deselect"]:visible').first().click();
+    await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+    check(await page.locator('#focus-card').isHidden(),'numbering retains normal deselection');
+    url.searchParams.delete('numbering');url.hash='#space/node/mt_WcfaSfVT33';
+    await page.goto(url.href);
+    await page.waitForFunction(()=>window.mathSpace?.snapshot().selected==='node:mt_WcfaSfVT33'&&document.querySelector('#space-app.ready'));
+    check(await page.locator('#focus-card h2').textContent().then(t=>!t.startsWith('01 · ')),'ordinary view keeps original labels');
+  }finally{await context.close();}
+}
+
 async function checkDefaultStarCup(browser){
  const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const page=await context.newPage();
@@ -353,6 +383,7 @@ async function checkLegacyWorkspaceMigration(browser){
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
   await checkDefaultStarCup(browser);
+  await checkKnowledgeNumbering(browser);
   await checkStarCupGuide(browser);
   await checkLegacyWorkspaceMigration(browser);
   await page.goto(base+'?world=network&layout=53#atlas');

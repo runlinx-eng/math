@@ -965,7 +965,10 @@ export class SpatialScene {
     }).filter(Boolean):[];
     for(const c of candidates){const {object:o,el,p}=c,limit=this.relationshipMap&&hoverObject?.kind==='node'?12:this.relationshipMap&&selected?.kind==='pack'?(scale>5.6?16:10):this.relationshipMap&&selected?.kind==='theme'?12:this.relationshipMap&&(this.localRelationshipFocus||this.traceResult)?12:this.global||this.networkView==='relations'?587:22;if(o.kind==='node'&&nodes>=(this.gradeStageId!=='all'&&!selected?14:limit)&&!c.isSelected&&o.key!==this.hovered&&o.key!==this.previewKey)continue;
       const landmark=this.structuralOverview&&o.kind==='node'?this.overviewStructure.landmarks.find(a=>a.id===o.id&&(this.structureMode==='all'||this.structureMode===a.role)):null;
-      const wantedTitle=landmark?`${landmark.text} · ${el.dataset.baseTitle}`:el.dataset.baseTitle;
+      // Prefix only existing visible node labels; do not expose extra labels or change coordinates.
+      const level=!this.guideFocus&&o.kind==='node'&&this.space.experimentalKnowledgeLevels?.get(o.id);
+      const mapTitle=level?String(level).padStart(2,'0')+' · '+el.dataset.baseTitle:el.dataset.baseTitle;
+      const wantedTitle=landmark?`${landmark.text} · ${mapTitle}`:mapTitle;
       const titleSpan=el.querySelector('span');if(titleSpan&&titleSpan.textContent!==wantedTitle)titleSpan.textContent=wantedTitle;
       el.classList.toggle('structure-landmark',!!landmark);
       for(const role of OVERVIEW_ROLES)el.classList.toggle('structure-'+role,landmark?.role===role);
