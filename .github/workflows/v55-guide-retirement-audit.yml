@@ -427,6 +427,7 @@ jobs:
           if-no-files-found: error
 
   layout-pair-probe:
+    if: github.event_name == 'workflow_dispatch'
     # Isolated performance experiment: preserve exact numerical layout and pair order.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -667,5 +668,43 @@ jobs:
         with:
           name: v55-layout-pair-probe
           path: verification/v55-layout-pair-probe/
+          retention-days: 7
+          if-no-files-found: error
+
+  layout-release-sync-dry-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: 1cd207b0cd94d6cf12577769a4a02ea20da115d1
+          persist-credentials: false
+      - name: Official release sync in isolated candidate checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 1cd207b0cd94d6cf12577769a4a02ea20da115d1
+          test "$(git hash-object dist/spatial-cylinder.js)" = c187449ed08c5622bf7dc718e8ddccb14f59c897
+          mkdir -p verification/v55-layout-release-sync
+          node scripts/ci-release-sync.mjs sync --release math-explorer-star-cup-layout-fast-20261205 | tee verification/v55-layout-release-sync/sync.json
+          node scripts/ci-release-sync.mjs check | tee verification/v55-layout-release-sync/check.json
+          git diff --check
+          git diff --name-status | tee verification/v55-layout-release-sync/changed-files.txt
+          git diff --no-ext-diff --unified=0 > verification/v55-layout-release-sync/release-sync.patch
+          cat verification/v55-layout-release-sync/release-sync.patch
+          node --test tests/ci-release-sync.test.mjs
+      - name: Identify release assertions and source pins for review
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p verification/v55-layout-release-sync
+          git grep -n -I -E 'math-explorer-star-cup-straight-edges-20261205|4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd' -- tests ci scripts .github > verification/v55-layout-release-sync/old-release-pins.txt || test "$?" = 1
+          cat verification/v55-layout-release-sync/old-release-pins.txt
+      - name: Retain exact dry-run patch and review inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-layout-release-sync-dry-run
+          path: verification/v55-layout-release-sync/
           retention-days: 7
           if-no-files-found: error
