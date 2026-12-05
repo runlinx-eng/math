@@ -79,3 +79,178 @@ jobs:
           path: verification/v55-guide-release-sync/
           retention-days: 3
           if-no-files-found: error
+
+  lazy-detail-probe:
+    # Isolated measurement only. No write access, release or product commit.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MATH_V55_BASELINE_SHA: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+      MATH_V55_CANDIDATE_SHA: '3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f+diagnostic-lazy-details'
+      MATH_V55_ROUNDS: '5'
+      MATH_V55_SW_ROUNDS: '3'
+      MATH_V55_BASELINE_OUTPUT: verification/v55-lazy-details
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit exact imports and build a temporary variant
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MATH_V55_BASELINE_SHA"
+          mkdir -p verification/v55-lazy-details
+          git worktree add --detach /tmp/v55-before "$MATH_V55_BASELINE_SHA"
+          git grep -n -I -E 'concept-explanations\.js|spatial-reasons\.js|learning/(catalog|tasks)\.js|phase4/async-batches\.js' -- dist ':!dist/sw.js' > verification/v55-lazy-details/import-references.txt
+          cut -d: -f1 verification/v55-lazy-details/import-references.txt | sort -u
+          python3 - <<'PY'
+          from pathlib import Path
+          
+          p = Path("dist/space.js")
+          s = p.read_text(encoding="utf-8")
+          def replace(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b,1)
+          
+          replace("import {conceptHelpFor} from './concept-explanations.js';\nimport {relationExplanation} from './spatial-reasons.js';", """// Temporary #508 laboratory variant: never publish this probe.
+          let knowledgeDetails=null,knowledgeDetailsPending=null,knowledgeDetailsError=null;
+          function requestKnowledgeDetails(){
+           if(knowledgeDetails||knowledgeDetailsPending||knowledgeDetailsError)return;
+           knowledgeDetailsPending=Promise.all([import('./concept-explanations.js'),import('./spatial-reasons.js')]).then(([concept,relations])=>{
+            knowledgeDetails={conceptHelpFor:concept.conceptHelpFor,relationExplanation:relations.relationExplanation};
+            renderFocus();
+           }).catch(error=>{
+            knowledgeDetailsError=String(error);
+            console.error('Diagnostic knowledge details failed: '+knowledgeDetailsError);
+            renderFocus();
+           }).finally(()=>{knowledgeDetailsPending=null;});
+          }
+          const knowledgeDetailsStatus=()=>knowledgeDetailsError?'知识说明暂时无法读取。':'正在读取知识说明…';
+          const conceptHelpFor=id=>knowledgeDetails?.conceptHelpFor(id)||null;
+          const relationExplanation=edge=>knowledgeDetails?knowledgeDetails.relationExplanation(edge):{text:null,reviewed:false};""")
+          replace("  const c=conceptHelpFor(id);\n  if(!c)return '';","  if(!knowledgeDetails)return '<p class=\"quiet\" data-detail-probe-status>'+esc(knowledgeDetailsStatus())+'</p>';\n  const c=conceptHelpFor(id);\n  if(!c)return '';")
+          replace("why.reviewed?esc(why.text):'中文理由正在核对，可先看来源原文。'","why.reviewed?esc(why.text):knowledgeDetails?'中文理由正在核对，可先看来源原文。':esc(knowledgeDetailsStatus())")
+          replace("why.reviewed?esc(why.text):'来源中列出了这条联系，理由正在核对。'","why.reviewed?esc(why.text):knowledgeDetails?'来源中列出了这条联系，理由正在核对。':esc(knowledgeDetailsStatus())")
+          replace("  const lockedStarCup=scene.networkVersion===STAR_CUP_VERSION","  if(worldLayout==='network'&&o.kind==='node')requestKnowledgeDetails();\n  const lockedStarCup=scene.networkVersion===STAR_CUP_VERSION")
+          p.write_text(s,encoding="utf-8")
+          PY
+          node --check dist/space.js
+          git diff -- dist > verification/v55-lazy-details/diagnostic-only.patch
+          test "$(git diff --name-only -- dist)" = dist/space.js
+          git diff --stat -- dist
+          cat > v55-detail-probe.cjs <<'JS'
+          // Diagnostic-only browser comparison, with actual selected concept and reason DOM.
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const {chromium}=require('playwright');
+          const {newDesktopContext}=require('./tests/helpers/standard-desktop-viewport.cjs');
+          const hosts=[['baseline','http://127.0.0.1:43828/'],['candidate','http://127.0.0.1:43827/']];
+          const nodeIds=['mt_Ep7TDFuYUa','mt_WcfaSfVT33','mt_FP-mjXaq3B'];
+          const dataFiles=['/concept-explanations.js','/spatial-reasons.js'];
+          const rows=[];
+          const readDetails=page=>page.evaluate(()=>{
+           const card=document.querySelector('#focus-card');
+           return {title:card.querySelector('h2')?.textContent,concept:card.querySelector('.concept-help')?.textContent,relations:[...card.querySelectorAll('.relation-reason')].map(e=>e.textContent),recommendation:card.querySelector('.next-idea')?.textContent};
+          });
+          async function select(page,id){
+           await page.locator('[data-action="search"]').click();
+           await page.locator('#search-input').fill(id);
+           await page.locator('#search-results [data-key="node:'+id+'"]').click();
+           await page.waitForFunction(id=>mathSpace.snapshot().selected==='node:'+id,id);
+           await page.locator('#focus-card h2').waitFor({state:'visible'});
+           const details=page.locator('#cylinder-node-details');
+           if(!await details.evaluate(el=>el.open))await details.locator(':scope > summary').click();
+           await page.locator('#focus-card .concept-help').waitFor({state:'visible'});
+           await page.waitForFunction(()=>!document.querySelector('#focus-card [data-detail-probe-status]'));
+          }
+          (async()=>{
+           const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+           try{
+            for(let round=1;round<=3;round++){
+             const results={};
+             for(const [version,url] of round%2?hosts:[...hosts].reverse()){
+              const context=await newDesktopContext(browser,{serviceWorkers:'block',reducedMotion:'reduce'});
+              const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              try{
+               await page.goto(url+'#space');
+               await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&document.querySelector('#space-app.ready'));
+               const cold=await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname));
+               assert.equal(dataFiles.filter(p=>cold.includes(p)).length,version==='baseline'?2:0,'first overview must not request knowledge-detail modules in the diagnostic variant');
+               const snapshots=[];
+               for(const id of nodeIds){
+                const start=await page.evaluate(()=>performance.now());
+                await select(page,id);
+                const time=await page.evaluate(()=>performance.now())-start;
+                const data=await readDetails(page);
+                assert.ok(data.concept&&data.relations.length,'full reviewed concept and real reasons remain present');
+                assert.ok(!JSON.stringify(data).includes('正在读取知识说明'));
+                rows.push({round,version,id,selectionAndDetailsMs:time});
+                snapshots.push({id,data});
+               }
+               const loaded=await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname));
+               for(const file of dataFiles)assert.ok(loaded.includes(file),'detail module must be loaded on demand: '+file);
+               assert.deepEqual(errors,[]);
+               results[version]=snapshots;
+              }finally{await context.close();}
+             }
+             assert.deepEqual(results.candidate,results.baseline,'all selected concepts, reviewed reasons and recommendations equal the unmodified candidate');
+            }
+            // Actual offline cache, without altering its FILES list. Load first detail while disconnected.
+            const context=await newDesktopContext(browser,{serviceWorkers:'allow',reducedMotion:'reduce'});
+            try{
+             const page=await context.newPage();
+             await page.goto(hosts[1][1]+'#space');
+             await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&document.querySelector('#space-app.ready'));
+             await page.waitForFunction(async()=>{
+              const reg=await navigator.serviceWorker.getRegistration(),worker=navigator.serviceWorker.controller;
+              if(!worker||reg?.active!==worker||reg.waiting||reg.installing)return false;
+              return await new Promise(resolve=>{
+               const c=new MessageChannel(),timer=setTimeout(()=>{c.port1.close();resolve(false);},1500);
+               c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();resolve(e.data?.complete===true&&e.data.cached===e.data.total&&e.data.total>0);};
+               worker.postMessage({type:'math-explorer:cache-status'},[c.port2]);
+              });
+             },null,{timeout:120000});
+             await context.setOffline(true);
+             await select(page,nodeIds[0]);
+             assert.ok((await readDetails(page)).concept);
+             console.log('V55_LAZY_DETAILS_OFFLINE_OK');
+            }finally{await context.close();}
+            fs.writeFileSync('verification/v55-lazy-details/detail-latency.json',JSON.stringify(rows,null,2));
+            console.log('V55_LAZY_DETAILS_PROBE_OK '+JSON.stringify(rows));
+           }finally{await browser.close();}
+          })().catch(error=>{console.error(error);process.exitCode=1;});
+          JS
+          node --check v55-detail-probe.cjs
+      - name: Install pinned Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Compare exact unmodified candidate and diagnostic variant
+        run: |
+          set -euo pipefail
+          python3 -m http.server 43828 --bind 127.0.0.1 --directory /tmp/v55-before/dist >/tmp/v55-before.log 2>&1 &
+          before_pid=$!
+          python3 -m http.server 43827 --bind 127.0.0.1 --directory dist >/tmp/v55-after.log 2>&1 &
+          after_pid=$!
+          trap 'kill "$before_pid" "$after_pid" 2>/dev/null || true' EXIT
+          for port in 43827 43828; do
+            ready=false
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then ready=true; break; fi
+              sleep 1
+            done
+            test "$ready" = true
+          done
+          node scripts/benchmark-v55-startup.cjs
+          node v55-detail-probe.cjs
+      - name: Keep exact diagnostic patch and raw measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-lazy-details-diagnostic
+          path: verification/v55-lazy-details/
+          retention-days: 7
+          if-no-files-found: error
