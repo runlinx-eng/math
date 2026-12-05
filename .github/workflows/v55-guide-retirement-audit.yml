@@ -1,0 +1,44 @@
+name: V55 guide retirement dependency audit (diagnostic)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/v55-guide-retirement-audit.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v55-guide-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: d6838c311af3a8c53c46725307ac6962d8b9f615
+      - name: Inventory exact baseline dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d6838c311af3a8c53c46725307ac6962d8b9f615
+          mkdir -p verification/v55-guide-audit
+          pattern='guide-start|guideStep|GUIDE_ID|GUIDE_STEP_COUNT|guideVisible|guideSuspended|guideFocus|starCupGuide|buildStructureGuide|linkedSuggestions|guide-cue|guide-panel|guide-mode|guide-entry|structure-v1|daily\.guide|guideWalkSeen|guideObserved|placeGuideCue|guideNextTargets|guideStepReady|recordGuide|activateGuide|leaveGuide'
+          git grep -l -I -E "$pattern" -- dist tests scripts docs ci .github > verification/v55-guide-audit/matched-files.txt
+          git grep -n -I -E "$pattern" -- dist tests scripts docs ci .github > verification/v55-guide-audit/references.txt
+          git grep -l -I -E 'spatial-guide\.js|guideStep|structure-v1' -- dist tests scripts ci .github > verification/v55-guide-audit/storage-and-import-references.txt
+          git ls-files dist tests scripts ci docs .github > verification/v55-guide-audit/tracked-files.txt
+          git rev-parse HEAD > verification/v55-guide-audit/base-sha.txt
+          wc -l verification/v55-guide-audit/*.txt
+          cat verification/v55-guide-audit/matched-files.txt
+          # A source snapshot for the isolated reviewer. Only tracked application
+          # and test sources, no Git history, runtime state or browser records.
+          git archive --format=tar.gz HEAD dist tests scripts ci docs .github > verification/v55-guide-audit/source.tar.gz
+      - name: Retain source-bound audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-guide-dependency-audit
+          path: verification/v55-guide-audit/
+          retention-days: 3
+          if-no-files-found: error
