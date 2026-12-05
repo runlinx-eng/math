@@ -4,6 +4,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
+const {newDesktopContext}=require('./helpers/standard-desktop-viewport.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade');
 const previous='c5de87385042553f26e837b7f4659288e0579525';
 const checkout=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
@@ -41,7 +42,10 @@ async function ready(page,name,exactURL=false){
  let server,ctx,page,oldAdded=false,servingNew=false,offline=false,base,oldRelease,newRelease;
  const observe=p=>{p.on('pageerror',e=>errors.push(String(e)));return p;};
  const launch=async(disconnected=false)=>{
-   const c=await chromium.launchPersistentContext(profile,{headless:true,serviceWorkers:'allow',offline:disconnected,viewport:{width:1440,height:900},reducedMotion:'reduce',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.MATH_CHROMIUM_EXECUTABLE?{executablePath:process.env.MATH_CHROMIUM_EXECUTABLE}:{})});
+   // Apply the standard viewport factory to the persistent-profile launcher.
+   // The adapter changes only context creation, never profile persistence.
+   const persistentBrowser={newContext:options=>chromium.launchPersistentContext(profile,options)};
+   const c=await newDesktopContext(persistentBrowser,{headless:true,serviceWorkers:'allow',offline:disconnected,reducedMotion:'reduce',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.MATH_CHROMIUM_EXECUTABLE?{executablePath:process.env.MATH_CHROMIUM_EXECUTABLE}:{})});
    await c.addInitScript(()=>{window.__v55BeforeApp=localStorage.getItem('math-explorer-v2')});
    return c;
  };

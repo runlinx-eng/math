@@ -61,3 +61,7 @@
 #505 默认导航候选 `bee3b5a5b368dc85b38b65c7e28c6dfbc52138cc` 的四项 CI 通过，真实 Chromium 定向153项通过、0错误。新 release `math-explorer-star-cup-relative-navigation-20261205`，五处发布标识同步，入口 SHA256 `8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee`。本次批量读取所有56份历史 fixture 触及远程工具调用上限，故采用仓库既有精确历史指纹映射方式，保留 fixture 原始字节；仅把两个原本已认可的 learn.js 历史指纹映射到新的精确入口指纹。已独立计算并核对原 SHA256 和新 SHA256、验证五处身份与非版本字节不变；不声称已运行完整原生 release-sync，真实 CI 的 checkRelease 仍必须复核全部 fixture。数学模型、判题、源关系、学习记录格式及正式主线未改。
 
 新增 `tests/v55-relative-release-upgrade-browser.cjs`：从真实正式 V55 `c5de87385042553f26e837b7f4659288e0579525` 启动，在真实原生任务生成答题记录；同源服务改为候选，不清缓存或记录、不注入 worker；普通 URL 验证新版信息卡、完整激活新离线版本、旧记录字节一致、关闭完整持久浏览器后离线重开、原答题历史与继续保存。现有 P10 三轮历史升级和独立重试等自动检查保持原样。本专项已做语法预检，实际浏览器及所有 release/离线回归待 GitHub 执行。正式候选仍是 draft，不合并、不部署，#503 冻结，#502/#504 保持归档。
+
+## 2026-12-05｜发布升级实测通过、统一视口规范修正
+
+候选 `9afa2eb55073dfe0c84d6b97a96ebd362b770605` 的 [Required 工作流](https://github.com/runlinx-eng/math/actions/runs/47480713796) 已结束：八项真实 Chromium 定向 job 全部成功；六项其他工作流成功。新增 [原正式 V55 同源升级专项](https://github.com/runlinx-eng/math/actions/runs/47480713796/job/145550896710) 实测17/17通过、0运行时错误；[P10 历史升级三轮与独立重试](https://github.com/runlinx-eng/math/actions/runs/47480713796/job/145550896625) 三轮各53/53通过、独立重试19/19通过；地图153/153通过，学习连续性、离线及其他定向回归均成功。唯一直接失败的静态步骤是新测试入口违反 #239 统一1920×1080视口规范，Required 汇总因此失败。修正仅在新增专项中调用原 `newDesktopContext` 统一工厂，用持久 profile 启动适配器保留原持久 Chromium 语义；不修改规范、产品源码、发布身份或既有17条断言。已对修改前后运行原视口检查函数并复核工厂传参，修正后 CI 必须重新验收，包括此前因静态提前退出而未能完整执行的 release-sync/Node 检查。未合并、未部署；真实学生备份未用于自动测试，最终本机体验仍待完成。
