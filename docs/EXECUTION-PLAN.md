@@ -1,6 +1,6 @@
 # 当前项目状态（2026-12-04）
 
-> 2026-12-05 专项补充：[#508 V55 减负与启动性能优化](https://github.com/runlinx-eng/math/issues/508) / [#511](https://github.com/runlinx-eng/math/pull/511) 为独立未合并候选。五步导览及其专属旧记录迁移已实现，原学习/数学/版本入口保留；普通地图、重复导入、问题恢复已有定向 Chromium 回执。仍需最新 HEAD 完整门禁、真实旧发布升级/离线、release 同步、同基准性能 A/B 和 Mac 验收，再按高风险迁移授权决定合并。历史覆盖、既有证据及其他任务不改。
+> 2026-12-05 专项结案：[#508 V55 减负与启动性能优化](https://github.com/runlinx-eng/math/issues/508) 的 [#511](https://github.com/runlinx-eng/math/pull/511) 已获用户实机验收并合入正式产品 `d97de3144ea720bcf7a1ad56e3c8e33e482435cf`，主线独立 Required 与 P9 fallback 通过。五步导览及专属旧记录迁移、布局等价提速、关联标签样式保留、真实旧发布升级及离线检查完成；不扩大为全量资源删除或无明确收益的按需加载。历史版本取舍仍归 #495，不自动部署。
 
 正式产品基线：`main@303dfe1b10e0acdb8a3fa16abc696bfd8b801738`。数学产品本阶段工程收尾完成，转入正常维护。V55 星杯正式地图由 #494 合入，2026-12-04 用户明确确认体验验收通过，#493 已结案；[#497](https://github.com/runlinx-eng/math/pull/497#issuecomment-7395011796) 的暂停现场、课程切换、旧版返回和离线升级修复已合并，正式 main 独立 Required/P9 fallback 通过，工程结案；历史版本整理见 [#495 只读审计与决策依据](https://github.com/runlinx-eng/math/issues/495#issuecomment-7395011188)，保留共享依赖，未授权删除。 #18/#23/#30/#34/#70 已归档，不恢复旧学习系统或重复全面验收；#377 接管长期视觉维护。后续主要为 Issue #378（真实数学/交互缺陷）与 Issue #490（本地 AI 助教能力验证，可靠性未验证通过，不提前接入）。独立教研、离线和安装交付按专项边界保留。最新治理快照、12 个开放 Issue、已有验收证据和分支清理边界见 [PROJECT-STATUS.md](PROJECT-STATUS.md)。
 
