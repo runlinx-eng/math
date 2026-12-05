@@ -2,7 +2,9 @@ name: V55 startup baseline and lightweight comparison
 on:
   pull_request:
     paths:
-      - tests/v55-startup-baseline-browser.cjs
+      - scripts/benchmark-v55-startup.cjs
+      - tests/helpers/standard-desktop-viewport.cjs
+      - ci/desktop-browser-viewport.json
       - .github/workflows/v55-startup-baseline.yml
   workflow_dispatch:
 permissions:
@@ -51,8 +53,8 @@ jobs:
             done
             test "$ready" = true
           done
-          node --check tests/v55-startup-baseline-browser.cjs
-          node tests/v55-startup-baseline-browser.cjs
+          node --check scripts/benchmark-v55-startup.cjs
+          node scripts/benchmark-v55-startup.cjs
       - name: Upload raw measurements and failures
         if: always()
         uses: actions/upload-artifact@v4
