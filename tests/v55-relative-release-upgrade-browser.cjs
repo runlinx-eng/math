@@ -1,4 +1,4 @@
-// Test both prior official V55 releases -> current straight-edge release, same HTTP origin and
+// Test three prior official V55 releases -> current layout-fast release, same HTTP origin and
 // real persistent Chromium profile. No fake learner backup, cache bypass,
 // forced unregister, worker injection or manual deletion of Cache Storage.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
@@ -7,14 +7,14 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext}=require('./helpers/standard-desktop-viewport.cjs');
 const baseline=process.env.MATH_V55_UPGRADE_BASELINE;
 if(!baseline){
- for(const name of ['guide-lock','relative']){
+ for(const name of ['guide-lock','relative','straight']){
    execFileSync(process.execPath,[__filename],{env:{...process.env,MATH_V55_UPGRADE_BASELINE:name},stdio:'inherit'});
  }
  process.exit(0);
 }
-assert.ok(['guide-lock','relative'].includes(baseline),'known exact previous release');
-const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade',baseline==='guide-lock'?'guide-lock':'');
-const previous=baseline==='guide-lock'?'c5de87385042553f26e837b7f4659288e0579525':'45bf738c25abe874eb35b242859ef0b5c4f76ce8';
+assert.ok(['guide-lock','relative','straight'].includes(baseline),'known exact previous release');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade',baseline==='relative'?'':baseline);
+const previous=({ 'guide-lock':'c5de87385042553f26e837b7f4659288e0579525',relative:'45bf738c25abe874eb35b242859ef0b5c4f76ce8',straight:'d6838c311af3a8c53c46725307ac6962d8b9f615' })[baseline];
 const checkout=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const releaseOf=dir=>fs.readFileSync(path.join(dir,'dist/sw.js'),'utf8').match(/^const CACHE\s*=\s*'([^']+)'/m)?.[1];
 const read=page=>page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
@@ -78,8 +78,8 @@ async function ready(page,name,exactURL=false){
  try{
    execFileSync('git',['worktree','add','--detach',oldDir,previous],{cwd:root,stdio:'pipe'});oldAdded=true;
    oldRelease=releaseOf(oldDir);newRelease=releaseOf(root);
-   const expectedOld=baseline==='guide-lock'?'math-explorer-star-cup-guide-lock-20261204':'math-explorer-star-cup-relative-navigation-20261205';
-   check(oldRelease===expectedOld&&newRelease==='math-explorer-star-cup-straight-edges-20261205','actual previous V55 and new release have distinct exact identities');
+   const expectedOld=({'guide-lock':'math-explorer-star-cup-guide-lock-20261204',relative:'math-explorer-star-cup-relative-navigation-20261205',straight:'math-explorer-star-cup-straight-edges-20261205'})[baseline];
+   check(oldRelease===expectedOld&&newRelease==='math-explorer-star-cup-layout-fast-20261205','actual previous V55 and new release have distinct exact identities');
    server=http.createServer((req,res)=>{
      if(offline){req.socket.destroy();return;}
      let rel;try{rel=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname).replace(/^\/+/, '')||'index.html';}catch{res.writeHead(400);return res.end()}
@@ -97,7 +97,7 @@ async function ready(page,name,exactURL=false){
    }else{
      await page.waitForFunction(()=>window.mathSpace?.relativeNavigation?.()?.selection?.id==='mt_CDa5AVakLE',null,{timeout:45000});
      check(await page.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','previous relative-navigation release retains its approved card');
-     await assertRelationGeometry(page,'Q','previous official release actually renders curved source paths');
+     await assertRelationGeometry(page,baseline==='straight'?'L':'Q',baseline==='straight'?'previous official release renders straight source paths':'previous official release actually renders curved source paths');
    }
    await page.goto(base+'learn.html#share');await waitLesson(page);
    await page.locator('#actions [data-do="check"]').click();
@@ -105,6 +105,8 @@ async function ready(page,name,exactURL=false){
    check(JSON.parse(saved).lessons.share.cases[0].attempts.length===1,'old release records a genuine native answer attempt');
    await page.goto(mapUrl());await waitMap(page);await ready(page,oldRelease,true);
    const before=await read(page);
+   const positions=p=>p.evaluate(()=>window.mathSpace.snapshot().positions);
+   const previousPositions=baseline==='straight'?await positions(page):null;
    check(JSON.stringify(JSON.parse(before).lessons.share)===JSON.stringify(JSON.parse(saved).lessons.share),'return to old map retains the answer attempt');
    // Same origin, same browser profile, only actual server revision changes.
    servingNew=true;
@@ -113,6 +115,10 @@ async function ready(page,name,exactURL=false){
    const oldTab=page;page=observe(await ctx.newPage());
    await page.goto(mapUrl());await assertNewMap(page);await ready(page,newRelease,true);
    check(await page.evaluate(()=>window.__v55BeforeApp)===before&&await read(page)===before,'upgrade preserves exact learner JSON before and after map startup');
+   if(baseline==='straight'){
+     assert.deepStrictEqual(await positions(page),previousPositions,'direct upgrade retains exact map positions');
+     check(true,'direct upgrade retains exact map positions');
+   }
    check((await page.evaluate(()=>caches.keys())).includes(oldRelease),'new cache does not evict resources while old document remains loaded');
    await page.screenshot({path:path.join(out,'new-v55-normal-url.png')});
    await oldTab.close();
@@ -123,6 +129,10 @@ async function ready(page,name,exactURL=false){
    const response=await page.goto(mapUrl());await assertNewMap(page);await ready(page,newRelease,true);
    check(response?.status()===200&&response.fromServiceWorker(),'new V55 opens offline after a complete browser restart');
    check(await page.evaluate(()=>window.__v55BeforeApp)===before&&await read(page)===before,'old learner record survives the full offline restart unchanged');
+   if(baseline==='straight'){
+     assert.deepStrictEqual(await positions(page),previousPositions,'offline restart retains exact map positions');
+     check(true,'offline restart retains exact map positions');
+   }
    await page.goto(base+'learn.html#share');await waitLesson(page);
    check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===1,'offline lesson loads the original native answer history');
    await page.locator('#actions [data-do="check"]').click();

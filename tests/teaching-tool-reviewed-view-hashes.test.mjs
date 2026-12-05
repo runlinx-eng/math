@@ -44,9 +44,10 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b35-view.js","d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"],
   ["dist/learning/phase5/b36-view.js","ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"],
   ["dist/learning/workspace-flow.js","3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"],
-  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd"],
-  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd"],
-  ["dist/learning/learn.js","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee","4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd"]
+  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f"],
+  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f"],
+  ["dist/learning/learn.js","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee","df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f"],
+  ["dist/learning/learn.js","4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd","df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
@@ -73,13 +74,15 @@ test('retiring the experiment footer preserves the exact original v2 shell outsi
 
 // Verify each reviewed previous learning runtime is recovered by the
 // sole release-identifier edit. No other lesson or storage change is approved.
-test('V55 straight-edge release changes only the reviewed learning entry identity',()=>{
+test('V55 layout-fast release changes only the reviewed learning entry identity',()=>{
  const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const pin="registerClientRelease('math-explorer-star-cup-straight-edges-20261205');";
+ const pin="registerClientRelease('math-explorer-star-cup-layout-fast-20261205');";
  assert.equal(entry.split(pin).length,2);
  const prior=entry.replace(pin,"registerClientRelease('math-explorer-star-cup-relative-navigation-20261205');");
  assert.equal(createHash('sha256').update(prior).digest('hex'),'8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee');
  const restored=entry.replace(pin,"registerClientRelease('math-explorer-star-cup-guide-lock-20261204');");
  assert.equal(createHash('sha256').update(restored).digest('hex'),'ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0');
- assert.equal(createHash('sha256').update(entry).digest('hex'),'4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd');
+ const straight=entry.replace(pin,"registerClientRelease('math-explorer-star-cup-straight-edges-20261205');");
+ assert.equal(createHash('sha256').update(straight).digest('hex'),'4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd');
+ assert.equal(createHash('sha256').update(entry).digest('hex'),'df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f');
 });
