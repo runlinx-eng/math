@@ -8,6 +8,10 @@ import {bridgeIds,sessionMeta} from '../dist/learning/bridges.js';
 
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const at='2026-12-04T10:00:00.000Z';
+const invalidSessionId='retired-guide-test-no-such-session';
+assert.equal(sessionMeta(invalidSessionId),undefined);
+// A legacy file predates the new export filter; serialize its raw contents.
+const legacyBackup=state=>JSON.stringify({app:'math-explorer',version:2,exportedAt:at,state});
 const nodeId=sessionMeta('decimal').topicId;
 const pose={position:[100,100,2200],target:[0,0,0],selected:'node:'+nodeId,layout:'network',networkVersion:53,networkView:'oblique',cameraZoom:1,edgeDisplay:'outline'};
 
@@ -47,7 +51,8 @@ test('retirement: all ten old step/active combinations preserve ordinary records
     const legacy=old(clean,step,active),before=structuredClone(legacy);
     const loaded=validate(legacy,atlas);
     assertClean(loaded,clean);
-    assertClean(parseBackup(JSON.stringify(backup(legacy)),atlas),clean);
+    assertClean(backup(legacy).state,clean);
+    assertClean(parseBackup(legacyBackup(legacy),atlas),clean);
     assertClean(parseBackup(JSON.stringify(backup(loaded)),atlas),clean);
     assert.deepEqual(completionSummary(loaded),summary);
     assert.deepEqual(legacy,before,'validation must not mutate original input');
@@ -62,7 +67,8 @@ test('retirement: malformed obsolete fields do not prevent otherwise valid recor
       legacy.daily.guide=guide;
       legacy.daily.questions[0].world.guideStep=guideStep;
       assertClean(validate(legacy,atlas),clean);
-      assertClean(parseBackup(JSON.stringify(backup(legacy)),atlas),clean);
+      assertClean(backup(legacy).state,clean);
+      assertClean(parseBackup(legacyBackup(legacy),atlas),clean);
     }
   }
 });
@@ -73,8 +79,10 @@ test('retirement: direct merge in either direction and repeated import cannot re
   assertClean(merge(clean,legacy),expected);
   assertClean(merge(legacy,clean),expected);
   assertClean(merge(legacy,legacy),expected);
+  assertClean(merge(fresh(),legacy),merge(fresh(),clean));
+  assertClean(merge(legacy,fresh()),merge(clean,fresh()));
   assertClean(merge(merge(clean,legacy),legacy),expected);
-  assertClean(merge(clean,parseBackup(JSON.stringify(backup(legacy)),atlas)),expected);
+  assertClean(merge(clean,parseBackup(legacyBackup(legacy),atlas)),expected);
   assert.deepEqual(legacy,before,'merging must not mutate original input');
   const withoutPose=structuredClone(clean);
   withoutPose.daily.questions[0].world=null;
@@ -83,18 +91,18 @@ test('retirement: direct merge in either direction and repeated import cannot re
 
 test('retirement: unrelated invalid records are still rejected; migration is not a blanket bypass',()=>{
   const clean=fixture();
-  for(const corrupt of [
-    s=>{s.daily.questions[0].world.position=[0,0,0];s.daily.questions[0].world.target=[0,0,0];},
-    s=>{s.daily.questions[0].text='';},
-    s=>{s.daily.questions[0].events[0].kind='unknown';},
-    s=>{s.daily.questions[0].scene.record.id='unknown';},
-    s=>{s.daily.continuation.id='unknown';},
-    s=>{s.schema=99;}
+  for(const [label,corrupt] of [
+    ['degenerate camera',s=>{s.daily.questions[0].world.position=[0,0,0];s.daily.questions[0].world.target=[0,0,0];}],
+    ['empty question',s=>{s.daily.questions[0].text='';}],
+    ['invalid event',s=>{s.daily.questions[0].events[0].kind='unknown';}],
+    ['invalid saved scene',s=>{s.daily.questions[0].scene.record.id=invalidSessionId;}],
+    ['invalid continuation',s=>{s.daily.continuation.id=invalidSessionId;}],
+    ['invalid schema',s=>{s.schema=99;}]
   ]){
     const legacy=old(clean,0,true);
     // Use a valid old guide so the failure must be caused by the non-guide defect.
     corrupt(legacy);
-    assert.throws(()=>validate(legacy,atlas));
-    assert.throws(()=>parseBackup(JSON.stringify(backup(legacy)),atlas));
+    assert.throws(()=>validate(legacy,atlas),undefined,label);
+    assert.throws(()=>parseBackup(legacyBackup(legacy),atlas),undefined,label);
   }
 });

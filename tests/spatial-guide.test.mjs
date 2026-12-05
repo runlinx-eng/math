@@ -55,20 +55,24 @@ test('suggestions across all source nodes use only actual outgoing edges and ava
   }
 });
 
-test('orientation progress is separate from learning completion and survives safe backup merges',()=>{
+test('retired orientation progress is not learning completion and cannot survive safe backup merges',()=>{
   const base=fresh(),before=completionSummary(base),older=structuredClone(base),newer=structuredClone(base);
   older.daily.guide={id:GUIDE_ID,step:1,active:true,updatedAt:'2026-10-30T10:00:00.000Z'};
   newer.daily.guide={id:GUIDE_ID,step:3,active:false,updatedAt:'2026-10-31T10:00:00.000Z'};
   const validated=validate(older,atlas);assert.deepEqual(completionSummary(validated),before);
-  assert.deepEqual(parseBackup(JSON.stringify(backup(validated)),atlas).daily.guide,older.daily.guide);
-  assert.deepEqual(merge(validate(newer,atlas),validated).daily.guide,newer.daily.guide);
-  assert.deepEqual(merge(validated,validate(newer,atlas)).daily.guide,newer.daily.guide);
-  assert.deepEqual(merge(validate(newer,atlas),fresh()).daily.guide,newer.daily.guide);
-  for(const patch of [{step:5},{step:-1},{active:'yes'},{id:'unknown'},{updatedAt:'bad'}]){const bad=structuredClone(older);Object.assign(bad.daily.guide,patch);assert.throws(()=>validate(bad,atlas),/每日学习记录无效/);}
+  assert.deepEqual(validated,base);
+  assert.deepEqual(parseBackup(JSON.stringify(backup(validated)),atlas),base);
+  assert.deepEqual(merge(newer,older),base);
+  assert.deepEqual(merge(older,newer),base);
+  assert.deepEqual(merge(newer,fresh()),base);
+  for(const patch of [{step:5},{step:-1},{active:'yes'},{id:'unknown'},{updatedAt:'bad'}]){const bad=structuredClone(older);Object.assign(bad.daily.guide,patch);assert.deepEqual(validate(bad,atlas),base);}
 });
 
-test('a question in the orientation preserves its step without changing older question semantics',()=>{
-  const state=fresh(),id='mt_WcfaSfVT33',world={position:[100,100,2200],target:[0,0,0],selected:'node:'+id,layout:'network',networkVersion:53,networkView:'oblique',cameraZoom:1,edgeDisplay:'outline',guideStep:0};
-  addQuestion(state,'为什么这里会分开？',{nodeId:id,world});assert.deepEqual(parseBackup(JSON.stringify(backup(validate(state,atlas))),atlas).daily.questions[0].world,world);
-  for(const patch of [{guideStep:5},{guideStep:-1},{guideStep:'1'},{networkVersion:49}]){const bad=structuredClone(state);Object.assign(bad.daily.questions[0].world,patch);assert.throws(()=>validate(bad,atlas),/空间位置无效/);}
+test('a question from the retired orientation keeps its text and normal spatial context',()=>{
+  const state=fresh(),id='mt_WcfaSfVT33',world={position:[100,100,2200],target:[0,0,0],selected:'node:'+id,layout:'network',networkVersion:53,networkView:'oblique',cameraZoom:1,edgeDisplay:'outline'};
+  const q=addQuestion(state,'为什么这里会分开？',{nodeId:id,world:{...world,guideStep:0}});
+  const loaded=parseBackup(JSON.stringify({app:'math-explorer',version:2,state}),atlas).daily.questions[0];
+  assert.deepEqual(loaded,{...q,world});
+  for(const patch of [{guideStep:5},{guideStep:-1},{guideStep:'1'}]){const old=structuredClone(state);Object.assign(old.daily.questions[0].world,patch);assert.deepEqual(validate(old,atlas).daily.questions[0],loaded);}
+  const invalid=structuredClone(state);invalid.daily.questions[0].world.networkVersion=49;assert.throws(()=>validate(invalid,atlas),/空间位置无效/);
 });
