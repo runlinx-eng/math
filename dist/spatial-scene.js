@@ -282,7 +282,7 @@ export class SpatialScene {
       if(!this.cylinderOptions.thinking&&(a.thinking||b.thinking))return false;
       const cross=a.thinking!==b.thinking||(!a.thinking&&!b.thinking&&a.themeId!==b.themeId);
       if(cross)return this.cylinderOptions.crossEdges&&(this.edgeDisplay!=='critical'||e.strength==='hard');
-      // In the star-cup outline the dedicated curved spine layer already draws these paths.
+      // In the star-cup outline the dedicated spine layer already draws these real edges.
       if(this.networkVersion===STAR_CUP_VERSION&&this.edgeDisplay==='outline')return false;
       return this.edgeDisplay==='all'||e.strength==='hard';
     }
@@ -411,7 +411,7 @@ export class SpatialScene {
         if(!this.canLocate(a)||!this.canLocate(b))continue;
         this.hoverRelatedKeys.add(link.from);this.hoverRelatedKeys.add(link.to);
         const from=V(a.position),to=V(b.position),control=from.clone().lerp(to,.5);
-        control.z+=Math.min(70,from.distanceTo(to)*.18);
+        if(this.networkVersion!==STAR_CUP_VERSION)control.z+=Math.min(70,from.distanceTo(to)*.18);
         const incoming=link.to===next,soft=link.edges[0]?.strength==='soft';
         this.hoverVisualLinks.push({from,to,control,color:incoming?0x985b2f:0x286f7c,
           soft,arrow:!soft,fromKey:link.from,toKey:link.to,lit:false,hover:true});
@@ -773,8 +773,8 @@ export class SpatialScene {
       this.edgesGroup.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xb48b36,transparent:true,opacity:.8,depthWrite:false})));return;
     }
     if(this.relationshipMap&&this.selected&&!this.guideFocus&&!this.localRelationshipFocus&&!this.traceResult){const shown=new Set(links.map(l=>l.from+'>'+l.to));const completed=personalRelations(this.space.atlas,null,this.litConnections||[],null).filter(l=>l.lit&&!shown.has(l.from+'>'+l.to)&&this.canLocate(this.space.byKey.get(l.from))&&this.canLocate(this.space.byKey.get(l.to)));this.progressBackground=completed.map(l=>({from:l.from,to:l.to}));if(completed.length){const positions=new Float32Array(completed.length*6);completed.forEach((l,i)=>{positions.set(this.space.byKey.get(l.from).position,i*6);positions.set(this.space.byKey.get(l.to).position,i*6+3);});const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));this.edgesGroup.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xb48b36,transparent:true,opacity:.55,depthWrite:false})));}}
-    for(const l of links){const a=this.space.byKey.get(l.from),b=this.space.byKey.get(l.to);if(!this.canLocate(a)||!this.canLocate(b))continue;const v=V(a.position),w=V(b.position);const c=v.clone().lerp(w,.5);c.z+=Math.min(70,v.distanceTo(w)*.18);
-      const curve=new THREE.QuadraticBezierCurve3(v,c,w),before=this.traceMode==='before'||this.traceMode==='direct'&&l.to===this.selected,color=l.lit?0xb48b36:this.guideFocus?(l.guideCurrent?0x286f7c:0x76988a):this.relationMode==='off'?0x9ca99c:this.selected?(before?0x985b2f:0x286f7c):0xb3bcb3;
+    for(const l of links){const a=this.space.byKey.get(l.from),b=this.space.byKey.get(l.to);if(!this.canLocate(a)||!this.canLocate(b))continue;const v=V(a.position),w=V(b.position);const c=v.clone().lerp(w,.5),straight=this.networkVersion===STAR_CUP_VERSION&&a.kind==='node'&&b.kind==='node';if(!straight)c.z+=Math.min(70,v.distanceTo(w)*.18);
+      const curve=straight?new THREE.LineCurve3(v,w):new THREE.QuadraticBezierCurve3(v,c,w),before=this.traceMode==='before'||this.traceMode==='direct'&&l.to===this.selected,color=l.lit?0xb48b36:this.guideFocus?(l.guideCurrent?0x286f7c:0x76988a):this.relationMode==='off'?0x9ca99c:this.selected?(before?0x985b2f:0x286f7c):0xb3bcb3;
       const traced=this.relationshipMap&&!!this.traceResult,hop=traced?Math.min(this.traceResult.distances.get(a.id)??0,this.traceResult.distances.get(b.id)??0):0;
       // v53 focused view: a source-linked screen-space line, never a zoom-inflated 3D tube.
       if(this.relationshipMap&&this.selected){
@@ -809,7 +809,8 @@ export class SpatialScene {
     const paths=[],guideEndpoints=new Map(),relativeHover=this.relativeHover;
     const hoverDistances=relativeHover?new Map([...relativeHover.steps].map(([id,step])=>[id,Math.abs(step)])):null;
     for(const l of links){
-      const curve=new THREE.QuadraticBezierCurve3(l.from,l.control,l.to);
+      const straight=this.networkVersion===STAR_CUP_VERSION&&l.fromKey.startsWith('node:')&&l.toKey.startsWith('node:');
+      const curve=straight?new THREE.LineCurve3(l.from,l.to):new THREE.QuadraticBezierCurve3(l.from,l.control,l.to);
       const start=this.project(curve.getPoint(.025)),mid=this.project(l.control),tip=this.project(curve.getPoint(.88));
       if(!start.visible||!tip.visible)continue;
       const isPreview=this.previewKey&&(l.fromKey===this.previewKey||l.toKey===this.previewKey);
@@ -833,10 +834,11 @@ export class SpatialScene {
         }
       }
       const dash=l.soft?'stroke-dasharray="4 5"'+(quietAux?' data-relative-auxiliary="true"':''):'';
-      paths.push(`<path d="M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${mid.x.toFixed(1)} ${mid.y.toFixed(1)} ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" opacity="${lineOpacity}" ${dash}${semanticAttrs}/>`);
+      const pathData=`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} ${straight?'L':`Q ${mid.x.toFixed(1)} ${mid.y.toFixed(1)}`} ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}`;
+      paths.push(`<path d="${pathData}" stroke="${stroke}" stroke-width="${width}" opacity="${lineOpacity}" ${dash}${semanticAttrs}/>`);
       // Directional light travels on the actual hard edge, not a new link.
       if(this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive&&l.arrow&&!fading&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        paths.push(`<path class="cylinder-link-flow" pathLength="100" d="M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${mid.x.toFixed(1)} ${mid.y.toFixed(1)} ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}" stroke="${stroke}" stroke-width="${width+(semantic&&semantic.depth>1?.35:1.25)}" opacity="${semantic?Math.min(.95,lineOpacity):.95}"/>`);
+        paths.push(`<path class="cylinder-link-flow" pathLength="100" d="${pathData}" stroke="${stroke}" stroke-width="${width+(semantic&&semantic.depth>1?.35:1.25)}" opacity="${semantic?Math.min(.95,lineOpacity):.95}"/>`);
       }
       if(l.arrow&&!fading){
         const near=this.project(curve.getPoint(.83)),dx=tip.x-near.x,dy=tip.y-near.y,length=Math.hypot(dx,dy)||1;

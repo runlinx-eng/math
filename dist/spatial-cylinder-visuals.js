@@ -86,16 +86,17 @@ export function createCylinderVisuals(THREE,space,nodeList){
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));
  const starField=new THREE.Points(sg,new THREE.PointsMaterial({color:0x7283b1,size:1.35,sizeAttenuation:false,transparent:true,opacity:.22,depthWrite:false,fog:false}));starField.name='decorative-background-stars';group.add(starField);
  const records=[],seen=new Set(),source=new Map(space.atlas.edges.map(e=>[e.prerequisiteId+'>'+e.topicId,e])),accents=new THREE.Group();group.add(accents);
- // Round each real path segment using its neighboring real vertices.
+ // V55 uses straight real edges; retain rounded segments for the historical V54.
  // Control Y coordinates are exactly 1/3 and 2/3 of each segment; no
  // extra connections or reversals are introduced. Curves meet source nodes.
  const pathCurves=new Map();
  // One tangent per real vertex gives a smooth continuation along a path.
  // Shared real edges keep their first geometry, and can branch only at their true endpoints.
  for(const sp of layout.spines){
-   const points=sp.nodeIds.map(id=>space.nodes.get(id).position),controls=cylinderSpineControls(points);
+   const points=sp.nodeIds.map(id=>space.nodes.get(id).position),controls=starCup?null:cylinderSpineControls(points);
    sp.edges.forEach((e,i)=>{
      const key=e.prerequisiteId+'>'+e.topicId;if(pathCurves.has(key))return;
+     if(starCup){pathCurves.set(key,new THREE.LineCurve3(V(points[i]),V(points[i+1])));return;}
      const {c1,c2}=controls[i];
      pathCurves.set(key,new THREE.CubicBezierCurve3(V(points[i]),V(c1),V(c2),V(points[i+1])));
    });
