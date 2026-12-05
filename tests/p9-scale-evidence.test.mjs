@@ -1,4 +1,4 @@
-import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
+import {currentReviewedRuntimeHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -37,7 +37,7 @@ function build(c,m=M.initial(at(c)),raw=c.math.raw){save(c,m,raw);if(c.math.answ
 const reject=(t,m)=>assert.equal(replay(t,m),null),oldOnly=(t,m)=>{assert.equal(M.valid(t,m),true);assert.equal(M.inspect(t,m).correct,true);reject(t,m);};
 
 test('complete source inventory is eight native, two associated and two actual practice instruments',()=>{
- for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
+ for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedRuntimeHash(file,sha),file);
  for(const c of all){assert.deepEqual(at(c),c.task);assert.equal(hash(at(c)),c.taskHash);}
  const inventory=ids=>ids.flatMap(id=>sessionTasks(id).flatMap((t,index)=>t.type==='x-m28-scale'?[id+':'+index]:[])).sort();
  assert.deepEqual(inventory(Object.keys(LESSONS)),fixture.cases.map(c=>c.id+':'+c.index).sort());

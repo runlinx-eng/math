@@ -1,4 +1,4 @@
-import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
+import {currentReviewedRuntimeHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 import test from 'node:test';
 import fixture from './fixtures/p9-balance-cases.cjs';
 import navigationFixture from './fixtures/p9-balance-navigation.cjs';
@@ -134,7 +134,7 @@ function proofHarness(env){
 }
 
 test('two literal prerequisites use unchanged original controls and exact task/controller pins',()=>{
- for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(new URL(file,root))),currentReviewedViewHash(file,sha),file);
+ for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(new URL(file,root))),currentReviewedRuntimeHash(file,sha),file);
  assert.deepEqual(controllerSourceHashes,navigationFixture.controllerSourceHashes);const targets=flows.orderedBalanceTargets(),needed=[];assert.equal(targets.length,10);assert.equal(new Set(targets.map(c=>c.id)).size,6);
  for(const id of new Set(targets.map(c=>c.id))){const group=targets.filter(c=>c.id===id);for(let i=0;i<=Math.max(...group.map(c=>c.index));i++)if(!group.some(c=>c.index===i))needed.push(id+':'+i);}
  assert.deepEqual(needed.sort(),navigationFixture.navigation.map(c=>c.id+':'+c.index).sort());assert.equal(needed.length,2);

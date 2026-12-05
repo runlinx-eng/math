@@ -1,4 +1,4 @@
-import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
+import {currentReviewedRuntimeHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -48,7 +48,7 @@ function oldOnly(t,m){assert.equal(M.valid(t,m),true);assert.equal(M.inspect(t,m
 const retryTags=a=>{const host={innerHTML:''};renderP3Flow(host,{atlas,id:a.id,record:a});return[...host.innerHTML.matchAll(/<button\b[^>]*>/g)].map(x=>x[0]).filter(x=>attrs(x)['data-do']==='p3-retry');};
 
 test('all 29 frozen tasks and 30 source files remain literal; only 16 native positions are eligible',()=>{
- for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
+ for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedRuntimeHash(file,sha),file);
  assert.equal(Object.keys(fixture.sourceHashes).length,30);
  for(const c of all){assert.deepEqual(at(c),c.task);assert.equal(hash(at(c)),c.taskHash);}
  const inventory=ids=>ids.flatMap(id=>sessionTasks(id).flatMap((t,index)=>t.type==='x-m28-ruler'?[id+':'+index]:[])).sort();

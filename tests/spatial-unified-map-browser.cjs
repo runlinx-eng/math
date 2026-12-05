@@ -1,5 +1,5 @@
 // Regression for the core product contract: panorama, manual zoom, node
-// inspection and guided observation are ONE 3D map. Only lessons are a separate UI.
+// inspection are ONE 3D map. Only lessons are a separate UI.
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const dir=path.resolve(__dirname,'../verification/spatial-unified-map');
@@ -65,31 +65,11 @@ const samePose=(a,b)=>close(a.cameraZoom,b.cameraZoom)&&a.position.every((n,i)=>
    check(samePose(expanded,returned)&&returned.visibleNodes.length===537,'deselect keeps the exact manually adjusted viewpoint');
    check(returned.zoomEnabled&&returned.backgroundEdgesVisible,'the full panorama remains available after deselection');
    await page.screenshot({path:path.join(dir,'03-deselected-same-zoom.png')});
-   await page.locator('[data-action="guide-start"]').click();
-   await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===0);
-   let guide=await snap();
-   check(samePose(returned,guide)&&guide.visibleNodes.length===537,'guide reuses the last panorama camera and all background points');
-   check(guide.zoomEnabled&&await page.locator('.tool-rail [data-action="zoom"]').first().isVisible(),'guide stays in the same zoomable 3D map');
-   const visibleCue=page.locator('#guide-cues [data-action="guide-visit"]:visible').first();
-   if(await visibleCue.count()){
-     await visibleCue.click();
-     await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===1);
-     guide=await snap();
-     check(samePose(returned,guide)&&guide.visibleNodes.length===537,'guide advances without camera jump or removing surrounding nodes');
-   }else{
-     // At the user's manually zoomed pose, the source target can be outside
-     // the viewport; show a direction hint instead of moving the camera.
-     check(await page.locator('#guide-cues .guide-cue-offscreen:visible').count()>0,
-       'offscreen guide target gives a map movement hint without refitting the view');
-     guide=await snap();
-     check(samePose(returned,guide)&&guide.visibleNodes.length===537,'offscreen guide target preserves camera and all source nodes');
-   }
-   await page.screenshot({path:path.join(dir,'04-guide-same-panorama.png')});
-   await page.locator('[data-action="guide-exit"]').click();
-   await page.waitForFunction(()=>mathSpace.snapshot().guide===null);
-   const guideExit=await snap();
-   check(samePose(returned,guideExit)&&guideExit.visibleNodes.length===537,'leaving guide preserves the same camera and all source knowledge');
-   check(JSON.stringify(guideExit.positions)===positions,'none of these interaction states changes a knowledge coordinate');
+   check(await page.locator('#guide-panel,#guide-cues,[data-action^="guide-"]').count()===0,'retired guide is absent from the shared panorama');
+   const afterRetirement=await snap();
+   check(afterRetirement.guide===null&&!afterRetirement.guideSuspended&&samePose(returned,afterRetirement)&&afterRetirement.visibleNodes.length===537,'ordinary panorama remains zoomable with all source nodes and the exact viewpoint');
+   check(JSON.stringify(afterRetirement.positions)===positions,'none of these interaction states changes a knowledge coordinate');
+   await page.screenshot({path:path.join(dir,'04-guide-retired-panorama.png')});
    // Persist an intentionally unreadable wide-angle pose and reload. Restore
    // must repair only that extreme case before the user starts interacting.
    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));

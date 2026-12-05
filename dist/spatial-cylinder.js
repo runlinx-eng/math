@@ -280,7 +280,16 @@ export function buildCylinderLayout(atlas, grade, version = 54) {
     const xyz=positions.map(cart),deltas=positions.map(()=>[0,0,0]);let collisions=0;
     for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++){
       const a=positions[i],b=positions[j],u=xyz[i],v=xyz[j],want=required(a,b);
-      let dx=u[0]-v[0],dy=u[1]-v[1],dz=u[2]-v[2],d=Math.hypot(dx,dy,dz);
+      // Axis rejection is only a sufficient non-collision condition.
+      // Preserve the original hypot, threshold and pair order for every
+      // potentially colliding pair; the final separation scan is unchanged.
+      let dy=u[1]-v[1];
+      if(Math.abs(dy)>=want)continue;
+      let dx=u[0]-v[0];
+      if(Math.abs(dx)>=want)continue;
+      let dz=u[2]-v[2];
+      if(Math.abs(dz)>=want)continue;
+      let d=Math.hypot(dx,dy,dz);
       if(d>=want-EPS)continue;collisions++;
       if(d<EPS){const t=TAU*hash(a.id+"|"+b.id);dx=Math.cos(t);dz=Math.sin(t);dy=0;d=1;}
       const f=(want-d)*.65/d;

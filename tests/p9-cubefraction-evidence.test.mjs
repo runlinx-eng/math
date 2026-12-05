@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {currentReviewedMigrationHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 import fixture from './fixtures/p9-cubefraction-cases.cjs';
 import * as M from '../dist/learning/phase5/b31-model.js';
 import * as V from '../dist/learning/phase5/b31-view.js';
@@ -44,7 +45,7 @@ const rejects=(t,m)=>assert.equal(replay(t,m),null);
 const originalButNotStrict=(t,m)=>{assert.equal(M.valid(t,m),true);assert.equal(M.inspect(t,m).correct,true);rejects(t,m);};
 
 test('fixed source hashes, six original positions, four associated copies and two practice models are exact',()=>{
- for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),sha,file);
+ for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedMigrationHash(file,sha),file);
  for(const c of [...fixture.cases,...fixture.associated,...fixture.practice,...fixture.excluded]){assert.deepEqual(at(c),c.task);assert.equal(hash(at(c)),c.taskHash);}
  const native=Object.keys(LESSONS).flatMap(id=>sessionTasks(id).flatMap((task,index)=>task.type==='x-m31-cubes'?[id+':'+index]:[]));
  const bridges=Object.keys(BRIDGES).flatMap(id=>sessionTasks(id).flatMap((task,index)=>task.type==='x-m31-cubes'?[id+':'+index]:[]));

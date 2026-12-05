@@ -6,7 +6,7 @@ import {LESSONS,lessonIds,lessonForTopic,topicIds} from './learning/catalog.js';
 import {validateLesson,mergeLesson,lessonSummary} from './learning/state.js';
 import {sessionTasks} from './learning/bridges.js';
 import {validModel as validNativeModel,inspect as inspectNative} from './learning/tasks.js';
-import {freshDaily,validateDaily,mergeDaily} from './learning/daily.js';
+import {freshDaily,validateDaily,mergeDaily,withoutRetiredGuide} from './learning/daily.js';
 export {OLD_KEY};
 export const KEY='math-explorer-v2';
 export const now=()=>new Date().toISOString();
@@ -125,7 +125,7 @@ export function validate(raw,atlas){
  if(raw.legacy!==null)out.legacy=validateLegacy(raw.legacy,ids);
  return out;
 }
-export const backup=state=>({app:'math-explorer',version:2,exportedAt:now(),state});
+export const backup=state=>({app:'math-explorer',version:2,exportedAt:now(),state:state&&typeof state==='object'&&!Array.isArray(state)&&Object.hasOwn(state,'daily')?{...state,daily:withoutRetiredGuide(state.daily)}:state});
 export function parseBackup(text,atlas){if(new TextEncoder().encode(text).byteLength>MAX_BACKUP_BYTES)throw new Error('备份超过 50 MB。');let b;try{b=JSON.parse(text);}catch{throw new Error('不是有效的 JSON 备份，原有记录没有改变。');}if(b?.app!=='math-explorer')throw new Error('这不是数学探索的备份。');if(b.version===1)return migrateLegacy(b.state,atlas.nodes.map(n=>n.id));if(b.version!==2)throw new Error('备份版本暂不支持。');return validate(b.state,atlas);}
 function mergeEvents(a,b){const map=new Map(a.map(x=>[x.id,x]));for(const x of b)if(!map.has(x.id))map.set(x.id,x);return [...map.values()].sort((a,b)=>a.at.localeCompare(b.at));}
 export function merge(current,incoming){

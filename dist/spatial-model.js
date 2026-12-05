@@ -113,11 +113,11 @@ export function reframePreviousMapView(raw, space, camera) {
 
 // Derive presentation from the existing workspace and
 // native-session identities, not from a new learner record or persisted flag.
-export function cylinderSessionPresentation({cylinder=false,surface='explore',journeyOpen=false,journeySuspended=false,sessionId=null,guideVisible=false,guideSuspended=false}={}){
+export function cylinderSessionPresentation({cylinder=false,surface='explore',journeyOpen=false,journeySuspended=false,sessionId=null}={}){
  const mounted=!!(cylinder&&journeyOpen&&sessionId);
  const parked=mounted&&journeySuspended;
  const visible=journeyOpen&&!journeySuspended;
- const explore=!!(cylinder&&surface==='explore'&&!guideVisible&&(!guideSuspended||parked)&&(!journeyOpen||parked));
- const points=explore||!!(mounted&&visible&&surface==='learn'&&!guideVisible);
+ const explore=!!(cylinder&&surface==='explore'&&(!journeyOpen||parked));
+ const points=explore||!!(mounted&&visible&&surface==='learn');
  return {mounted,parked,visible,explore,points};
 }

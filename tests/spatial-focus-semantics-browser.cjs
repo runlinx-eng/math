@@ -65,7 +65,7 @@ const check=(value,name)=>{if(!value)throw Error(name);checks.push(name);};
   await conceptHelp.locator('.concept-mode').first().locator('summary').click();
   await conceptHelp.locator('.concept-alternatives > summary').click();
   await page.screenshot({path:path.join(out,'01-refined-focus.png')});
-  // Map zoom is uniform across overview, selection and guided observation.
+  // Map zoom is uniform across overview and selection.
   check(await page.locator('.tool-rail [data-action="zoom"]').first().isVisible(),'map zoom stays visible when a node is selected');
   const fixedZoom=(await snap()).cameraZoom;
   await page.locator('.tool-rail [data-action="zoom"][data-factor="0.75"]').click();
@@ -76,18 +76,12 @@ const check=(value,name)=>{if(!value)throw Error(name);checks.push(name);};
   check(Math.abs(scaled.root-render.rootPx)<1.2&&Math.abs(scaled.neighbor-render.neighborPx)<1.2,'node size stays approximately fixed in screen pixels after zoom');
   check(JSON.stringify((await snap()).positions)===positions,'visual size is independent of the real math coordinates');
   await page.screenshot({path:path.join(out,'02-refined-zoom.png')});
-  // Guided layout: only controls useful for current study are surfaced.
-  await page.locator('[data-action="guide-start"]').click();
-  await page.waitForFunction(()=>document.body.classList.contains('guide-mode')&&!document.querySelector('#guide-panel').hidden);
-  const guide=await page.evaluate(()=>({rail:getComputedStyle(document.querySelector('.tool-rail')).display,footer:getComputedStyle(document.querySelector('.bottom-bar')).display,panelVisible:!document.querySelector('#guide-panel').hidden,paths:document.querySelectorAll('.spatial-focus-links path').length}));
-  check(guide.panelVisible&&guide.rail!=='none'&&guide.footer==='none','guided observation shares the same camera controls as the main map');
-  check(guide.paths===0,'first guided step shows theme entry without inventing knowledge prerequisite lines');
-  await page.screenshot({path:path.join(out,'03-guided-focus.png')});
-  await page.locator('#guide-panel [data-action="guide-exit"]').click();
-  await page.waitForFunction(()=>!document.body.classList.contains('guide-mode'));
-  check((await snap()).visibleNodes.length===537&&JSON.stringify((await snap()).positions)===positions,'leaving guide preserves complete map and stable knowledge positions');
+  const retirement=await page.evaluate(()=>({rail:getComputedStyle(document.querySelector('.tool-rail')).display,obsolete:document.querySelectorAll('#guide-panel,#guide-cues,[data-action^="guide-"]').length,guideMode:document.body.classList.contains('guide-mode')}));
+  check(retirement.obsolete===0&&!retirement.guideMode&&retirement.rail!=='none','retired controls absent; manual map controls remain');
+  check((await snap()).visibleNodes.length===537&&JSON.stringify((await snap()).positions)===positions,'ordinary map preserves complete stable knowledge positions');
+  await page.screenshot({path:path.join(out,'03-guide-retired-focus.png')});
   check(errors.length===0,'no browser page errors');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,measurements:{focus:render,zoom:scaled,guide},childTrial:false},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,measurements:{focus:render,zoom:scaled,retirement},childTrial:false},null,2));
   console.log(JSON.stringify({passed:checks.length,errors,rootPixelRadius:render.rootPx,neighborPixelRadius:render.neighborPx,strokeWidths:[...new Set(render.lineWidths)]}));
  }catch(error){
   await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});

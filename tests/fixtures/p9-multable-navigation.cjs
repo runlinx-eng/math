@@ -514,7 +514,7 @@ module.exports={
     }
   ],
   "sourceHashes": {
-    "dist/learning/learn.js": "e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244",
+    "dist/learning/learn.js": "8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89",
     "dist/learning/phase5/b13-model.js": "d5a146c466ac846dd555f833823453252f1268e6be4f4d1d845ad07c7c434cb3",
     "dist/learning/phase5/b13-view.js": "1cece24dc00f47b3d54bb1e0405d5f05270e625cd23841872cf38c96c024b6a8",
     "dist/learning/phase5/b16-model.js": "ab907c6334f7d0b0fb557a1f2a036be8228dd25253ff11736236865de6d53fab",

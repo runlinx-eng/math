@@ -1,20 +1,19 @@
 import {registerClientRelease,releaseWorkerURL,isReleaseWorker,isCurrentReleaseReady} from './sw-client.js';
-const RELEASE='math-explorer-star-cup-label-opacity-20261205';
+const RELEASE='math-explorer-star-cup-layout-fast-guide-retired-label-opacity-20261205';
 registerClientRelease(RELEASE);
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from './storage.js';
 import {assertNoImportConflicts} from './import-conflicts.js';
 import {SpatialScene} from './spatial-scene.js';
 import {relationsFor,LAYOUT_VERSION,parseView,objectKey,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView,
   STAR_CUP_VERSION,STAR_CUP_VIEW_KEY,CYLINDER_VIEW_KEY,RELATIONSHIP_MAP_VIEW_KEY} from './spatial-model.js';
-import {buildCylinderInspection,buildCylinderLock} from './spatial-focus-filter.js';
+import {buildCylinderInspection} from './spatial-focus-filter.js';
 import {buildRelationshipSpace,RELATIONSHIP_VERSION} from './spatial-relationship.js';
 import {activityForms,activityGlyph,ACTIVITY_FORMS} from './spatial-activities.js';
 import {makeKnowledgeNames} from './spatial-names.js';
 import {applyNavigationCopy,relationHeading,relationStrength} from './navigation-copy.js';
 import {conceptHelpFor} from './concept-explanations.js';
 import {relationExplanation} from './spatial-reasons.js';
-import {buildStructureGuide,linkedSuggestions,guideNextTargets,guideStepReady,GUIDE_ID} from './spatial-guide.js';
-import {placeGuideCue} from './spatial-labels.js';
+import {linkedSuggestions} from './spatial-guide.js';
 import {isB39Ready,needsB39Runtime,ensureB39Ready,prepareStateForValidation} from './learning/phase4/async-batches.js';
 import {KEY,OLD_KEY,fresh,validate,migrateLegacy,merge,nodeState,nodeProgress,NODE_TIERS,evidenceSummary,PROGRESS,completionClass,completionSummary,backup,parseBackup,now} from './exploration-core.js';
 import {ACTIVITIES,activityIds} from './exploration-content.js';
@@ -47,7 +46,6 @@ let pendingNativeFrame=null;
 // Mode is application state; the URL is only its serialized history entry.
 // Panels must never infer or overwrite it when changing the selected knowledge.
 let currentTaskSurface=new URL(location.href).searchParams.get('surface')||(location.hash==='#trail'?'trail':'explore');
-let guideSteps=[],guideVisible=false,guideSuspended=false,guideWalkSeen=new Set(),guideObserved=new Set();
 const displayTitle=o=>worldLayout==='network'&&o?.kind==='pack'?o.title:worldLayout==='network'&&o?.kind==='node'?(space.knowledgeNames.get(o.id)||o.title):o?.kind==='node'&&LESSONS[lessonForTopic(o.id)]?.title||o?.kind==='pack'&&routesForPack(o.id).length===1&&routeForPack(o.id)?.title||o?.kind==='node'&&routeStep(o.id)?.title||o?.key==='pack:same-amount'&&ROUTE_TITLE||o?.title;
 const objectLevelLabel=o=>o?.kind==='node'?(o.domainId==='thinking'?'数学思维':'知识点'):o?.kind==='pack'?'知识群':'主题';
 
@@ -72,7 +70,7 @@ function readLearning(){
   }catch(error){readBlocked=true;warning('原有学习记录暂时无法读取，已停止覆盖。'+error.message);return learning;}
 }
 function mutateLearning(fn){if(readBlocked)return false;readLearning();if(readBlocked)return false;try{const working=structuredClone(learning);fn(working);const next=validate(working,atlas);writeStored(KEY,JSON.stringify(next));learning=next;refreshLearning();return true;}catch(error){warning('还没保存成功，原记录已保留。'+error.message);return false;}}
-function questionComposer(context={}){const v=captureView(),guide=learning.daily.guide;const world={position:v.position,target:v.target,selected:v.selected,...(scene.cylinderMap?{layout:'network'}:worldLayout==='network'?{layout:'network',networkView:v.networkView,networkVersion:v.networkVersion,...(v.cameraZoom?{cameraZoom:v.cameraZoom,traceMode:v.traceMode,traceScroll:v.traceScroll}:{}),...(v.edgeDisplay?{edgeDisplay:v.edgeDisplay}:{}),...(guide?.active&&(guideVisible||guideSuspended)?{guideStep:guide.step}:{})}:{})};askQuestion(text=>{const ok=mutateLearning(s=>addQuestion(s,text,{...context,world}));if(ok)toast('已留下，下次从这里继续。');return ok;});}
+function questionComposer(context={}){const v=captureView();const world={position:v.position,target:v.target,selected:v.selected,...(scene.cylinderMap?{layout:'network'}:worldLayout==='network'?{layout:'network',networkView:v.networkView,networkVersion:v.networkVersion,...(v.cameraZoom?{cameraZoom:v.cameraZoom,traceMode:v.traceMode,traceScroll:v.traceScroll}:{}),...(v.edgeDisplay?{edgeDisplay:v.edgeDisplay}:{})}:{})};askQuestion(text=>{const ok=mutateLearning(s=>addQuestion(s,text,{...context,world}));if(ok)toast('已留下，下次从这里继续。');return ok;});}
 // One vocabulary for resuming a real learning record, opening a new task,
 // and returning to the unchanged 3D knowledge space.
 function continuationNav(next){
@@ -84,32 +82,29 @@ function continuationNav(next){
   }
   return {heading:'知识联系',label:'查看知识联系',hint:'回到原来的数学空间观察相关知识。'};
 }
-function renderContinue(){const card=$('#continue-card');if(!scene)return;const next=continuation(learning),nav=parkedCylinderSession()&&next.kind!=='question'?{heading:'待续学习',label:'继续原学习',hint:'从原学习现场接着操作。'}:continuationNav(next),menu=$('#menu-popover [data-action="continue"]');card.hidden=scene.cylinderMap||guideVisible||(journeyOpen&&!journeySuspended)||!!scene.selected||!!panels.size;if(menu){menu.textContent=nav.label;menu.hidden=!card.hidden;}if(card.hidden)return;const q=next.kind==='question'&&learning.daily.questions.find(q=>q.id===next.questionId),missing=q&&!q.scene&&!lessonForTopic(q.nodeId);card.innerHTML=`<small>${nav.heading}</small><p>${esc(next.title)}</p>${missing?'<small>这里还没有对应活动，问题先留着。</small>':''}<div>${button('continue',nav.label,'','primary-button')}${q?button('question-later','先放着',`data-id="${q.id}"`,'plain-button'):''}</div>`;}
+function renderContinue(){const card=$('#continue-card');if(!scene)return;const next=continuation(learning),nav=parkedCylinderSession()&&next.kind!=='question'?{heading:'待续学习',label:'继续原学习',hint:'从原学习现场接着操作。'}:continuationNav(next),menu=$('#menu-popover [data-action="continue"]');card.hidden=scene.cylinderMap||(journeyOpen&&!journeySuspended)||!!scene.selected||!!panels.size;if(menu){menu.textContent=nav.label;menu.hidden=!card.hidden;}if(card.hidden)return;const q=next.kind==='question'&&learning.daily.questions.find(q=>q.id===next.questionId),missing=q&&!q.scene&&!lessonForTopic(q.nodeId);card.innerHTML=`<small>${nav.heading}</small><p>${esc(next.title)}</p>${missing?'<small>这里还没有对应活动，问题先留着。</small>':''}<div>${button('continue',nav.label,'','primary-button')}${q?button('question-later','先放着',`data-id="${q.id}"`,'plain-button'):''}</div>`;}
 function questionList(){closePopovers();const el=$('#questions-popover');el.hidden=false;const list=learning.daily.questions,render=q=>`<article><p>${esc(q.text)}</p><div>${button('resume-question',q.scene?'回到当时':'回到这个位置',`data-id="${q.id}"`)}${!questionDone(q)?button('question-finish','想明白了',`data-id="${q.id}"`,'plain-button'):'<small>✓ 完成</small>'}</div></article>`;el.innerHTML=`<div class="popover-heading"><strong>留下的问题</strong>${button('close-popover','×','aria-label="关闭问题"','plain-button')}</div>${[...list].reverse().filter(q=>!questionDone(q)).map(render).join('')||'<p class="quiet">还没有待继续的问题。</p>'}${list.some(questionDone)?`<details><summary>已经想明白的</summary>${[...list].reverse().filter(questionDone).map(render).join('')}</details>`:''}`;}
 function resume(id){
   readLearning();
-  const pending=learning.daily.questions.find(q=>q.id===id),target=pending?.scene?.record.id||(pending?.world?.guideStep===undefined&&pending?.nodeId?lessonForTopic(pending.nodeId):null),keepParked=parkedCylinderSession()&&!target;
+  const pending=learning.daily.questions.find(q=>q.id===id),target=pending?.scene?.record.id||(pending?.nodeId?lessonForTopic(pending.nodeId):null),keepParked=parkedCylinderSession()&&!target;
   if(parkedCylinderSession()&&target&&!mayReplaceParkedCylinderSession(target,id,{restoreSavedScene:true}))return;
-  let q;if(!mutateLearning(s=>{q=structuredClone(resumeQuestion(s,id));if(q.world?.guideStep!==undefined)s.daily.guide={id:GUIDE_ID,step:q.world.guideStep,active:true,updatedAt:now()};}))return;
+  let q;if(!mutateLearning(s=>{q=structuredClone(resumeQuestion(s,id));}))return;
   // Question restoration is an explicit saved-scene action, unlike ordinary
   // resume. For a native v54 destination, keep the old document until the
   // single final navigation; about:blank can race a same-URL replacement.
   const refreshQuestionScene=!!(scene.cylinderMap&&target);
   closePopovers();if(journeyOpen&&!keepParked)closeJourney(false,{clearFrame:!refreshQuestionScene});
-  if(guideVisible||guideSuspended){if(q.world?.guideStep!==undefined){guideVisible=false;guideSuspended=false;scene.clearGuideFocus();renderGuide();}else leaveGuide();}
   // Only a current relationship-map pose can be restored as camera coordinates.
   // An older saved question keeps its text/learning record and opens its node here,
   // rather than reopening an obsolete spatial mode with incompatible coordinates.
   if(q.world?.layout==='network'&&q.world.networkVersion===RELATIONSHIP_VERSION&&scene.networkVersion===RELATIONSHIP_VERSION){scene.restore(q.world);setHash(q.world.selected);}
   else if(q.world?.selected&&space.byKey.has(q.world.selected)){scene.select(q.world.selected);setHash(q.world.selected);}
   else if(q.nodeId&&space.byKey.has('node:'+q.nodeId)){scene.select('node:'+q.nodeId);setHash('node:'+q.nodeId);}
-  if(q.scene){if(q.world?.guideStep!==undefined&&guideSteps[q.world.guideStep])guideSuspended=true;scene.select('node:'+q.nodeId);setHash('node:'+q.nodeId);openLearningLesson(q.scene.record.id,{restore:!!q.world,questionId:id,refreshQuestionScene});}
-  else if(q.world?.guideStep!==undefined&&guideSteps[q.world.guideStep]){activateGuide(q.world.guideStep,{record:false,animate:false,fit:false});}
+  if(q.scene){scene.select('node:'+q.nodeId);setHash('node:'+q.nodeId);openLearningLesson(q.scene.record.id,{restore:!!q.world,questionId:id,refreshQuestionScene});}
   else if(lessonForTopic(q.nodeId)){scene.select('node:'+q.nodeId);openLearningLesson(lessonForTopic(q.nodeId),{restore:!!q.world,questionId:id,refreshQuestionScene});}
   else{toast('问题和位置都还在。这里还没有对应活动，可以继续观察。');renderFocus();renderLocation();renderContinue();}scheduleSave();
 }
-function unfinishedContinuation(){const next=continuation(learning);if(next.kind!=='session')return null;const record=BRIDGES[next.sessionId]?learning.daily.bridges[next.sessionId]:learning.lessons[next.sessionId];return record&&!lessonSummary(record).completed?next:null;}
-function continueLearning(){readLearning();const next=continuation(learning);if(parkedCylinderSession()&&next.kind!=='question'){navigateTaskSurface('learn');return;}if(next.kind==='question')resume(next.questionId);else if(next.kind==='session'){const id=sessionMeta(next.sessionId).topicId,guide=learning.daily.guide;if(guide?.active&&scene.relationshipMap&&guideSteps[guide.step]?.anchor===id){guideSuspended=true;scene.select('node:'+id);setHash('node:'+id);}else choose('node:'+id,{openLesson:false});openLearningLesson(next.sessionId);}else choose('pack:'+next.packId);}
+function continueLearning(){readLearning();const next=continuation(learning);if(parkedCylinderSession()&&next.kind!=='question'){navigateTaskSurface('learn');return;}if(next.kind==='question')resume(next.questionId);else if(next.kind==='session'){const id=sessionMeta(next.sessionId).topicId;choose('node:'+id,{openLesson:false});openLearningLesson(next.sessionId);}else choose('pack:'+next.packId);}
 
 const visibleTier=id=>nodeProgress(learning,id).tier;
 const visibleProgress=id=>NODE_TIERS[visibleTier(id)];
@@ -119,163 +114,17 @@ function captureView(){const v=scene.snapshot();if(scene.global){v.traceScroll=M
 function restoreFocus(view){const card=$('#focus-card');if(!card.hidden&&Number.isFinite(view?.traceScroll))card.scrollTop=view.traceScroll;if(view?.traceFocused){const target=[...card.querySelectorAll('[data-preview-key] [data-action="choose"]')].find(el=>el.closest('[data-preview-key]').dataset.previewKey===view.traceFocused);target?.focus({preventScroll:true});}}
 function saveView(){if(!scene)return;const view={version:LAYOUT_VERSION,...captureView(),...(scene.cylinderMap?{cylinderComposition:5}:{}),selectedGradeStage,activePanel,journeyOpen,journeySuspended,sessionId:activeSessionId,questionId:activeQuestionId,panels:[...panels.values()].map(p=>({id:p.id,anchor:p.anchor,minimized:p.minimized,tab:p.tab,expanded:p.expanded}))};try{writeStored(activeMapViewKey,JSON.stringify(view));}catch{warning('观察位置暂时无法保存，学习记录仍按原来的方式保存。');}}
 function remember(){if(!scene)return;const view=captureView();if(visits.length&&JSON.stringify(visits.at(-1))===JSON.stringify(view))return;visits.push(view);if(visits.length>30)visits.shift();$('#back-button').disabled=false;}
-function recordGuide(step,active){return mutateLearning(s=>{s.daily.guide={id:GUIDE_ID,step,active,updatedAt:now()};});}
-function guideThemeId(){return space.nodes.get(guideSteps[1]?.anchor)?.themeId||null;}
-function guideTargets(){return guideNextTargets(guideSteps,learning.daily.guide?.step||0,[...guideWalkSeen],guideThemeId());}
-function guideReady(){return guideStepReady(guideSteps,learning.daily.guide?.step||0,[...guideWalkSeen],guideThemeId());}
-function guideStepMessage(index){
-  if(guideReady())return [
-    '找到了入口。下一步看看第一条知识连接。',
-    '你已经沿真实关系走了一段路。',
-    '一个基础可以分成不同方向。',
-    '两个基础可以汇合到同一个知识。'
-  ][index]||'';
-  if(index===1&&guideWalkSeen.size)return '已经找到起点。沿线去下一处。';
-  if(index===2&&guideWalkSeen.size)return '已经看过一条分支。再试试另一条。';
-  if(index===4)return '这次没有唯一指定路线，自己选一条。';
-  return '地图上标出了下一处，可以直接点击。';
-}
-function positionGuide(){
-  const panel=$('#guide-panel');
-  if(!guideVisible||panel.hidden)return;
-  const top=Math.max(112,$('#network-guide').getBoundingClientRect().bottom+12);
-  panel.style.top=`${top}px`;
-  panel.style.maxHeight=`${Math.max(170,innerHeight-top-100)}px`;
-}
-// An on-map cue follows the projection of an unchanged source point; it is not a
-// new graph edge, route coordinate or camera instruction.
-let lastGuideCueMarkup='';
-function renderGuideCues(){
-  const layer=$('#guide-cues');
-  layer.hidden=!guideVisible||blocksMapExploration()||!scene?.relationshipMap;
-  if(layer.hidden){layer.replaceChildren();lastGuideCueMarkup='';return;}
-  const panel=$('#guide-panel').getBoundingClientRect(),targets=guideTargets(),shown=[],projections=new Map();
-  for(const target of targets){
-    const object=space.byKey.get(target.key);
-    if(!object||!scene.canLocate(object))continue;
-    const p=scene.project(object.position);
-    // V55 places domain anchors above the real highest nodes. A projected
-    // source inside the canvas is still reachable through its displaced cue,
-    // even if it sits above the old V53 inset or behind the instruction card.
-    // Cue placement below independently reserves all interactive panels.
-    const formal=scene.starCupGuideFocus;
-    const clear=formal?(object.kind==='theme'||p.visible&&p.x>=0&&p.x<=scene.width&&p.y>=0&&p.y<=scene.height):
-      p.visible&&p.x>50&&p.x<innerWidth-90&&p.y>155&&p.y<innerHeight-120
-      &&!(p.x>panel.left-45&&p.x<panel.right+75&&p.y>panel.top-40&&p.y<panel.bottom+65);
-    if(clear){
-      projections.set(target.key,{x:p.x,y:p.y,visible:!formal||p.visible&&p.x>=0&&p.x<=scene.width&&p.y>=0&&p.y<=scene.height});
-      shown.push(`<button type="button" class="guide-cue" data-action="guide-visit" data-key="${esc(target.key)}" aria-label="${esc(target.label)}：${esc(displayTitle(object))}" title="${esc(target.label)}：${esc(displayTitle(object))}"><span class="guide-cue-action"><span class="guide-cue-dot" aria-hidden="true"></span>${esc(target.label)}</span><strong class="guide-cue-name">${esc(displayTitle(object))}</strong></button>`);
-    }else{
-      const cx=Math.max(panel.right+100,Math.min(innerWidth-135,Math.max(p.x||0,0))),cy=Math.max(185,Math.min(innerHeight-155,Math.max(p.y||0,0)));
-      const dx=p.x-cx,dy=p.y-cy,arrow=Math.abs(dx)>Math.abs(dy)?dx<0?'←':'→':dy<0?'↑':'↓';
-      projections.set(target.key,{x:cx,y:cy,visible:false});
-      shown.push(`<span class="guide-cue guide-cue-offscreen" data-key="${esc(target.key)}" aria-label="目标在当前可视区域外：${esc(displayTitle(object))}"><span class="guide-cue-action">${arrow} ${esc(target.label)}</span><strong class="guide-cue-name">${esc(displayTitle(object))}</strong><small>移动地图寻找</small></span>`);
-    }
-  }
-  // Compare the content, not innerHTML after positioning. The positions are
-  // updated in place on camera movement, so clicking is not repeatedly reset.
-  const html='<svg class="guide-cue-leaders" aria-hidden="true"></svg>'+shown.join('');
-  if(lastGuideCueMarkup!==html){layer.innerHTML=html;lastGuideCueMarkup=html;}
-  const occupied=[{x:panel.left,y:panel.top,w:panel.width,h:panel.height}],tethers=[];
-  if(scene.starCupGuideFocus)for(const el of document.querySelectorAll('#focus-card,.tool-rail,.primary-nav,.top-tools')){
-    if(el.hidden||!el.getClientRects().length)continue;
-    const r=el.getBoundingClientRect();if(r.width&&r.height)occupied.push({x:r.left,y:r.top,w:r.width,h:r.height});
-  }
-  // Keep persistent theme landmarks unobstructed. The map labels themselves
-  // retain their full text and remain clickable throughout the guide.
-  for(const el of document.querySelectorAll('.space-label.theme:not([hidden])')){
-    const r=el.getBoundingClientRect();
-    if(r.width&&r.height)occupied.push({x:r.left,y:r.top,w:r.width,h:r.height});
-  }
-  for(const cue of layer.querySelectorAll('.guide-cue')){
-    const point=projections.get(cue.dataset.key);
-    if(!point)continue;
-    cue.hidden=false; // Re-measure if a prior narrow viewport could not fit it.
-    const rect=placeGuideCue({x:point.x,y:point.y,w:cue.offsetWidth,h:cue.offsetHeight,
-      viewport:{w:innerWidth,h:innerHeight},occupied});
-    if(!rect){cue.hidden=true;continue;}
-    cue.hidden=false;
-    cue.style.left=`${rect.x.toFixed(1)}px`;
-    cue.style.top=`${rect.y.toFixed(1)}px`;
-    occupied.push(rect);
-    if(point.visible){
-      // Dotted neutral tethers indicate only where the on-screen instruction
-      // belongs; they do NOT represent mathematical prerequisite edges.
-      const tx=Math.max(rect.x,Math.min(rect.x+rect.w,point.x));
-      const ty=Math.max(rect.y,Math.min(rect.y+rect.h,point.y));
-      if(Math.hypot(tx-point.x,ty-point.y)>8)
-        tethers.push(`<path d="M ${tx.toFixed(1)} ${ty.toFixed(1)} L ${point.x.toFixed(1)} ${point.y.toFixed(1)}"/>`);
-    }
-  }
-  const leaders=layer.querySelector('.guide-cue-leaders');
-  if(leaders){leaders.setAttribute('viewBox',`0 0 ${innerWidth} ${innerHeight}`);leaders.innerHTML=tethers.join('');}
-}
-function renderGuide(){
-  const panel=$('#guide-panel');
-  document.body.classList.toggle('guide-mode',!!guideVisible&&!blocksMapExploration()&&!!scene?.relationshipMap);
-  panel.hidden=!guideVisible||blocksMapExploration()||!scene?.relationshipMap;
-  if(panel.hidden){renderGuideCues();return;}
-  const step=guideSteps[learning.daily.guide?.step||0],index=guideSteps.indexOf(step);
-  if(!step){panel.hidden=true;renderGuideCues();return;}
-  document.body.dataset.guideStep=String(index);
-  const nextText=['沿连接出发','观察分叉','观察汇合','自己选路'][index]||'';
-  panel.innerHTML=`<div class="guide-head"><span class="guide-step">发现知识的联系</span><span class="guide-count">${String(index+1).padStart(2,'0')} <span aria-hidden="true">/</span> ${String(guideSteps.length).padStart(2,'0')}</span></div>
-    <progress class="guide-progress" max="${guideSteps.length}" value="${index+1}" aria-label="导览观察步骤 ${index+1} / ${guideSteps.length}"></progress>
-    <h2>${esc(step.title)}</h2>
-    <p class="guide-hint">${esc(step.hint)}</p>
-    <p class="guide-status" role="status"><span class="guide-status-dot" aria-hidden="true"></span><span>${esc(guideStepMessage(index))}</span></p>
-    <div class="guide-actions">
-      ${index<4?button('guide-step',nextText,`data-step="${index+1}" ${guideReady()?'':'disabled'}`,'primary-button'):''}
-      <div class="guide-actions-secondary">
-        ${index?button('guide-step','上一步',`data-step="${index-1}"`,'plain-button'):''}
-        ${index>0&&!scene.starCupGuideSelection?button('guide-learn','动手试试',`data-id="${step.anchor}"`,'plain-button'):''}
-        ${button('guide-exit','退出引导','','plain-button')}
-      </div>
-    </div>`;
-  positionGuide();renderGuideCues();
-}
-function activateGuide(index,{record=true,animate=true,fit=true,rememberView=false}={}){
-  if(!scene?.relationshipMap||!guideSteps[index]||blocksMapExploration())return;
-  if(rememberView)remember();
-  if(record&&!recordGuide(index,true))return;
-  if(!guideVisible||index===0)guideObserved=new Set();
-  if(scene.guideFocus?.step!==index||!guideVisible)guideWalkSeen=new Set();
-  guideVisible=true;guideSuspended=false;closePopovers();
-  scene.setGuideFocus(guideSteps,index,{animate,fit});
-  scene.setGuideTargets(guideTargets().map(t=>t.key),[...guideObserved]);
-  setHash(guideSteps[index].overview?null:'node:'+guideSteps[index].anchor);
-  renderFocus();renderGuide();renderLocation();scheduleSave();
-}
-function visitGuideTarget(key){
-  if(!guideVisible)return false;
-  if(scene.starCupGuideSelection===key){clearGuideObservation();return true;}
-  if(!guideTargets().some(t=>t.key===key))return false;
-  const index=learning.daily.guide?.step||0;
-  if(index===4){
-    leaveGuide();
-    choose(key,{openLesson:false,inPlace:true});
-    return true;
-  }
-  guideWalkSeen.add(key);guideObserved.add(key);
-  if(index===0){activateGuide(1);return true;}
-  scene.setGuideTargets(guideTargets().map(t=>t.key),[...guideObserved]);
-  if(scene.starCupGuideFocus&&key.startsWith('node:'))scene.setGuideObservation(key);
-  renderGuide();renderFocus();renderLocation();scheduleSave();
-  return true;
-}
-function clearGuideObservation(){if(!scene?.starCupGuideFocus)return false;if(scene.starCupGuideSelection){scene.setGuideObservation(null);renderGuide();renderFocus();renderLocation();}return true;}
-function leaveGuide({record=true}={}){if(!guideVisible&&!guideSuspended)return;const step=learning.daily.guide?.step||0;const clearSelection=scene.starCupGuideFocus;guideVisible=false;guideSuspended=false;guideWalkSeen=new Set();guideObserved=new Set();scene.clearGuideFocus();if(clearSelection){scene.select(null);setHash(null);}if(record)recordGuide(step,false);renderGuide();renderFocus();renderLocation();scheduleSave();}
-function returnFromLesson(){if(journeySuspended)resumeJourney();const resumeGuide=guideSuspended&&learning.daily.guide?.active&&scene.relationshipMap&&guideSteps[learning.daily.guide.step];if(!resumeGuide)guideSuspended=false;const stableKnowledge=scene.relationshipMap&&!resumeGuide&&space.byKey.get(scene.selected)?.kind==='node';const selected=scene.selected;closeJourney(!resumeGuide&&!stableKnowledge);if(resumeGuide)activateGuide(learning.daily.guide.step,{record:false});else if(stableKnowledge){scene.select(selected);scene.setRelations('source');setHash(selected);renderFocus();renderLocation();scheduleSave();}setTaskSurfaceUrl('explore',{replace:true});restoreTaskSurface();}
+function returnFromLesson(){if(journeySuspended)resumeJourney();const stableKnowledge=scene.relationshipMap&&space.byKey.get(scene.selected)?.kind==='node';const selected=scene.selected;closeJourney(!stableKnowledge);if(stableKnowledge){scene.select(selected);scene.setRelations('source');setHash(selected);renderFocus();renderLocation();scheduleSave();}setTaskSurfaceUrl('explore',{replace:true});restoreTaskSurface();}
 function closePopovers(){document.querySelectorAll('.popover').forEach(p=>p.hidden=true);}
 function setHash(key){history.replaceState(null,'',key?'#space/'+key.replace(':','/'):'#space');}
-function deselectKnowledge(){if(!scene||clearGuideObservation())return;remember();
+function deselectKnowledge(){if(!scene)return;remember();
   // Closing B returns map selection to A; never unload A's live workpiece.
   const learningKey=journeyOpen&&!journeySuspended&&activeSessionId?'node:'+sessionMeta(activeSessionId)?.topicId:null;
   scene.select(learningKey||null);
   if(!learningKey){activeRouteId=null;scene.setLearningRoute(null);scene.setLearningSection(null);}
   setHash(learningKey);renderFocus();renderLocation();scheduleSave();
 }
-function cylinderSessionState(){return cylinderSessionPresentation({cylinder:!!scene?.cylinderMap,surface:taskSurfaceFromUrl(),journeyOpen,journeySuspended,sessionId:activeSessionId,guideVisible,guideSuspended});}
+function cylinderSessionState(){return cylinderSessionPresentation({cylinder:!!scene?.cylinderMap,surface:taskSurfaceFromUrl(),journeyOpen,journeySuspended,sessionId:activeSessionId});}
 function cylinderExplorer(){return cylinderSessionState().explore;}
 // V55 shares parked-session protection, not the V54-only active header.
 function keepCylinderLessonMounted(){return (isV54Map()&&cylinderSessionState().mounted)||parkedCylinderSession();}
@@ -386,7 +235,6 @@ function toggleCylinderTheme(id){
   scene.setCylinderThemeFilter(next);renderLocation();scheduleSave();
 }
 function selectMapKey(key){
-  if(scene.starCupGuideFocus){visitGuideTarget(key);return;}
   if(!pauseCylinderForMap())return;
   if(cylinderExplorer()){
     const o=space.byKey.get(key);
@@ -396,8 +244,8 @@ function selectMapKey(key){
   choose(key);
 }
 function focusSelected(){const o=space.byKey.get(scene.selected);if(o&&scene.canLocate(o)){scene.panIntoViewWithoutZoom(o,true);scheduleSave();}}
-function choose(key,{animate=true,history=true,openLesson=worldLayout!=='network'||taskSurfaceFromUrl()==='learn',inPlace=true,keepCylinderEntries=false}={}){const object=space.byKey.get(key);if(!object)return;if(!keepCylinderEntries)closeCylinderEntries();else scene.setCylinderEntryPreview(null);if(guideVisible){visitGuideTarget(key);return;}const surface=taskSurfaceFromUrl();const keepLearning=journeyOpen&&!journeySuspended&&!!activeSessionId&&surface==='learn';
-  if(journeyOpen&&!keepLearning&&!keepCylinderLessonMounted())closeJourney(false,{clearFrame:surface!=='learn'});if(guideVisible||guideSuspended)leaveGuide();else if(learning.daily.guide?.active&&scene.relationshipMap)recordGuide(learning.daily.guide.step,false);if(history)remember();pointerPreview=null;focusPreview=null;scene.setPreview(null);closePopovers();if(!keepLearning){activeRouteId=null;scene.setLearningRoute(null);scene.setLearningSection(null);}if(inPlace){if(scene.relationshipMap&&!scene.selected&&object.kind==='node'&&animate)scene.beginViewTransition('to-focus',850);else scene.viewTransition=null;scene.select(key);}else scene.focus(key,{animate});if(cylinderExplorer()&&object.kind==='node')scene.setCylinderLock(true);setHash(key);
+function choose(key,{animate=true,history=true,openLesson=worldLayout!=='network'||taskSurfaceFromUrl()==='learn',inPlace=true,keepCylinderEntries=false}={}){const object=space.byKey.get(key);if(!object)return;if(!keepCylinderEntries)closeCylinderEntries();else scene.setCylinderEntryPreview(null);const surface=taskSurfaceFromUrl();const keepLearning=journeyOpen&&!journeySuspended&&!!activeSessionId&&surface==='learn';
+  if(journeyOpen&&!keepLearning&&!keepCylinderLessonMounted())closeJourney(false,{clearFrame:surface!=='learn'});if(history)remember();pointerPreview=null;focusPreview=null;scene.setPreview(null);closePopovers();if(!keepLearning){activeRouteId=null;scene.setLearningRoute(null);scene.setLearningSection(null);}if(inPlace){if(scene.relationshipMap&&!scene.selected&&object.kind==='node'&&animate)scene.beginViewTransition('to-focus',850);else scene.viewTransition=null;scene.select(key);}else scene.focus(key,{animate});if(cylinderExplorer()&&object.kind==='node')scene.setCylinderLock(true);setHash(key);
   // Reviewing historical evidence is read-only. Selection must not validate,
   // clone, persist or refresh every learning record just to show another node.
   if(surface!=='trail'){
@@ -415,12 +263,12 @@ function choose(key,{animate=true,history=true,openLesson=worldLayout!=='network
   }else{renderFocus();renderLocation();}
   if(parkedCylinderSession())saveView();else scheduleSave();
 }
-function overview({animate=true,saveHistory=true}={}){if(!pauseCylinderForMap())return;closeCylinderObservationDetails();closeCylinderEntries();if(journeyOpen&&!keepCylinderLessonMounted()&&!(taskSurfaceFromUrl()==='learn'&&!journeySuspended))closeJourney(false);if(guideVisible||guideSuspended)leaveGuide();if(saveHistory)remember();closePopovers();if(!journeyOpen){activeRouteId=null;scene.setLearningRoute(null);scene.setLearningSection(null);}scene.overview(animate);setHash(null);renderFocus();renderLocation();if(parkedCylinderSession())saveView();else scheduleSave();}
-function back(){if(!pauseCylinderForMap())return;if(journeyOpen&&!keepCylinderLessonMounted()&&!(taskSurfaceFromUrl()==='learn'&&!journeySuspended))closeJourney(false);if(guideVisible||guideSuspended)leaveGuide();const previous=visits.pop();if(!previous)return;pointerPreview=null;focusPreview=null;scene.select(previous.selected);if(scene.cylinderMap){scene.setCylinderThemeFilter(previous.cylinderThemeFilter);scene.setCylinderLock(previous.cylinderLocked);}activeRouteId=previous.learningRouteId||null;setHash(previous.selected);$('#back-button').disabled=!visits.length;renderFocus();renderLocation();restoreFocus(previous);if(parkedCylinderSession())saveView();else scheduleSave();}
+function overview({animate=true,saveHistory=true}={}){if(!pauseCylinderForMap())return;closeCylinderObservationDetails();closeCylinderEntries();if(journeyOpen&&!keepCylinderLessonMounted()&&!(taskSurfaceFromUrl()==='learn'&&!journeySuspended))closeJourney(false);if(saveHistory)remember();closePopovers();if(!journeyOpen){activeRouteId=null;scene.setLearningRoute(null);scene.setLearningSection(null);}scene.overview(animate);setHash(null);renderFocus();renderLocation();if(parkedCylinderSession())saveView();else scheduleSave();}
+function back(){if(!pauseCylinderForMap())return;if(journeyOpen&&!keepCylinderLessonMounted()&&!(taskSurfaceFromUrl()==='learn'&&!journeySuspended))closeJourney(false);const previous=visits.pop();if(!previous)return;pointerPreview=null;focusPreview=null;scene.select(previous.selected);if(scene.cylinderMap){scene.setCylinderThemeFilter(previous.cylinderThemeFilter);scene.setCylinderLock(previous.cylinderLocked);}activeRouteId=previous.learningRouteId||null;setHash(previous.selected);$('#back-button').disabled=!visits.length;renderFocus();renderLocation();restoreFocus(previous);if(parkedCylinderSession())saveView();else scheduleSave();}
 // A single relationship panorama. Stage selection changes emphasis only; no nodes or positions move.
 function renderGradeMapFilter(){
   const host=$('#grade-map-filter');if(!scene||!host)return;
-  host.hidden=worldLayout!=='network'||!scene.relationshipMap||guideVisible||blocksMapExploration();
+  host.hidden=worldLayout!=='network'||!scene.relationshipMap||blocksMapExploration();
   for(const b of host.querySelectorAll('[data-action="grade-map-stage"]'))
     b.setAttribute('aria-pressed',String(b.dataset.stage===selectedGradeStage));
   const status=$('#grade-map-filter-status');
@@ -550,7 +398,7 @@ function renderLearningMapContext(){
   }
   if(disclosure){disclosure.hidden=!compact;if(!compact)disclosure.open=false;}
   const destination=compact?disclosure:active?$('#journey-surface'):$('#space-app');
-  if(host.parentElement!==destination){if(compact)destination.append(host);else destination.insertBefore(host,active?$('#journey-frame'):$('#guide-panel'));}
+  if(host.parentElement!==destination){if(compact||!active)destination.append(host);else destination.insertBefore(host,$('#journey-frame'));}
   host.hidden=!active;
   document.body.classList.toggle('has-learning-map-context',!!active);
   if(toggle){toggle.hidden=!active;if(compact){toggle.textContent='暂回探索';toggle.setAttribute('aria-expanded','false');}}
@@ -643,11 +491,11 @@ function renderNetworkGuide(){
     }
   }else hoverTitle.removeAttribute('title');
   if(scene.cylinderMap){
-    const inspector=$('#cylinder-hover-inspector'),show=(scene.starCupGuideFocus&&guideVisible&&!blocksMapExploration()&&!scene.starCupGuideSelection||cylinderExplorer()&&!cylinderEntriesOpen()&&!scene.selected&&!scene.relativeHover)&&hoverObject?.kind==='node';
+    const inspector=$('#cylinder-hover-inspector'),show=(cylinderExplorer()&&!cylinderEntriesOpen()&&!scene.selected&&!scene.relativeHover)&&hoverObject?.kind==='node';
     if(inspector){
       if(show&&inspector.dataset.key!==hoverObject.key){
         const formal=scene.networkVersion===STAR_CUP_VERSION;
-        inspector.innerHTML=(formal?'<span class="star-cup-observation-state">正在观察</span>':'')+'<strong>'+esc(displayTitle(hoverObject))+'</strong>'+cylinderInspection(hoverObject)+'<small>'+(formal?(scene.starCupGuideFocus&&!scene.guideFocus.targetKeys?.has(hoverObject.key)?'可观察，按导览提示选择目标':'点击选中，查看完整前置知识'):'点击锁定真实前置链')+'</small>';
+        inspector.innerHTML=(formal?'<span class="star-cup-observation-state">正在观察</span>':'')+'<strong>'+esc(displayTitle(hoverObject))+'</strong>'+cylinderInspection(hoverObject)+'<small>'+(formal?'点击选中，查看完整前置知识':'点击锁定真实前置链')+'</small>';
         inspector.dataset.key=hoverObject.key;
       }
       inspector.hidden=!show;if(!show)delete inspector.dataset.key;
@@ -656,7 +504,7 @@ function renderNetworkGuide(){
   $('#network-edge-controls').hidden=!scene.relationshipMap;
   renderGradeMapFilter();
   const structureControls=$('#overview-structure-controls');
-  if(structureControls){structureControls.hidden=!scene.relationshipMap||!!scene.selected||guideVisible||blocksMapExploration();
+  if(structureControls){structureControls.hidden=!scene.relationshipMap||!!scene.selected||blocksMapExploration();
     // The curriculum row changes the guide's height. Anchor structure tools
     // below the actual guide instead of letting a fixed y overlap edge controls.
     if(!structureControls.hidden){
@@ -668,11 +516,10 @@ function renderNetworkGuide(){
     }
     for(const button of structureControls.querySelectorAll('[data-action="overview-structure"]'))button.setAttribute('aria-pressed',String(button.dataset.structure===scene.structureMode));}
    document.body.dataset.localFocus=scene.localRelationshipFocus?'true':'false';
-   const localExit=$('#local-overview-exit');if(localExit)localExit.hidden=!scene.localRelationshipFocus||blocksMapExploration()||guideVisible;
+   const localExit=$('#local-overview-exit');if(localExit)localExit.hidden=!scene.localRelationshipFocus||blocksMapExploration();
    const allNodesButton=$('[data-action="all-nodes"]');if(allNodesButton)allNodesButton.hidden=scene.relationshipMap;
   if(scene.relationshipMap){const shellButton=$('[data-action="overview-shells"]');if(shellButton){shellButton.hidden=!!scene.selected||!scene.overviewShells.length;shellButton.setAttribute('aria-pressed',String(scene.overviewShellsEnabled));shellButton.textContent=scene.overviewShellsEnabled?'隐藏知识群外壳':`试看知识群外壳 · ${scene.overviewShells.length}`;}for(const b of document.querySelectorAll('[data-action="edge-display"]'))b.setAttribute('aria-pressed',String(b.dataset.edgeDisplay===scene.edgeDisplay));$('#network-edge-hint').textContent=scene.cylinderMap?'背景线按独立开关与强度显示；锁定关系不受背景开关限制。':scene.edgeDisplay==='outline'?'只简化背景；选中后仍显示全部直接联系':scene.edgeDisplay==='critical'?'显示全部关键联系；辅助联系可在节点中查看':'显示关键与辅助联系';}
   for(const b of document.querySelectorAll('#network-legend [data-action="network-theme"]'))b.setAttribute('aria-pressed',String(scene.cylinderMap?scene.cylinderThemeFilter===b.dataset.id||scene.selected==='theme:'+b.dataset.id:scene.selected==='theme:'+b.dataset.id));
-  const guide=learning.daily.guide,guideEntry=$('[data-action="guide-start"]');guideEntry.hidden=!guideSteps.length||guideVisible||blocksMapExploration();guideEntry.textContent=guide?.step>0&&guide.step<guideSteps.length-1?'继续发现知识的联系':'发现知识的联系';
   for(const b of document.querySelectorAll('[data-action="network-view"]')){const match=b.dataset.view==='side'?'relations':b.dataset.view==='top'?'map':'oblique';b.setAttribute('aria-pressed',String(current&&!rotated&&match===mode));b.disabled=false;if(b.dataset.view==='oblique')b.textContent=scene.localRelationshipFocus?'立体视角':'立体总览';b.title='只转动镜头，知识点保持原位';if(scene.cylinderMap){const labels={top:'顶视',side:'侧视',oblique:'立体'};b.textContent=labels[b.dataset.view];b.title=labels[b.dataset.view]+' · 只转动镜头，知识点保持原位';}}
 }
 function networkRelations(o,relations){
@@ -970,25 +817,12 @@ function cylinderCompactBody(o,action,locked,formal,details,wasOpen){
   }
   return `<div class="cylinder-compact-inspection${relative?' relative-compact-card':''}">${cylinderInspection(o,{locked})}${formal?`<p class="star-cup-lock-progress">学习状态：${esc(visibleProgress(o.id))}</p>`:''}${action}</div><details id="cylinder-node-details" ${wasOpen?'open':''}><summary>${relative?'更多内容和联系':'更多知识详情与联系'}</summary>${details}</details>`;
 }
-function renderGuideObservation(card){
-  const o=space.byKey.get(scene.starCupGuideSelection);
-  if(!o||blocksMapExploration()){card.hidden=true;delete card.dataset.focusPresentation;document.body.classList.remove('has-context-card');return;}
-  const same=card.dataset.currentKey===o.key,wasOpen=same&&!!card.querySelector('#cylinder-node-details[open]'),scroll=same?card.scrollTop:0;
-  const lesson=lessonForTopic(o.id),record=lesson&&learning.lessons?.[lesson],unfinished=!!record&&!lessonSummary(record).completed&&(Object.keys(record.models||{}).length>0||Object.values(record.cases||{}).some(c=>c.attempts?.length)||!!record.draft?.trim());
-  const lock=buildCylinderLock(space.atlas,space.relationshipIds,o.id),ancestors=new Set([o.id]);
-  for(const id of ancestors)for(const edge of lock.links)if(edge.strength==='hard'&&edge.topicId===id)ancestors.add(edge.prerequisiteId);
-  ancestors.delete(o.id);
-  const details=conceptExplanationHtml(o.id)+`<section class="focus-context-section"><h3>关键前置知识</h3><ul>${[...ancestors].map(id=>'<li>'+esc(displayTitle(space.byKey.get('node:'+id)))+'</li>').join('')||'<li>无</li>'}</ul></section>`;
-  card.dataset.kind='node';card.dataset.focusPresentation='locked';card.dataset.currentKey=o.key;card.style.setProperty('--object-color',o.color);
-  card.innerHTML=`<div class="focus-sticky"><div class="focus-heading"><span class="overline">已选中 · 知识点</span>${button('deselect','×','aria-label="取消选择，不移动镜头"','plain-button')}</div><h2>${esc(displayTitle(o))}</h2></div>`+cylinderCompactBody(o,lesson?button('guide-learn',unfinished?'继续学习':'开始学习',`data-id="${esc(o.id)}"`,'primary-button'):'',true,true,details,wasOpen);
-  card.hidden=false;card.scrollTop=scroll;document.body.classList.add('has-context-card');updateOverlays();
-}
-function renderFocus(){if(!scene)return;const card=$('#focus-card');if(guideVisible&&scene.starCupGuideFocus){renderGuideObservation(card);return;}const o=space.byKey.get(scene.selected);
+function renderFocus(){if(!scene)return;const card=$('#focus-card');const o=space.byKey.get(scene.selected);
   const learningTopic=activeSessionId&&sessionMeta(activeSessionId)?.topicId;
   const learningKey=journeyOpen&&!journeySuspended&&learningTopic?'node:'+learningTopic:null;
   const exploringDuringLesson=!isV54Map()&&!!learningKey&&!!o&&o.key!==learningKey;
   document.body.classList.toggle('has-explore-selection',exploringDuringLesson);
-  if(!o||(journeyOpen&&!journeySuspended&&!exploringDuringLesson)||guideVisible||panels.has(o.id)){card.hidden=true;document.body.classList.remove('has-context-card');return;}
+  if(!o||(journeyOpen&&!journeySuspended&&!exploringDuringLesson)||panels.has(o.id)){card.hidden=true;document.body.classList.remove('has-context-card');return;}
   const lockedStarCup=scene.networkVersion===STAR_CUP_VERSION&&cylinderExplorer()&&o.kind==='node'&&scene.cylinderLocked;
   if(lockedStarCup)card.dataset.focusPresentation='locked';else delete card.dataset.focusPresentation;
   card.dataset.kind=o.kind;if(worldLayout==='network')card.style.visibility='visible';card.style.setProperty('--object-color',o.color);
@@ -1054,7 +888,6 @@ function openLearningLesson(id,{restore=false,questionId=null,preserveSurface=fa
  if(leaveTrailOnSuccess){closeUtility();setTaskSurfaceUrl('explore',{replace:true});}
  if(sameParked){navigateTaskSurface('learn');return true;}
  if(!preserveSurface)setTaskSurfaceUrl('learn',{replace:taskSurfaceFromUrl()==='learn'});journeySuspended=false;hideLearningHub();closeUtility();closePopovers();for(const key of [...panels.keys()])closePanel(key);
- if(guideVisible){guideVisible=false;guideSuspended=true;scene.clearGuideFocus();renderGuide();}
  activeRouteId=sessionRoute(id).id;scene.setLearningRoute(activeRouteId);activeSessionId=id;activeQuestionId=questionId;activeLessonId=BRIDGES[id]?.to||id;journeyOpen=true;$('#journey-surface').style.removeProperty('--learning-desired-height');scene.select('node:'+sessionMeta(id).topicId);setHash('node:'+sessionMeta(id).topicId);scene.setRelations(scene.relationshipMap?'source':'off');$('#journey-surface').hidden=false;document.body.classList.add('has-journey');$('#focus-card').hidden=true;$('#continue-card').hidden=true;
  $('[data-action="close-journey"]').textContent=isV54Map()?'结束本次学习':'返回知识空间 ×';
  setWorkbenchForeground('learn');
@@ -1075,7 +908,7 @@ function openLearningLesson(id,{restore=false,questionId=null,preserveSurface=fa
 }
 
 function suspendJourney(){if(!journeyOpen||journeySuspended)return;journeySuspended=true;document.body.classList.remove('has-journey');$('#journey-surface').hidden=true;scene.setRelations(activeSessionId&&scene.relationshipMap?'source':'off');renderFocus();renderLocation();updatePrimaryNavigation();scheduleSave();}
-function resumeJourney(){if(!journeyOpen||!journeySuspended)return;journeySuspended=false;if(scene.cylinderMap&&guideVisible){guideVisible=false;guideSuspended=true;scene.clearGuideFocus();renderGuide();}$('#journey-surface').hidden=false;document.body.classList.add('has-journey');setWorkbenchForeground('learn');scene.setRelations(activeSessionId&&scene.relationshipMap?'source':'off');renderFocus();if(scene.cylinderMap)renderLocation();else renderLearningMapContext();updatePrimaryNavigation();scheduleSave();}
+function resumeJourney(){if(!journeyOpen||!journeySuspended)return;journeySuspended=false;$('#journey-surface').hidden=false;document.body.classList.add('has-journey');setWorkbenchForeground('learn');scene.setRelations(activeSessionId&&scene.relationshipMap?'source':'off');renderFocus();if(scene.cylinderMap)renderLocation();else renderLearningMapContext();updatePrimaryNavigation();scheduleSave();}
 function closeJourney(returnToPack=false,{clearFrame=true}={}){pendingNativeFrame=null;journeySuspended=false;const route=activeLessonId?routeFor(activeLessonId):null,pack=route?.packIds[0]||'same-amount';activeLessonId=null;activeSessionId=null;activeQuestionId=null;journeyOpen=false;$('#journey-surface').hidden=true;$('#journey-surface').style.removeProperty('--learning-desired-height');// Replace the retired lesson document without adding a child-frame history
  // entry that would intercept the parent Back action after explicit close.
  if(clearFrame)replaceEmbeddedFrame($('#journey-frame'),'about:blank');document.body.classList.remove('has-journey');scene.setRelations('off');renderLearningMapContext();if(returnToPack){choose('pack:'+pack);activeRouteId=route?.id||null;scene.setLearningRoute(activeRouteId);renderFocus();}updatePrimaryNavigation();scheduleSave();}
@@ -1122,8 +955,8 @@ function exploringMapLeft(side,panelWidth){
   return Math.max(side,Math.floor(scene.host.getBoundingClientRect().right)-panelWidth-side);
 }
 function updateOverlays(){
-  positionGuide();renderGuideCues();syncCylinderEntries();
-  const o=space.byKey.get(scene.starCupGuideSelection||scene.selected),card=$('#focus-card');if(o&&!card.hidden){const p=scene.project(o.position);if(worldLayout!=='network'&&!p.visible)card.style.visibility='hidden';else {card.style.visibility='visible';const minCardTop=innerWidth>800?112:innerWidth>620?138:112;
+  syncCylinderEntries();
+  const o=space.byKey.get(scene.selected),card=$('#focus-card');if(o&&!card.hidden){const p=scene.project(o.position);if(worldLayout!=='network'&&!p.visible)card.style.visibility='hidden';else {card.style.visibility='visible';const minCardTop=innerWidth>800?112:innerWidth>620?138:112;
     if(worldLayout==='network'){
       // A single stable context rail: no chasing projected nodes and no
       // shifting the knowledge card as the camera or selected node changes.
@@ -1131,7 +964,7 @@ function updateOverlays(){
       const compact=innerWidth<=800,side=compact?12:innerWidth<=1100?18:24;
       const guideRect=scene.cylinderMap?$('#network-guide')?.getBoundingClientRect():null;
       const topBase=Math.max(compact?143:94,guideRect?.width>=innerWidth*.7?guideRect.bottom+12:0);
-      const closedInspector=(cylinderExplorer()||scene.starCupGuideFocus)&&o.kind==='node'&&card.querySelector('#cylinder-node-details:not([open])');
+      const closedInspector=cylinderExplorer()&&o.kind==='node'&&card.querySelector('#cylinder-node-details:not([open])');
       const panelWidth=compact?Math.min(360,innerWidth-24,Math.max(260,Math.round(innerWidth*.45))):Math.min(354,Math.max(285,innerWidth*.265));
       const nav=scene.cylinderMap&&cylinderEntriesOpen()?$('#cylinder-entry-nav'):null;
       const dockedEntry=nav?.dataset.compact==='true';
@@ -1175,7 +1008,7 @@ function updateOverlays(){
   if(journeyOpen&&!journeySuspended&&o?.kind==='node'&&scene.canLocate(o)){const source=scene.project(o.position),r=$('#journey-surface').getBoundingClientRect();if(source.visible&&Math.hypot(source.x-r.left,source.y-r.top)<180)tethers.push(`<path d="M ${source.x} ${source.y} L ${Math.max(r.left,Math.min(r.right,source.x))} ${Math.max(r.top+25,Math.min(r.bottom-25,source.y))}"/>`);}
   $('#work-tethers').innerHTML=tethers.join('');
   const d=scene.camera.position.distanceTo(scene.controls.target)/(scene.global?scene.camera.zoom:1);$('#distance-meter').style.width=`${Math.max(8,Math.min(100,Math.log(8000/d)/Math.log(8000/30)*100))}%`;
-  return [...document.querySelectorAll('#focus-card,#guide-panel,#guide-cues .guide-cue,.work-panel,#journey-surface,.tool-rail,#workspace-list,#continue-card,#network-guide,#learning-map-context,#cylinder-entry-nav,#cylinder-hover-inspector')].filter(el=>!el.hidden&&el.style.visibility!=='hidden'&&el.getClientRects().length).map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});
+  return [...document.querySelectorAll('#focus-card,.work-panel,#journey-surface,.tool-rail,#workspace-list,#continue-card,#network-guide,#learning-map-context,#cylinder-entry-nav,#cylinder-hover-inspector')].filter(el=>!el.hidden&&el.style.visibility!=='hidden'&&el.getClientRects().length).map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});
 }
 // The main navigation is a surface switch over the single map and existing records.
 // It does not select knowledge, move a camera or write learning evidence.
@@ -1385,7 +1218,7 @@ document.addEventListener('click',event=>{
      choose(key,{openLesson:false});
      if(scene.selected===key){scene.panIntoViewWithoutZoom(target,true);scheduleSave();}
    }
-   else if(action==='overview'){if(cylinderExplorer())clearCylinderObservation();else overview();}else if(action==='back')back();else if(action==='focus-selected')focusSelected();else if(action==='choose')choose(key,{inPlace:true,openLesson:taskSurfaceFromUrl()==='learn'||!el.closest('.grade-distribution')&&(worldLayout!=='network'||!!el.closest('.route-choices'))});else if(action==='grade-open-pack')choose('pack:'+id,{inPlace:true,openLesson:false});else if(action==='open'){if(guideVisible)return;const lesson=lessonForTopic(id);if(lesson)openLearningLesson(lesson);else openPanel(id);}else if(action==='open-legacy')openPanel(id);
+   else if(action==='overview'){if(cylinderExplorer())clearCylinderObservation();else overview();}else if(action==='back')back();else if(action==='focus-selected')focusSelected();else if(action==='choose')choose(key,{inPlace:true,openLesson:taskSurfaceFromUrl()==='learn'||!el.closest('.grade-distribution')&&(worldLayout!=='network'||!!el.closest('.route-choices'))});else if(action==='grade-open-pack')choose('pack:'+id,{inPlace:true,openLesson:false});else if(action==='open'){const lesson=lessonForTopic(id);if(lesson)openLearningLesson(lesson);else openPanel(id);}else if(action==='open-legacy')openPanel(id);
   else if(action==='search')openSearch();else if(action==='list-pack')openSearch(id);else if(action==='search-more'){searchLimit+=24;renderSearch();}
   else if(action==='close-popover')closePopovers();
   else if(action==='grade-map-stage'){
@@ -1402,20 +1235,13 @@ document.addEventListener('click',event=>{
   else if(action==='cylinder-entry')selectCylinderEntry(key);
   else if(action==='cylinder-option'&&scene.cylinderMap){const option=el.dataset.option;scene.setCylinderOption(option,!scene.cylinderOptions[option]);renderNetworkGuide();scheduleSave();}
   else if(action==='map-version'||action==='formal-map'){
-    if(journeyOpen||guideVisible||guideSuspended||panels.size){toast('请先返回知识空间，再切换星图。当前学习现场不会被重新加载。');return;}
+    if(journeyOpen||panels.size){toast('请先返回知识空间，再切换星图。当前学习现场不会被重新加载。');return;}
     clearTimeout(saveTimer);saveView();const url=new URL(location.href);url.searchParams.set('world','network');url.searchParams.set('layout',action==='formal-map'?String(STAR_CUP_VERSION):scene.cylinderMap?'53':'54');url.searchParams.set('surface','explore');url.searchParams.set('mapSwitch','1');url.hash='atlas';location.assign(url.href);
   }
   else if(action==='network-view'){remember();scene.viewFrom(el.dataset.view);renderLocation();renderFocus();scheduleSave();}
   else if(action==='edge-display'){scene.setEdgeDisplay(el.dataset.edgeDisplay);renderNetworkGuide();scheduleSave();}
   else if(action==='overview-shells'){scene.setOverviewShells(!scene.overviewShellsEnabled);renderNetworkGuide();scheduleSave();}
   else if(action==='overview-structure'){scene.setStructureMode(el.dataset.structure);renderNetworkGuide();scheduleSave();}
-  else if(action==='guide-start'){const saved=learning.daily.guide,index=saved&&saved.step<guideSteps.length-1?saved.step:0;activateGuide(index,{rememberView:true});}
-  else if(action==='guide-step'){const index=Number(el.dataset.step),current=learning.daily.guide?.step||0;if(index===current+1&&!guideReady())return;if(index>=guideSteps.length)leaveGuide();else activateGuide(index);}
-  else if(action==='guide-reset')activateGuide(0);
-  else if(action==='guide-exit')leaveGuide();
-  else if(action==='guide-visit'){visitGuideTarget(key);}
-  else if(action==='guide-node'){if(!visitGuideTarget('node:'+id)){leaveGuide();choose('node:'+id);}}
-  else if(action==='guide-learn'){const lesson=lessonForTopic(id);if(lesson)openLearningLesson(lesson);}
   else if(action==='network-theme'){if(cylinderExplorer()&&isV54Map())toggleCylinderTheme(id);else choose('theme:'+id);}
   else if(action==='cylinder-lock'&&scene.cylinderMap){scene.setCylinderLock(!scene.cylinderLocked);renderFocus();renderLocation();scheduleSave();}
   else if(action==='help'||action==='menu'){const target=$(`#${action}-popover`),was=target.hidden;closePopovers();if(action==='menu'&&v54HeaderMoves){const context=$('#workbench-context-menu');if(context)context.open=false;}target.hidden=!was;}
@@ -1463,8 +1289,6 @@ document.addEventListener('click',event=>{
 function cardHide(){$('#focus-card').hidden=true;document.body.classList.remove('has-context-card');}
 // The header identifies the parent theme; the map preview keeps its own level.
 const themeOfLegendTarget=target=>target?.closest?.('#network-legend [data-action="network-theme"]')?.dataset.id||null;
-// Guide cues are hit targets, not different mathematical nodes.
-for(const type of ['pointerover','pointerout'])$('#guide-cues').addEventListener(type,event=>{const cue=event.target.closest?.('[data-action="guide-visit"]');if(!scene?.starCupGuideFocus||!cue||event.pointerType==='touch'||cue.contains(event.relatedTarget))return;scene.setMapHover(type==='pointerover'?cue.dataset.key:null);});
 function syncHoverHeader(){
   if(!scene)return;
   const object=space.byKey.get(scene.hoverMapKey);
@@ -1509,7 +1333,7 @@ $('#import-file').addEventListener('change',async event=>{
     learning=combined;refreshLearning();toast('备份已合并，已有作品和提示历史已保留。');
   }catch(error){toast(error.message);}finally{event.target.value='';}
 });
-window.addEventListener('storage',e=>{if(e.key===KEY&&atlas){readLearning();if(guideVisible){const saved=learning.daily.guide;if(saved?.active&&guideSteps[saved.step]){if(scene.guideFocus?.step!==saved.step){guideWalkSeen=new Set();guideObserved=new Set();scene.setGuideFocus(guideSteps,saved.step,{animate:false});scene.setGuideTargets(guideTargets().map(t=>t.key),[...guideObserved]);setHash(guideSteps[saved.step].overview?null:'node:'+guideSteps[saved.step].anchor);}}else{guideVisible=false;scene.clearGuideFocus();}renderGuide();}refreshLearning();}});
+window.addEventListener('storage',e=>{if(e.key===KEY&&atlas){readLearning();refreshLearning();}});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;
   if(e.source===$('#journey-frame').contentWindow&&journeyOpen){
     if(pendingNativeFrame&&!['math-space:lesson-change','math-space:lesson-height'].includes(e.data.type))return;
@@ -1596,7 +1420,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveView();
 document.addEventListener('wheel',e=>{if(e.ctrlKey&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
 window.addEventListener('gesturestart',e=>{if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
 window.addEventListener('gesturechange',e=>{if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}if(e.key==='Escape'){if(document.querySelector('.popover:not([hidden])')){closePopovers();return;}if(clearGuideObservation())return;if(document.body.classList.contains('has-explore-selection')){deselectKnowledge();return;}if(journeyOpen&&!journeySuspended){navigateTaskSurface('explore',{replace:true});return;}if(!$('#learning-hub').hidden||!$('#utility-drawer').hidden){navigateTaskSurface('explore',{replace:true});return;}if(scene.selected)deselectKnowledge();}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}if(e.key==='Escape'){if(document.querySelector('.popover:not([hidden])')){closePopovers();return;}if(document.body.classList.contains('has-explore-selection')){deselectKnowledge();return;}if(journeyOpen&&!journeySuspended){navigateTaskSurface('explore',{replace:true});return;}if(!$('#learning-hub').hidden||!$('#utility-drawer').hidden){navigateTaskSurface('explore',{replace:true});return;}if(scene.selected)deselectKnowledge();}});
 
 async function offline(){
   const status=$('#offline-status');
@@ -1632,7 +1456,6 @@ async function offline(){
 }
 async function boot(){try {
   const response=await fetch('./data/atlas.json');if(!response.ok)throw new Error('知识地图暂时无法读取');atlas=applyNavigationCopy(await response.json());
-  try{guideSteps=buildStructureGuide(atlas);}catch{guideSteps=[];warning('导览所用的来源联系有变化，暂时收起导览；其他知识仍可查看。');}
   // Retired world/layout URLs and locally saved mode preferences now resolve to
   // the single relationship panorama. Preserve hashes, query context and learning data.
   const canonical=new URL(location.href),chosenNetworkVersion=resolveMapVersion(canonical.searchParams.get('layout')),explicitMapSwitch=canonical.searchParams.get('mapSwitch')==='1';
@@ -1674,7 +1497,7 @@ async function boot(){try {
   if(!readBlocked)readLearning();
   $('#network-legend').innerHTML=worldLayout==='network'?[...space.themes.values()].map(t=>button('network-theme',`<i style="--object-color:${esc(t.color)}" aria-hidden="true"></i>${esc(t.title)}${cylinder?`<small class="cylinder-theme-count">${space.cylinderDomainCounts[t.id]}</small>`:''}`,`data-id="${t.id}" aria-pressed="false"`)).join(''):'';
   if(!readBlocked){try {const old=readStored(OLD_KEY);if(old){learning=validate(merge(learning,migrateLegacy(JSON.parse(old),atlas.nodes.map(n=>n.id))),atlas);writeStored(KEY,JSON.stringify(learning));}}catch{readBlocked=true;warning('旧版记录暂时无法读取，已停止覆盖原数据。');}}
-  scene=new SpatialScene($('#space-canvas'),space,{isCylinderExplorer:cylinderExplorer,isCylinderEntryNavigation:cylinderEntriesOpen,isCylinderPointPresentation:()=>cylinderSessionState().points,onSelect:selectMapKey,onMapBlank:()=>{if(clearGuideObservation())return;if(isV54Map()&&nativeWorkbenchActive()){pauseCylinderForMap();return;}if(cylinderExplorer()&&scene.selected)deselectKnowledge();},onOpen:id=>{if(guideVisible)return;if(isV54Map()||cylinderExplorer()){pauseCylinderForMap();return;}if(taskSurfaceFromUrl()==='trail'){choose('node:'+id,{openLesson:false});return;}if(taskSurfaceFromUrl()==='learn'){choose('node:'+id,{openLesson:!journeyOpen});return;}return lessonForTopic(id)?openLearningLesson(lessonForTopic(id)):openPanel(id);},onOverview:overview,onMapHover:syncHoverHeader,onMove:updateOverlays,onCameraChange:()=>{if(scene){renderNetworkGuide();scheduleSave();}},onSettled:scheduleSave,onError:warning});
+  scene=new SpatialScene($('#space-canvas'),space,{isCylinderExplorer:cylinderExplorer,isCylinderEntryNavigation:cylinderEntriesOpen,isCylinderPointPresentation:()=>cylinderSessionState().points,onSelect:selectMapKey,onMapBlank:()=>{if(isV54Map()&&nativeWorkbenchActive()){pauseCylinderForMap();return;}if(cylinderExplorer()&&scene.selected)deselectKnowledge();},onOpen:id=>{if(isV54Map()||cylinderExplorer()){pauseCylinderForMap();return;}if(taskSurfaceFromUrl()==='trail'){choose('node:'+id,{openLesson:false});return;}if(taskSurfaceFromUrl()==='learn'){choose('node:'+id,{openLesson:!journeyOpen});return;}return lessonForTopic(id)?openLearningLesson(lessonForTopic(id)):openPanel(id);},onOverview:overview,onMapHover:syncHoverHeader,onMove:updateOverlays,onCameraChange:()=>{if(scene){renderNetworkGuide();scheduleSave();}},onSettled:scheduleSave,onError:warning});
   if(scene.cylinderMap)matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches)scene.setCylinderOption('orbit',false);renderNetworkGuide();scene.dirty=true;});
   const defaultMode=worldLayout==='network'?'rotate':'pan';scene.setMode(defaultMode);document.querySelectorAll('[data-action="mode"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===defaultMode)));
   const readView=key=>{try{return JSON.parse(readStored(key));}catch{return null;}};
@@ -1708,22 +1531,20 @@ async function boot(){try {
         scene.select(stored.selected||null);setHash(stored.selected||null);
       }
     }}else scene.overview(false);
-  const showUnfinishedEntry=!explicitOverview&&!showQuestionEntry&&!journeyOpen&&learning.daily.guide?.active&&!!unfinishedContinuation()&&(!routeKey||routeKey===stored?.selected);
-  if(showQuestionEntry||showUnfinishedEntry){scene.select(null);setHash(null);}
+  if(showQuestionEntry){scene.select(null);setHash(null);}
   // Restoring an open lesson updates the hash itself. Do not treat that new hash
   // as a navigation request and immediately close the lesson again.
   const initialRouteRequested=!stored||routeKey&&routeKey!==stored.selected||!routeKey&&(!stored.journeyOpen||route[0]&&route[0]!=='space');
   if(explicitMapSwitch&&stored)setHash(stored.selected);
-  else if(!showQuestionEntry&&!showUnfinishedEntry&&initialRouteRequested){if(retainParkedSession&&requestedHash!==location.hash)history.replaceState(history.state,'',requestedHash);applyRoute({initial:true});}
-  if(guideSteps.length&&learning.daily.guide?.active&&scene.relationshipMap&&!showQuestionEntry&&!showUnfinishedEntry&&!explicitOverview){if(journeyOpen)guideSuspended=true;else if(!routeKey||routeKey===stored?.selected)activateGuide(learning.daily.guide.step,{record:false,animate:false,fit:!stored||stored.networkVersion!==chosenNetworkVersion||stored.selected!=='node:'+guideSteps[learning.daily.guide.step].anchor});}
+  else if(!showQuestionEntry&&initialRouteRequested){if(retainParkedSession&&requestedHash!==location.hash)history.replaceState(history.state,'',requestedHash);applyRoute({initial:true});}
   // Never refit while navigating; repair only an unreadably distant saved view
-  // once at startup, after all saved route/guide selections have been restored.
+  // once at startup, after all saved route selections have been restored.
   if(stored&&!journeyOpen&&scene.relationshipMap){if(scene.cylinderMap&&!stored.selected&&!stored.panels.length){let composition;try{composition=JSON.parse(readStored(activeMapViewKey))?.cylinderComposition;}catch{}if(composition!==5)scene.fitGlobalView(false);else scene.recoverUnreadableSavedCamera();}else scene.recoverUnreadableSavedCamera();}
   const allButton=$('[data-action="all-nodes"]');allButton.setAttribute('aria-pressed',String(scene.showAllNodes));allButton.textContent=scene.showAllNodes?'收起所有知识点':'展开所有知识点';
   refreshLearning();renderLocation();if(stored)restoreFocus(stored);restoreTaskSurface({initial:true});renderGradeMapFilter();$('#loading').hidden=true;$('#space-app').classList.add('ready');offline();
   if(worldLayout==='network'&&scene.relationshipMap)ensureGradePanoramaData().then(()=>{renderGradeMapFilter();renderFocus();}).catch(error=>{$('#grade-map-filter-status').textContent='课程映射读取失败：'+error.message;});
   // Read-only diagnostics used by local browser checks; no learning-state setters.
-  window.mathSpace={relativeNavigation:()=>{const r=scene.relativeSelection,h=scene.relativeHover,n=scene.relativeNavigator;return space.relativeNavigationPreview?{entries:[...(n?.entries||[])],visibleEntries:[...(scene.relativeVisibleEntries||[])],ready:[...(n?.ready||[])],hover:h?{id:h.id,steps:[...h.steps],successors:[...h.successors]}:null,selection:r?{id:r.id,steps:[...r.steps],missing:[...r.missing],successors:[...r.successors],preferred:r.preferred,preferredReady:r.preferredReady}:null}:null;},cylinder:()=>scene.cylinderMap?{version:space.cylinderLayout.version,sectors:space.cylinderLayout.sectors.map(s=>({...s})),spines:space.cylinderLayout.spines.map(s=>({rootId:s.rootId,themeId:s.themeId,index:s.index,isGlobalRoot:s.isGlobalRoot,nodeIds:[...s.nodeIds],edges:s.edges.map(e=>({...e}))})),bridges:space.cylinderLayout.bridges.map(e=>({...e})),thinking:[...space.cylinderById.values()].filter(n=>n.thinking).map(n=>n.id),accentCount:scene.cylinderVisuals.edgeCount,bridgeCount:scene.cylinderVisuals.bridgeCount,domainCounts:{...space.cylinderDomainCounts},thinkingCount:space.cylinderThinkingCount,milestones:[...space.cylinderMilestoneIds],presentation:{referenceCaption:scene.cylinderReferencePlacement,entryPreview:scene.cylinderEntryPreview?{key:scene.cylinderEntryPreview.key,themeId:scene.cylinderEntryPreview.themeId,nodeIds:[...scene.cylinderEntryPreview.nodeIds],edgeKeys:[...scene.cylinderEntryPreview.edgeKeys]}:null,entryEdges:scene.cylinderVisuals.accents.children.filter(o=>o.userData.edge).map(o=>({key:o.userData.edge.prerequisiteId+'>'+o.userData.edge.topicId,opacity:o.material.opacity})),originMarker:{position:[...space.cylinderOriginPosition],projected:scene.project(space.cylinderOriginPosition),visible:!scene.cylinderOriginMarker?.hidden},primaryPoint:scene.cylinderPrimary?.key||null,focusHalo:scene.halo.visible?scene.halo.position.toArray():null,focusHaloStyle:{state:scene.halo.userData.focusPresentation||null,visible:scene.halo.visible,radiusPx:scene.halo.scale.x*scene.globalScale(),strokePx:2*scene.halo.geometry.parameters.tube*scene.halo.scale.x*scene.globalScale(),opacity:scene.halo.material.opacity},spines:scene.cylinderVisuals.accents.visible,rings:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='rings'&&o.visible).length,coreGuides:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='thinking'&&o.visible).length,crossBackgroundEdges:[...scene.networkEdges.userData.edges,...scene.networkSoftEdges.userData.edges].filter(e=>{const a=space.cylinderById.get(e.prerequisiteId),b=space.cylinderById.get(e.topicId);return a.thinking!==b.thinking||!a.thinking&&!b.thinking&&a.themeId!==b.themeId;}).length,orbit:scene.controls.autoRotate}}:null,motion:()=>({zoom:scene.camera.zoom,transition:scene.viewTransition?.kind||null,progress:scene.viewTransition?scene.transitionProgress():null,tween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null}),snapshot:()=>({...scene.snapshot(),layout:worldLayout,relationBands:space.relationLayout?{before:space.relationLayout.before,after:space.relationLayout.after}:null,backgroundEdges:(scene.networkEdges?.geometry.attributes.position.count||0)/2+(scene.networkSoftEdges?.geometry.attributes.position.count||0)/2,backgroundEdgesVisible:!!scene.networkEdges?.visible,structureMode:scene.structureMode,focusDirection:scene.focusDirection,focusDepth:scene.focusDepth,focusFilterCounts:scene.focusView?.counts||null,focusFilterEdges:scene.focusView?.links?.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))||[],structureExamples:scene.overviewStructure?.paths?.map(p=>({role:p.role,edges:p.links})),structureLandmarks:scene.overviewStructure?.landmarks||[],structureStats:scene.overviewStructure?.stats||{},focusTransition:scene.viewTransition?{kind:scene.viewTransition.kind,progress:scene.transitionProgress(),fromCount:scene.viewTransition.fromKeys.size}:null,zoomEnabled:scene.controls.enableZoom,cameraTween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null,overviewShellCount:scene.overviewShells?.length||0,overviewShellsEnabled:!!scene.overviewShellsEnabled,overviewShellsVisible:!!scene.overviewShellGroup?.visible,sourceLayers:scene.global?space.globalInfo.maxLayer+1:null,globalCoordinates:scene.global,guide:scene.guideFocus?{step:learning.daily.guide?.step,...(scene.starCupGuideFocus?{observationKey:scene.starCupGuideSelection}:{}),seenNodes:[...scene.guideFocus.seenNodes],currentNodes:[...scene.guideFocus.currentNodes],edges:scene.guideFocus.edges.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))}:null,guideSuspended,journeySuspended,gradeStageFilter:scene.gradeStageId,gradeStageMatchedIds:[...scene.gradeStageIds],progressBackground:scene.progressBackground||[],previewKey:scene.previewKey,previewEdges:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type!=='ConeGeometry').map(c=>({from:c.userData.relation[0],to:c.userData.relation[1],opacity:c.material.opacity,geometry:c.geometry.type})),traceArrows:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type==='ConeGeometry').length,traceNodes:scene.traceResult?.nodes.map(id=>({id,distance:scene.traceResult.distances.get(id)}))||[],traceEdgeCount:scene.traceResult?.edges.length||0,sceneMarkers:[...(scene.savedScenes||[])],questionMarkers:[...(scene.queuedQuestions||[])],counts:{themes:space.themes.size,packs:space.packs.size,nodes:space.nodes.size,edges:atlas.edges.length},journeyOpen,visibleNodes:[...(scene.visibleNodes||[])],relations:scene.relations.map(l=>({from:l.from,to:l.to,count:l.edges.length,strength:l.edges[0]?.strength,lit:!!l.lit})),panels:[...panels.values()].map(p=>({id:p.id,anchor:[...p.anchor],tab:p.tab})),positions:space.objects.map(o=>({key:o.key,position:[...o.position]})),rendered:true}),project:key=>{const o=space.byKey.get(key);return scene.canLocate(o)?scene.project(o.position):null;},nodeRadius:key=>scene.nodeScreenRadius(key),nodeTint:key=>{const i=scene.nodeList.findIndex(n=>n.key===key);return i<0?null:[...scene.nodeMesh.instanceColor.array.slice(i*3,i*3+3)];},completionMarker:key=>scene.completionMarkerVisible(key),hoverPreview:()=>({key:scene.hoverMapKey,themeId:scene.hoverThemeId,related:[...scene.hoverRelatedKeys],edges:scene.hoverVisualLinks.map(l=>({from:l.fromKey,to:l.toKey,soft:l.soft}))})};
+  window.mathSpace={relativeNavigation:()=>{const r=scene.relativeSelection,h=scene.relativeHover,n=scene.relativeNavigator;return space.relativeNavigationPreview?{entries:[...(n?.entries||[])],visibleEntries:[...(scene.relativeVisibleEntries||[])],ready:[...(n?.ready||[])],hover:h?{id:h.id,steps:[...h.steps],successors:[...h.successors]}:null,selection:r?{id:r.id,steps:[...r.steps],missing:[...r.missing],successors:[...r.successors],preferred:r.preferred,preferredReady:r.preferredReady}:null}:null;},cylinder:()=>scene.cylinderMap?{version:space.cylinderLayout.version,sectors:space.cylinderLayout.sectors.map(s=>({...s})),spines:space.cylinderLayout.spines.map(s=>({rootId:s.rootId,themeId:s.themeId,index:s.index,isGlobalRoot:s.isGlobalRoot,nodeIds:[...s.nodeIds],edges:s.edges.map(e=>({...e}))})),bridges:space.cylinderLayout.bridges.map(e=>({...e})),thinking:[...space.cylinderById.values()].filter(n=>n.thinking).map(n=>n.id),accentCount:scene.cylinderVisuals.edgeCount,bridgeCount:scene.cylinderVisuals.bridgeCount,domainCounts:{...space.cylinderDomainCounts},thinkingCount:space.cylinderThinkingCount,milestones:[...space.cylinderMilestoneIds],presentation:{referenceCaption:scene.cylinderReferencePlacement,entryPreview:scene.cylinderEntryPreview?{key:scene.cylinderEntryPreview.key,themeId:scene.cylinderEntryPreview.themeId,nodeIds:[...scene.cylinderEntryPreview.nodeIds],edgeKeys:[...scene.cylinderEntryPreview.edgeKeys]}:null,entryEdges:scene.cylinderVisuals.accents.children.filter(o=>o.userData.edge).map(o=>({key:o.userData.edge.prerequisiteId+'>'+o.userData.edge.topicId,opacity:o.material.opacity})),originMarker:{position:[...space.cylinderOriginPosition],projected:scene.project(space.cylinderOriginPosition),visible:!scene.cylinderOriginMarker?.hidden},primaryPoint:scene.cylinderPrimary?.key||null,focusHalo:scene.halo.visible?scene.halo.position.toArray():null,focusHaloStyle:{state:scene.halo.userData.focusPresentation||null,visible:scene.halo.visible,radiusPx:scene.halo.scale.x*scene.globalScale(),strokePx:2*scene.halo.geometry.parameters.tube*scene.halo.scale.x*scene.globalScale(),opacity:scene.halo.material.opacity},spines:scene.cylinderVisuals.accents.visible,rings:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='rings'&&o.visible).length,coreGuides:scene.cylinderVisuals.guides.children.filter(o=>o.userData.layer==='thinking'&&o.visible).length,crossBackgroundEdges:[...scene.networkEdges.userData.edges,...scene.networkSoftEdges.userData.edges].filter(e=>{const a=space.cylinderById.get(e.prerequisiteId),b=space.cylinderById.get(e.topicId);return a.thinking!==b.thinking||!a.thinking&&!b.thinking&&a.themeId!==b.themeId;}).length,orbit:scene.controls.autoRotate}}:null,motion:()=>({zoom:scene.camera.zoom,transition:scene.viewTransition?.kind||null,progress:scene.viewTransition?scene.transitionProgress():null,tween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null}),snapshot:()=>({...scene.snapshot(),layout:worldLayout,relationBands:space.relationLayout?{before:space.relationLayout.before,after:space.relationLayout.after}:null,backgroundEdges:(scene.networkEdges?.geometry.attributes.position.count||0)/2+(scene.networkSoftEdges?.geometry.attributes.position.count||0)/2,backgroundEdgesVisible:!!scene.networkEdges?.visible,structureMode:scene.structureMode,focusDirection:scene.focusDirection,focusDepth:scene.focusDepth,focusFilterCounts:scene.focusView?.counts||null,focusFilterEdges:scene.focusView?.links?.map(e=>({from:e.prerequisiteId,to:e.topicId,strength:e.strength}))||[],structureExamples:scene.overviewStructure?.paths?.map(p=>({role:p.role,edges:p.links})),structureLandmarks:scene.overviewStructure?.landmarks||[],structureStats:scene.overviewStructure?.stats||{},focusTransition:scene.viewTransition?{kind:scene.viewTransition.kind,progress:scene.transitionProgress(),fromCount:scene.viewTransition.fromKeys.size}:null,zoomEnabled:scene.controls.enableZoom,cameraTween:scene.tween?{fromZoom:scene.tween.fromZoom,toZoom:scene.tween.toZoom}:null,overviewShellCount:scene.overviewShells?.length||0,overviewShellsEnabled:!!scene.overviewShellsEnabled,overviewShellsVisible:!!scene.overviewShellGroup?.visible,sourceLayers:scene.global?space.globalInfo.maxLayer+1:null,globalCoordinates:scene.global,guide:null,guideSuspended:false,journeySuspended,gradeStageFilter:scene.gradeStageId,gradeStageMatchedIds:[...scene.gradeStageIds],progressBackground:scene.progressBackground||[],previewKey:scene.previewKey,previewEdges:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type!=='ConeGeometry').map(c=>({from:c.userData.relation[0],to:c.userData.relation[1],opacity:c.material.opacity,geometry:c.geometry.type})),traceArrows:scene.edgesGroup.children.filter(c=>c.userData.relation&&c.geometry.type==='ConeGeometry').length,traceNodes:scene.traceResult?.nodes.map(id=>({id,distance:scene.traceResult.distances.get(id)}))||[],traceEdgeCount:scene.traceResult?.edges.length||0,sceneMarkers:[...(scene.savedScenes||[])],questionMarkers:[...(scene.queuedQuestions||[])],counts:{themes:space.themes.size,packs:space.packs.size,nodes:space.nodes.size,edges:atlas.edges.length},journeyOpen,visibleNodes:[...(scene.visibleNodes||[])],relations:scene.relations.map(l=>({from:l.from,to:l.to,count:l.edges.length,strength:l.edges[0]?.strength,lit:!!l.lit})),panels:[...panels.values()].map(p=>({id:p.id,anchor:[...p.anchor],tab:p.tab})),positions:space.objects.map(o=>({key:o.key,position:[...o.position]})),rendered:true}),project:key=>{const o=space.byKey.get(key);return scene.canLocate(o)?scene.project(o.position):null;},nodeRadius:key=>scene.nodeScreenRadius(key),nodeTint:key=>{const i=scene.nodeList.findIndex(n=>n.key===key);return i<0?null:[...scene.nodeMesh.instanceColor.array.slice(i*3,i*3+3)];},completionMarker:key=>scene.completionMarkerVisible(key),hoverPreview:()=>({key:scene.hoverMapKey,themeId:scene.hoverThemeId,related:[...scene.hoverRelatedKeys],edges:scene.hoverVisualLinks.map(l=>({from:l.fromKey,to:l.toKey,soft:l.soft}))})};
  }catch(error){$('#loading').innerHTML=`<h1>空间暂时没有展开</h1><p>${esc(error.message)}</p><p>学习记录没有被清除。请刷新页面重试；已有记录不会因地图故障而清除。</p><a href="index.html#atlas" class="primary-button">重新打开三维关系全景</a>`;}}
 setInterval(()=>{if(scene&&!document.hidden&&dayKey()!==renderedDay){readLearning();refreshLearning();}},60000);
 boot();

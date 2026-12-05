@@ -281,6 +281,7 @@ jobs:
         run: |
           test_files=(
             tests/spatial-relationship.test.mjs
+            tests/spatial-guide-retirement.test.mjs
             tests/spatial-overview.test.mjs
             tests/spatial-overview-structure.test.mjs
             tests/spatial-focus-filter.test.mjs
