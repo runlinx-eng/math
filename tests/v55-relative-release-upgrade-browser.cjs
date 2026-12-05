@@ -1,5 +1,6 @@
-// Test both prior official V55 releases -> current straight-edge release, same HTTP origin and
-// real persistent Chromium profile. No fake learner backup, cache bypass,
+// Test three prior official V55 releases -> current guide-retirement release, same HTTP origin and
+// real persistent Chromium profile. The straight-edge case uses actual old UI to
+// save a question and activate the old orientation. No fake learner backup, cache bypass,
 // forced unregister, worker injection or manual deletion of Cache Storage.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
@@ -7,14 +8,18 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext}=require('./helpers/standard-desktop-viewport.cjs');
 const baseline=process.env.MATH_V55_UPGRADE_BASELINE;
 if(!baseline){
- for(const name of ['guide-lock','relative']){
+ for(const name of ['guide-lock','relative','straight']){
    execFileSync(process.execPath,[__filename],{env:{...process.env,MATH_V55_UPGRADE_BASELINE:name},stdio:'inherit'});
  }
  process.exit(0);
 }
-assert.ok(['guide-lock','relative'].includes(baseline),'known exact previous release');
-const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade',baseline==='guide-lock'?'guide-lock':'');
-const previous=baseline==='guide-lock'?'c5de87385042553f26e837b7f4659288e0579525':'45bf738c25abe874eb35b242859ef0b5c4f76ce8';
+assert.ok(['guide-lock','relative','straight'].includes(baseline),'known exact previous release');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade',baseline==='relative'?'':baseline);
+const previous=({
+ 'guide-lock':'c5de87385042553f26e837b7f4659288e0579525',
+ relative:'45bf738c25abe874eb35b242859ef0b5c4f76ce8',
+ straight:'d6838c311af3a8c53c46725307ac6962d8b9f615'
+})[baseline];
 const checkout=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const releaseOf=dir=>fs.readFileSync(path.join(dir,'dist/sw.js'),'utf8').match(/^const CACHE\s*=\s*'([^']+)'/m)?.[1];
 const read=page=>page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
@@ -47,7 +52,7 @@ async function ready(page,name,exactURL=false){
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'math-v55-real-upgrade-')),oldDir=path.join(temp,'previous'),profile=path.join(temp,'profile');
- let server,ctx,page,oldAdded=false,servingNew=false,offline=false,base,oldRelease,newRelease;
+ let server,ctx,page,oldAdded=false,servingNew=false,offline=false,base,oldRelease,newRelease,oldQuestion=null;
  const observe=p=>{p.on('pageerror',e=>errors.push(String(e)));return p;};
  const launch=async(disconnected=false)=>{
    // Apply the standard viewport factory to the persistent-profile launcher.
@@ -74,12 +79,13 @@ async function ready(page,name,exactURL=false){
    check(await p.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','new V55 renders the accepted default card from the same ordinary URL');
    check(!new URL(p.url()).searchParams.has('relative')&&await p.locator('.space-label[data-relative-step]:visible').count()===0,'no experiment parameter and no repeated numeric labels after selection');
    await assertRelationGeometry(p,'L','current release renders actual straight source paths');
+   check(await p.locator('#guide-panel,#guide-cues,[data-action^="guide-"]').count()===0&&await p.evaluate(()=>mathSpace.snapshot().guide===null&&!mathSpace.snapshot().guideSuspended),'new release never restores the retired five-step orientation');
  };
  try{
    execFileSync('git',['worktree','add','--detach',oldDir,previous],{cwd:root,stdio:'pipe'});oldAdded=true;
    oldRelease=releaseOf(oldDir);newRelease=releaseOf(root);
-   const expectedOld=baseline==='guide-lock'?'math-explorer-star-cup-guide-lock-20261204':'math-explorer-star-cup-relative-navigation-20261205';
-   check(oldRelease===expectedOld&&newRelease==='math-explorer-star-cup-straight-edges-20261205','actual previous V55 and new release have distinct exact identities');
+   const expectedOld=({'guide-lock':'math-explorer-star-cup-guide-lock-20261204',relative:'math-explorer-star-cup-relative-navigation-20261205',straight:'math-explorer-star-cup-straight-edges-20261205'})[baseline];
+   check(oldRelease===expectedOld&&newRelease==='math-explorer-star-cup-guide-retired-20261205','actual previous V55 and new release have distinct exact identities');
    server=http.createServer((req,res)=>{
      if(offline){req.socket.destroy();return;}
      let rel;try{rel=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname).replace(/^\/+/, '')||'index.html';}catch{res.writeHead(400);return res.end()}
@@ -96,14 +102,32 @@ async function ready(page,name,exactURL=false){
      check(await page.evaluate(()=>!window.mathSpace?.relativeNavigation?.()),'old real release has no new default relative navigation');
    }else{
      await page.waitForFunction(()=>window.mathSpace?.relativeNavigation?.()?.selection?.id==='mt_CDa5AVakLE',null,{timeout:45000});
-     check(await page.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','previous relative-navigation release retains its approved card');
-     await assertRelationGeometry(page,'Q','previous official release actually renders curved source paths');
+     check(await page.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','previous relative-navigation or straight-edge release retains its approved card');
+     await assertRelationGeometry(page,baseline==='straight'?'L':'Q','previous official release actually renders its original source paths');
    }
    await page.goto(base+'learn.html#share');await waitLesson(page);
    await page.locator('#actions [data-do="check"]').click();
    const saved=await read(page);
    check(JSON.parse(saved).lessons.share.cases[0].attempts.length===1,'old release records a genuine native answer attempt');
    await page.goto(mapUrl());await waitMap(page);await ready(page,oldRelease,true);
+   if(baseline==='straight'){
+     const questionText='旧版实际保存的问题：怎样知道这些份一样多？';
+     await page.locator('.save-status [data-action="question"]').click();
+     await page.locator('#question-text').fill(questionText);
+     await page.locator('.question-dialog button[type="submit"]').click();
+     await page.locator('.question-dialog').waitFor({state:'detached'});
+     oldQuestion=JSON.parse(await read(page)).daily.questions.find(q=>q.text===questionText);
+     check(!!oldQuestion&&oldQuestion.nodeId==='mt_CDa5AVakLE','actual previous release saves an ordinary question from the map');
+     await page.goto(base+'?world=network&layout=55#atlas');
+     await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&!mathSpace.snapshot().selected&&document.querySelector('#space-app.ready'));
+     const options=page.locator('#network-guide .cylinder-extra-tools');
+     if(!await options.evaluate(el=>el.open))await options.locator(':scope > summary').click();
+     await page.locator('[data-action="guide-start"]:visible').click();
+     await page.waitForFunction(()=>mathSpace.snapshot().guide?.step===0);
+     const old=JSON.parse(await read(page));
+     check(old.daily.guide?.id==='structure-v1'&&old.daily.guide.active===true&&old.daily.guide.step===0,'actual previous release writes active five-step guide progress using its real UI');
+     await page.screenshot({path:path.join(out,'old-real-active-guide.png')});
+   }
    const before=await read(page);
    check(JSON.stringify(JSON.parse(before).lessons.share)===JSON.stringify(JSON.parse(saved).lessons.share),'return to old map retains the answer attempt');
    // Same origin, same browser profile, only actual server revision changes.
@@ -126,9 +150,21 @@ async function ready(page,name,exactURL=false){
    await page.goto(base+'learn.html#share');await waitLesson(page);
    check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===1,'offline lesson loads the original native answer history');
    await page.locator('#actions [data-do="check"]').click();
-   check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===2,'new release can still record a genuine offline answer');
+   const afterOffline=JSON.parse(await read(page));
+   check(afterOffline.lessons.share.cases[0].attempts.length===2,'new release can still record a genuine offline answer');
+   if(baseline==='straight'){
+     check(!Object.hasOwn(afterOffline.daily,'guide'),'normal offline answer save removes retired active guide metadata');
+     assert.deepEqual(afterOffline.daily.questions.find(q=>q.id===oldQuestion.id),oldQuestion);
+     assert.deepEqual(afterOffline.lessons.share.cases[0].attempts[0],JSON.parse(before).lessons.share.cases[0].attempts[0]);
+     checks.push('the actual old question, location, events and original answer attempt are preserved verbatim');
+   }
    await page.reload();await waitLesson(page);
    check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===2,'offline answer persists after reload');
+   if(baseline==='straight'){
+     const savedAfterReload=JSON.parse(await read(page));
+     check(!Object.hasOwn(savedAfterReload.daily,'guide'),'offline reload cannot resurrect retired guide state');
+     assert.deepEqual(savedAfterReload.daily.questions.find(q=>q.id===oldQuestion.id),oldQuestion);
+   }
    check(errors.length===0,'no page runtime errors');
    fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({previous,checkout,oldRelease,newRelease,checks,errors,actualChromium:true,persistentProfile:true,realChildBackup:false},null,2));
    console.log('V55_RELATIVE_RELEASE_UPGRADE_OK '+JSON.stringify({previous,checkout,oldRelease,newRelease,passed:checks.length,errors}));

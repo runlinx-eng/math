@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/benchmark-v55-startup.cjs
+      - tests/v55-relative-release-upgrade-browser.cjs
       - tests/helpers/standard-desktop-viewport.cjs
       - ci/desktop-browser-viewport.json
       - .github/workflows/v55-startup-baseline.yml
