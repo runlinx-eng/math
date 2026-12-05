@@ -9,11 +9,11 @@ const index=read('dist/index.html');
 const space=read('dist/space.js');
 const exploration=read('dist/exploration.js');
 
-test('guide entry names its actual goal rather than a generic map tour',()=>{
-  assert.match(index,/data-action="guide-start" class="guide-entry">发现知识的联系<\/button>/);
-  assert.match(space,/继续发现知识的联系/);
-  assert.match(space,/class="guide-step">发现知识的联系<\/span>/);
-  assert.doesNotMatch(index,/认识这张图/);
+test('retired orientation is absent while ordinary observation tools remain',()=>{
+  assert.doesNotMatch(index,/data-action="guide-start"|id="guide-panel"|id="guide-cues"|发现知识的联系|认识这张图/);
+  assert.doesNotMatch(space,/继续发现知识的联系|class="guide-step"|buildStructureGuide|guide-start/);
+  assert.match(index,/id="network-guide"/);
+  assert.match(index,/观察工具/);
 });
 
 test('theme, group and knowledge point remain distinct user-facing levels',()=>{

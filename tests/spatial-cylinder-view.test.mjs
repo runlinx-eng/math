@@ -78,12 +78,12 @@ test('v54 point annotations stay beside their anchor, avoid markers and suppress
 
 test("Mac stage 01: learning",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"learn","journeyOpen":true,"sessionId":"A"})),[true,false,true,false,true]));
 test("Mac stage 01: parked",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore","journeyOpen":true,"journeySuspended":true,"sessionId":"A"})),[true,true,false,true,true]));
-test("Mac stage 01: parked guide",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore","journeyOpen":true,"journeySuspended":true,"sessionId":"A","guideSuspended":true})),[true,true,false,true,true]));
+test("Mac stage 01: retired suspended guide flag does not block parked exploration",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore","journeyOpen":true,"journeySuspended":true,"sessionId":"A","guideSuspended":true})),[true,true,false,true,true]));
 test("Mac stage 01: trail",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"trail","journeyOpen":true,"journeySuspended":true,"sessionId":"A"})),[true,true,false,false,false]));
 test("Mac stage 01: v53",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":false,"surface":"explore","journeyOpen":true,"journeySuspended":true,"sessionId":"A"})),[false,false,false,false,false]));
 test("Mac stage 01: empty",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore"})),[false,false,false,true,true]));
 test("Mac stage 01: legacy no session",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore","journeyOpen":true,"journeySuspended":true})),[false,false,false,false,false]));
-test("Mac stage 01: guide in parked",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore","journeyOpen":true,"journeySuspended":true,"sessionId":"A","guideVisible":true})),[true,true,false,false,false]));
+test("Mac stage 01: retired visible guide flag does not block parked exploration",()=>assert.deepEqual(Object.values(cylinderSessionPresentation({"cylinder":true,"surface":"explore","journeyOpen":true,"journeySuspended":true,"sessionId":"A","guideVisible":true})),[true,true,false,true,true]));
 
 test('Mac stage 03: five domain entry paths retain actual source roots and growth entrances',()=>{
  const world=buildCylinderSpace(atlas,grade),primary=world.cylinderLayout.spines.filter(s=>s.index===0);
