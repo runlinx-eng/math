@@ -129,7 +129,7 @@ export function createCylinderVisuals(THREE,space,nodeList){
  paths.forEach((p,i)=>new THREE.Color(p.color).toArray(fc,i*3));fg.setAttribute('position',new THREE.BufferAttribute(fp,3));fg.setAttribute('color',new THREE.BufferAttribute(fc,3));
  const flow=new THREE.Points(fg,new THREE.PointsMaterial({map:texture,vertexColors:true,size:12,sizeAttenuation:false,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));flow.frustumCulled=false;flow.renderOrder=2;group.add(flow);
  function setEmphasis(scene){
-   const entryPreview=scene.cylinderEntryPreview,focus=!!(entryPreview||scene.selected||scene.hoverMapKey||scene.hoverThemeId||scene.cylinderThemeFilter||scene.guideFocus),filtered=scene.gradeStageId!=='all',task=scene.taskWorkspaceActive;
+   const entryPreview=scene.cylinderEntryPreview,focus=!!(entryPreview||scene.selected||scene.hoverMapKey||scene.hoverThemeId||scene.cylinderThemeFilter),filtered=scene.gradeStageId!=='all',task=scene.taskWorkspaceActive;
    const options=scene.cylinderOptions;accents.visible=options.spines;milestoneMesh.visible=options.spines;
    const selected=space.byKey.get(scene.selected),theme=scene.hoverThemeId||(selected?.kind==='theme'?selected.id:!selected&&!scene.hoverMapKey?scene.cylinderThemeFilter:null);
    for(const rec of records){
@@ -143,10 +143,10 @@ export function createCylinderVisuals(THREE,space,nodeList){
      for(const {mesh,opacity} of rec.pieces)mesh.material.opacity=opacity*factor;
    }
    for(const obj of guides.children){if(obj.userData.layer)obj.visible=options[obj.userData.layer];if(obj.userData.stage)obj.material.opacity=filtered?(obj.userData.stage===scene.gradeStageId?.32:.06):(starCup?.26:.18);}
-   guides.visible=!scene.guideFocus;flow.visible=options.spines&&!focus&&!filtered&&!task&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   guides.visible=true;flow.visible=options.spines&&!focus&&!filtered&&!task&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  }
  function referenceCaptions(scene){
-   if(!scene.cylinderOptions.rings||scene.networkView==='map'||scene.selected||scene.guideFocus||scene.taskWorkspaceActive||scene.cylinderEntryPreview||scene.hoverMapKey||scene.hoverThemeId)return [];
+   if(!scene.cylinderOptions.rings||scene.networkView==='map'||scene.selected||scene.taskWorkspaceActive||scene.cylinderEntryPreview||scene.hoverMapKey||scene.hoverThemeId)return [];
    const refs=starCup&&scene.gradeStageId==='all'?layerRefs:layerRefs.filter(r=>r.id===scene.gradeStageId);
    const right=scene.basis().right.clone();right.y=0;right.normalize();
    return refs.map(ref=>{
