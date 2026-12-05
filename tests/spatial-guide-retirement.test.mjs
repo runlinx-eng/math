@@ -106,3 +106,22 @@ test('retirement: unrelated invalid records are still rejected; migration is not
     assert.throws(()=>parseBackup(legacyBackup(legacy),atlas),undefined,label);
   }
 });
+
+// Keep exact source pins separate from the historical evidence and view-only exceptions.
+// No expected digest is derived from the current implementation.
+test('retirement: migration hash review is restricted to two exact historical source pins',async()=>{
+  const {createHash}=await import('node:crypto');
+  const {currentReviewedMigrationHash,currentReviewedRuntimeHash}=await import('./helpers/teaching-tool-reviewed-migration-hashes.mjs');
+  const reviewed=[
+    ['dist/learning/daily.js','27df81463b7bcaa20e62008bad04e2b50a8438c24a48e565b96db7de5d6ba8d5','117fd8e057b7a18ee6540fbafde633d358ab99b545513e88e6adafcec8048239'],
+    ['dist/exploration-core.js','1100d47beba5120ec68f484fc154365ecdaa11d439c13ee85b6efad8c2f41002','a508a72601673d2cba3dc130ee7c11f7d48a7e2949cdb3069baf93625045614e']
+  ];
+  for(const [file,historical,expected] of reviewed){
+    const actual=createHash('sha256').update(fs.readFileSync(new URL('../'+file,import.meta.url))).digest('hex');
+    assert.equal(actual,expected,file);
+    assert.equal(currentReviewedMigrationHash(file,historical),expected);
+    assert.equal(currentReviewedRuntimeHash(file,historical),expected);
+    assert.equal(currentReviewedMigrationHash(file,'unreviewed'), 'unreviewed');
+    assert.equal(currentReviewedMigrationHash('dist/learning/tasks.js',historical),historical);
+  }
+});

@@ -1,4 +1,4 @@
-import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
+import {currentReviewedRuntimeHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -85,7 +85,7 @@ const oldOnly=(t,m)=>{assert.equal(M.valid(t,m),true);assert.equal(M.inspect(t,m
 function retryTags(a){const host={innerHTML:''};renderP3Flow(host,{atlas,id:a.id,record:a});return [...host.innerHTML.matchAll(/<button\b[^>]*>/g)].map(x=>x[0]).filter(x=>attrs(x)['data-do']==='p3-retry');}
 
 test('all six native sources, five associated copies, three practices and twenty stable source hashes are fixed',()=>{
- for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
+ for(const[file,sha]of Object.entries(fixture.sourceHashes))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedRuntimeHash(file,sha),file);
  assert.equal(Object.keys(fixture.sourceHashes).length,20);
  for(const c of [...fixture.cases,...fixture.associated,...fixture.practice]){assert.deepEqual(at(c),c.task);assert.equal(hash(at(c)),c.taskHash);}
  const native=Object.keys(LESSONS).flatMap(id=>sessionTasks(id).flatMap((t,index)=>t.type==='x-m28-units'?[id+':'+index]:[]));

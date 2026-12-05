@@ -1,4 +1,4 @@
-import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
+import {currentReviewedRuntimeHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 // Read-only investigation: execute unchanged original callbacks in Node.
 // These are DOM stubs, not Chromium or trusted user input.
 import test from 'node:test';
@@ -129,7 +129,7 @@ function proofHarness(env){
 }
 
 test('four exact original prerequisites use real range/select/button handlers and all 21 source pins',()=>{
- for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(new URL(file,root))),currentReviewedViewHash(file,sha),file);
+ for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(fs.readFileSync(new URL(file,root))),currentReviewedRuntimeHash(file,sha),file);
  assert.deepEqual(controllerSourceHashes,navigationFixture.controllerSourceHashes);
  const targets=flows.orderedUnitcoverTargets(),needed=[];assert.equal(targets.length,11);assert.equal(new Set(targets.map(c=>c.id)).size,7);
  for(const id of new Set(targets.map(c=>c.id))){const group=targets.filter(c=>c.id===id);for(let i=0;i<=Math.max(...group.map(c=>c.index));i++)if(!group.some(c=>c.index===i))needed.push(id+':'+i);}

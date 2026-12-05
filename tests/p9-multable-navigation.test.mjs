@@ -1,4 +1,4 @@
-import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-hashes.mjs';
+import {currentReviewedRuntimeHash} from './helpers/teaching-tool-reviewed-migration-hashes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -55,7 +55,7 @@ test('nine literal prerequisites use actual original controls, handlers and exac
  const targets=orderedMultableTargets(),needed=[];assert.equal(targets.length,28);assert.equal(new Set(targets.map(c=>c.id)).size,20);
  for(const id of new Set(targets.map(c=>c.id))){const group=targets.filter(c=>c.id===id),last=Math.max(...group.map(c=>c.index));for(let index=0;index<=last;index++)if(!group.some(c=>c.index===index))needed.push(id+':'+index);}
  assert.deepEqual(needed.sort(),navigation.map(c=>c.id+':'+c.index).sort());assert.equal(navigation.length,9);
- for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedViewHash(file,sha),file);
+ for(const[file,sha]of Object.entries({...fixture.sourceHashes,...navigationFixture.sourceHashes}))assert.equal(digest(readFileSync(new URL('../'+file,import.meta.url))),currentReviewedRuntimeHash(file,sha),file);
  const before={...counters};
  for(const c of navigation){const task=taskFor(c);assert.deepEqual(task,c.task);assert.equal(hash(task),c.taskHash);assert.equal(binding(task,context(c)),null);assert.equal(c.strictMultableCoverage,false);
   const model=Tasks.defaultModel(task);for(const step of c.steps)apply(task,model,step);assert.equal(Tasks.inspect(task,model).correct,true,c.id+':'+c.index);assert.equal(replay(task,model),null);}

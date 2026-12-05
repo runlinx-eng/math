@@ -2,6 +2,7 @@
 // The legacy metadata is a synthetic V2 compatibility fixture, not an old browser capture.
 // Ordinary task and spatial interaction tests remain separate.
 const assert=require('node:assert/strict'),path=require('node:path');
+const {newDesktopContext}=require('./standard-desktop-viewport.cjs');
 const retired='#guide-panel,#guide-cues,[data-action^="guide-"],.guide-entry';
 const snapshot=page=>page.evaluate(()=>mathSpace.snapshot());
 const readState=page=>page.evaluate(async()=>JSON.parse((await import('./storage.js')).readStored('math-explorer-v2')));
@@ -14,7 +15,7 @@ async function noGuide(page,check,layout){
 }
 async function checkGuideRetirement(browser,{base,out,check,errors,layouts=[55],detailed=true}){
  for(const layout of layouts){
-  const context=await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:'reduce'});
+  const context=await newDesktopContext(browser,{reducedMotion:'reduce'});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
   try{
    const url=new URL(base);url.searchParams.set('world','network');url.searchParams.set('layout',String(layout));url.hash='#atlas';
