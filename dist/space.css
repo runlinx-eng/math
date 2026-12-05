@@ -1921,3 +1921,9 @@ body[data-relative-navigation-preview="true"] [data-relative-mode="selected"][da
 body[data-relative-navigation-preview="true"] .relative-direct-list{display:grid;gap:2px;min-width:0}
 body[data-relative-navigation-preview="true"] .relative-card-link{display:block;width:100%;background:none;border:0;padding:2px 0;text-align:left;color:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 body[data-relative-navigation-preview="true"] .relative-card-link:focus-visible{outline:1px solid #9cc7ff;outline-offset:2px}
+
+/* V55 ordinary exploration: keep the point and source relation unchanged.
+   Current title stays clear; related names and step badges yield visually. */
+body[data-network-version="55"][data-cylinder-map][data-relative-navigation-preview="true"]:not(.guide-mode) .space-label.node[data-relative-mode][data-relative-role]:not([data-relative-role="current"]){
+  opacity:0.3!important;
+}
