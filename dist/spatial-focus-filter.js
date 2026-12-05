@@ -81,10 +81,10 @@ export function buildCylinderInspection(atlas,locatedIds,selected,locked=false){
  * Incident edges always win; only the existing hard-upstream lock supplies
  * the indirect depth. A non-incident edge outside that lock is not classified.
  */
-export function cylinderRelationPresentation({from,to,active,distances,locked=false,preview=false,thinking=false,soft=false}){
+export function cylinderRelationPresentation({from,to,active,distances,locked=false,preview=false,relativePreview=false,thinking=false,soft=false}){
  if(!active)return null;
  const direct=from===active||to===active;
- if(!direct&&!locked)return null;
+ if(!direct&&!locked&&!relativePreview)return null;
  const depth=direct?1:Math.max(2,1+Math.min(distances?.get(from)??Infinity,distances?.get(to)??Infinity));
  if(!Number.isFinite(depth))return null;
  const direction=from===active?'after':'before';
@@ -156,8 +156,13 @@ export function relativeLabelPriority(step,{preferred=false,thinking=false,auxil
   if(Number.isInteger(step)&&step<-1)return Math.max(50,150-Math.abs(step));
   return auxiliary?20:0;
 }
-export function relativeBadgeText(selection,id,completed=false){
-  const text=relativeStepText(selection?.steps.get(id),completed);
-  if(!text)return '';
-  return selection.preferred===id?(selection.preferredReady?'建议起点':'先看基础')+' · '+text:text;
+// One semantic label per state. Completion remains on the original progress rings.
+export function relativeLabelPresentation(selection,id,mode,name,{thinking=false}={}){
+ const step=selection?.steps.get(id);
+ if(!Number.isInteger(step)||!['hover','selected'].includes(mode))return null;
+ const preferred=mode==='selected'&&selection.preferred===id;
+ const kind=mode==='hover'&&step!==0?'step':'name';
+ const role=step===0?'current':preferred?'recommended':Math.abs(step)===1?'direct':'remote';
+ const text=kind==='step'?relativeStepText(step):preferred?(selection.preferredReady?'建议起点':'先看基础')+' · '+name:name;
+ return {step,kind,role,text,priority:relativeLabelPriority(step,{preferred,thinking})};
 }

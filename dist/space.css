@@ -1897,30 +1897,24 @@ body.guide-mode[data-network-version="55"] .space-label.node.cylinder-point-prim
 
 /* Independent opt-in relative navigation candidate; no changes to base styling. */
 body[data-relative-navigation-preview="true"] .relative-waypoint{
- position:absolute;left:0;top:0;width:64px;height:30px;z-index:120;pointer-events:auto;
+ position:absolute;left:0;top:0;width:64px;height:30px;z-index:120;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
  background:#1c304b;color:#c5e3ff;border:1px solid #6389bd;border-radius:6px;font-size:12px;font-weight:600;
 }
 body[data-relative-navigation-preview="true"] .relative-waypoint[hidden]{display:none!important}
 body[data-relative-navigation-preview="true"] .relative-entry-note{color:#c6d7ee!important;margin:3px 0;font-size:12px;line-height:1.5}
 body[data-relative-navigation-preview="true"] .relative-direct{width:100%;min-height:36px;margin:0 0 4px}
 
-/* Relative-navigation polish: separate numeric marks and titles, not mastery rings. */
-body[data-relative-navigation-preview="true"][data-world="network"][data-cylinder-map] .space-label.node.cylinder-point-label[data-relative-step]>span{
- display:flex;align-items:center;gap:5px;width:100%;white-space:nowrap;overflow:hidden;overflow-wrap:normal;
+/* Hover has only steps; selected labels display only knowledge names. */
+body[data-relative-navigation-preview="true"][data-world="network"][data-cylinder-map] .space-label.node.cylinder-point-label[data-relative-mode]>span{
+ display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;
 }
-body[data-relative-navigation-preview="true"] .relative-step-badge,
-body[data-relative-navigation-preview="true"] .relative-card-step{
- flex:none;display:inline-block;border-radius:4px;padding:1px 5px;font-size:11px;line-height:17px;
+body[data-relative-navigation-preview="true"] .relative-step-badge{
+ display:inline-block;border-radius:4px;padding:1px 5px;font-size:11px;line-height:17px;
  font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;-webkit-text-stroke:0;text-shadow:none;
 }
-body[data-relative-navigation-preview="true"] [data-relative-direction="before"] .relative-step-badge,
-body[data-relative-navigation-preview="true"] .relative-card-step[data-direction="before"]{background:#453322;color:#ffd095}
-body[data-relative-navigation-preview="true"] [data-relative-direction="after"] .relative-step-badge,
-body[data-relative-navigation-preview="true"] .relative-card-step[data-direction="after"]{background:#17384b;color:#8ddaff}
-body[data-relative-navigation-preview="true"] [data-relative-direction="current"] .relative-step-badge{background:#edf4ff;color:#152238}
-body[data-relative-navigation-preview="true"] .relative-label-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;}
-body[data-relative-navigation-preview="true"] [data-relative-compact="true"] .relative-label-name{display:none}
-body[data-relative-navigation-preview="true"] [data-relative-priority="400"] .relative-step-badge{box-shadow:0 0 9px #9cc8f14d}
+body[data-relative-navigation-preview="true"] [data-relative-direction="before"] .relative-step-badge{background:#453322;color:#ffd095}
+body[data-relative-navigation-preview="true"] [data-relative-direction="after"] .relative-step-badge{background:#17384b;color:#8ddaff}
+body[data-relative-navigation-preview="true"] [data-relative-mode="selected"][data-relative-role="recommended"]>span{color:#c5e6ff;font-weight:650}
 body[data-relative-navigation-preview="true"] .relative-direct-list{display:grid;gap:2px;min-width:0}
 body[data-relative-navigation-preview="true"] .relative-card-link{display:block;width:100%;background:none;border:0;padding:2px 0;text-align:left;color:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 body[data-relative-navigation-preview="true"] .relative-card-link:focus-visible{outline:1px solid #9cc7ff;outline-offset:2px}
