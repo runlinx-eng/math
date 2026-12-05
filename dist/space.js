@@ -1647,7 +1647,7 @@ async function boot(){try {
     const [{buildCylinderSpace},grade]=await Promise.all([import('./spatial-cylinder-view.js'),ensureGradePanoramaData()]);
     activeMapViewKey=starCup?STAR_CUP_VIEW_KEY:CYLINDER_VIEW_KEY;
     const relativeHeight=starCup&&canonical.searchParams.get('relative')==='1'&&canonical.searchParams.get('height')==='1';
-    space=buildCylinderSpace(atlas,grade,chosenNetworkVersion,{relativeHeight});
+    space=relativeHeight?buildCylinderSpace(atlas,grade,chosenNetworkVersion,{relativeHeight:true}):buildCylinderSpace(atlas,grade,chosenNetworkVersion);
     if(relativeHeight)document.body.dataset.relativeHeightPreview='true';
     if(starCup&&canonical.searchParams.get('relative')==='1'){
       space.relativeNavigationPreview=true;document.body.dataset.relativeNavigationPreview='true';

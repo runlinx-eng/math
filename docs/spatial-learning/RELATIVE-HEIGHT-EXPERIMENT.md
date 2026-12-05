@@ -17,3 +17,7 @@
 ## 体验
 
 另建 worktree `/Users/zj1-6/dev/math-height`，新端口43831，不能使用正式43827。关闭所有无痕窗口再打开无痕窗口。原空间对照：`http://127.0.0.1:43831/?world=network&layout=55&relative=1#atlas`；高度候选：`http://127.0.0.1:43831/?world=network&layout=55&relative=1&height=1#atlas`。专项比较 `#space/node/mt_PgsHGYJMH-`（表示加减法）、`#space/node/mt_CDa5AVakLE`（两步加减法问题）、`#space/node/mt_anAe11HAEH`（两步方程）。看分支上下走向、直接邻居间距、整体星杯观感、学段环；同一视角比较，不强制等距/层级。若效果不好可放弃该候选，不重做第一阶段。正式采用需另行用户确认、release同步和完整适用检查。不部署、不合并。
+
+## 首轮 CI 复核与修正（2026-12-05）
+
+首轮 HEAD `54e0c9f`：真实 Chromium 定向测试155项通过、0错误；Node 主测试2500/2501通过。唯一失败项为 `grade-progression-overview.test.mjs` 对原地图构建调用形式的静态检查；Required 与 Overview 因该项失败。保留原版三参数调用，仅在 V55+relative=1+height=1 时使用第四参数开启高度实验。不修改/放宽原断言，不调整实验几何参数。新版 CI 仍需重新核实。
