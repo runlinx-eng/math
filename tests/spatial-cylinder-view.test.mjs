@@ -6,8 +6,8 @@ import {buildRelationshipSpace,RELATIONSHIP_VERSION} from '../dist/spatial-relat
 import {restoreNetworkCoordinates} from '../dist/spatial-global.js';
 import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView} from '../dist/spatial-model.js';
 import {cylinderReferenceLabelPlacement,placeCylinderReferenceCaption} from '../dist/spatial-cylinder-visuals.js';
-import {placePointLabel,overlaps} from '../dist/spatial-labels.js';
-import {buildRelativeNavigation,relativeStepText,buildCylinderLock} from '../dist/spatial-focus-filter.js';
+import {placePointLabel,placePriorityPointLabel,overlaps} from '../dist/spatial-labels.js';
+import {buildRelativeNavigation,relativeStepText,relativeLabelPriority,relativeBadgeText,buildCylinderLock} from '../dist/spatial-focus-filter.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const grade=JSON.parse(fs.readFileSync(new URL('../dist/data/grade-panorama-lite.json',import.meta.url)));
 test('home and retired routes open the star cup; named old maps keep their own saved camera',()=>{
@@ -142,4 +142,18 @@ test('relative navigation follows the complete hard ancestor graph, never global
  assert.equal(blocked.selection(merge).preferredReady,false);assert.equal(blocked.selection(merge).preferred,root);
  assert.equal(relativeStepText(-3,true),'−3 ✓');assert.equal(relativeStepText(1),'+1');assert.equal(relativeStepText(0),'当前');assert.equal(relativeStepText(undefined),'');
  assert.equal(JSON.stringify(atlas),source);
+});
+
+test('relative labels use an exclusive priority ladder and reserve ring clearance',()=>{
+ const pr=(step,options)=>relativeLabelPriority(step,options);
+ assert.deepEqual([pr(0),pr(-7,{preferred:true}),pr(-1),pr(1),pr(-4,{thinking:true}),pr(-2),pr(-7),pr(undefined,{auxiliary:true}),pr(undefined)],[500,400,300,300,200,148,143,20,0]);
+ const nav=buildRelativeNavigation(atlas,new Set(),new Set(atlas.nodes.map(n=>n.id))),s=nav.selection('mt_PgsHGYJMH-');
+ assert.equal(relativeBadgeText(s,s.preferred),'建议起点 · −3');
+ assert.equal(relativeBadgeText(s,s.id),'当前');assert.equal(relativeBadgeText(s,'mt_dmNvjroCPT',true),'−2 ✓');
+ for(const n of atlas.nodes)for(const aux of nav.selection(n.id).auxiliary){assert.ok(atlas.edges.some(e=>e.strength==='soft'&&(e.topicId===n.id&&e.prerequisiteId===aux||e.prerequisiteId===n.id&&e.topicId===aux)));assert.equal(nav.selection(n.id).steps.has(aux),false);}
+ const ring={x:284,y:184,w:32,h:32},occupied=[{x:316,y:100,w:154,h:190},{x:130,y:100,w:154,h:190}];
+ const args={x:300,y:200,w:110,h:28,viewport:{w:640,h:480,top:20,bottom:20},markers:[ring],occupied,gap:22};
+ const placed=placePriorityPointLabel(args);assert.ok(placed);
+ assert.ok(!overlaps(placed,ring,2)&&occupied.every(r=>!overlaps(placed,r,5)));
+ assert.equal(placePriorityPointLabel({...args,occupied:[{x:0,y:0,w:640,h:480}]}),null);
 });

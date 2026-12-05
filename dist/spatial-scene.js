@@ -1,13 +1,13 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import {OrbitControls} from './vendor/three/OrbitControls.js';
 import {relationsFor,cylinderObservation,STAR_CUP_VERSION} from './spatial-model.js';
-import {placeLabel,placePointLabel,overlaps} from './spatial-labels.js';
+import {placeLabel,placePointLabel,placePriorityPointLabel,overlaps} from './spatial-labels.js';
 import {applyNetworkView} from './spatial-network.js';
 import {GLOBAL_VERSION,restoreNetworkCoordinates} from './spatial-global.js';
 import {overviewShellCandidates} from './spatial-relationship.js';
 import {createCylinderVisuals,placeCylinderReferenceCaption} from './spatial-cylinder-visuals.js';
 import {buildOverviewStructure,OVERVIEW_ROLES} from './spatial-overview-structure.js';
-import {buildFocusFilter,buildCylinderLock,cylinderRelationPresentation,starCupFocusAppearance,buildRelativeNavigation,relativeStepText,FOCUS_DIRECTIONS,FOCUS_DEPTHS} from './spatial-focus-filter.js';
+import {buildFocusFilter,buildCylinderLock,cylinderRelationPresentation,starCupFocusAppearance,buildRelativeNavigation,relativeStepText,relativeLabelPriority,relativeBadgeText,FOCUS_DIRECTIONS,FOCUS_DEPTHS} from './spatial-focus-filter.js';
 import {activityForms,activityGlyph,ACTIVITY_FORMS} from './spatial-activities.js';
 import {traceCritical} from './spatial-trace.js';
 import {ACTIVITIES,activityIds} from './exploration-content.js';
@@ -389,6 +389,10 @@ export class SpatialScene {
     this.hoverThemeId=next;this.dirty=true;this.callbacks.onMapHover?.();
   }
   setMapHover(key){
+    // A soft-only related point can reveal its quiet name without changing the lock.
+    const relative=this.relativeSelection,auxId=key?.startsWith('node:')?key.slice(5):null;
+    const aux=relative?.auxiliary.has(auxId)?key:null;
+    if(this.relativeAuxHoverKey!==aux){this.relativeAuxHoverKey=aux;this.dirty=true;}
     // The persistent V55 lock owns visual selection, not the pointer hit test.
     if((this.starCupOrdinaryFocus||this.starCupGuideFocus)&&(this.cylinderLocked||this.starCupGuideSelection||!key)){
       this.hovered=null;this.labelHoverAnchor=null;
@@ -649,6 +653,7 @@ export class SpatialScene {
     const starCup=this.networkVersion===STAR_CUP_VERSION&&this.callbacks.isCylinderExplorer?.();
     const relativeOverview=this.space.relativeNavigationPreview&&this.starCupOrdinaryFocus&&!selected&&!hoverObject&&!this.hoverThemeId&&!this.cylinderThemeFilter&&this.gradeStageId==='all'&&!taskWorkspace;
     this.relativeVisibleEntries=new Set();
+    const relative=this.relativeSelection;
     const cameraDepth=this.camera.position.distanceTo(this.controls.target);
     const cap=this.relationshipMap?Math.min(1,7/(5*pixelsPerUnit)):1;
     for(let i=0;i<this.nodeList.length;i++){
@@ -708,6 +713,8 @@ export class SpatialScene {
         size=radius/pixelsPerUnit;
         if(starCup&&!inspection&&!related&&!entryPreview)size*=.83-.36*cupDepth;
         if(!dim&&(inspection||(!selected&&!this.hoverMapKey&&!this.hoverThemeId&&!this.guideFocus)))color.lerp(new THREE.Color(0xffffff),inspection?.36:.035);
+        // A single recommended target uses the existing soft glow, never a progress ring.
+        if(relative?.preferred===o.id&&visible&&match)color.lerp(new THREE.Color(0xc4e9ff),.72);
         // Static colour lift only. Keep the existing progress rings, radius and hit targets.
         if(relativeOverview&&visible&&match&&!dim&&!themeDim&&(!cp.thinking||this.cylinderOptions.thinking)){
           const entry=this.relativeNavigator?.entries.has(o.id),done=s.tier===3;
@@ -715,7 +722,7 @@ export class SpatialScene {
         }
       }
       transform.position.copy(V(o.position));transform.quaternion.copy(this.camera.quaternion);transform.scale.setScalar((this.relationshipMap?size:this.global?(o.key===this.selected||o.key===this.previewKey?size+3*cap:size):(this.related?.has(o.key)&&selected?.kind==='node'?size+1:size))*level);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);this.nodeMesh.setColorAt(i,color);
-      if(cp){const cv=this.cylinderVisuals;cv.thinkingMesh.setColorAt(i,color);if(cp.thinking){cv.thinkingMesh.setMatrixAt(i,transform.matrix);transform.scale.setScalar(0);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);}else{transform.scale.setScalar(0);transform.updateMatrix();cv.thinkingMesh.setMatrixAt(i,transform.matrix);}transform.scale.setScalar(size*level*3.05);transform.updateMatrix();cv.glowMesh.setMatrixAt(i,transform.matrix);cv.glowMesh.setColorAt(i,color);const spineVisible=this.cylinderOptions.spines&&this.space.cylinderSpineIds.has(o.id)&&(entryPreview?entryPreview.nodeIds.has(o.id):!selected||selected.kind==='theme'&&o.themeId===selected.id||selected.kind==='node'&&(o.key===this.selected||this.related?.has(o.key)))&&(!this.hoverThemeId||o.themeId===this.hoverThemeId)&&(!this.cylinderThemeFilter||!!selected||o.themeId===this.cylinderThemeFilter)&&(this.gradeStageId==='all'||this.gradeStageIds.has(o.id));transform.scale.setScalar(spineVisible?size*level:0);transform.updateMatrix();cv.milestoneMesh.setMatrixAt(i,transform.matrix);cv.milestoneMesh.setColorAt(i,paper);}
+      if(cp){const cv=this.cylinderVisuals;cv.thinkingMesh.setColorAt(i,color);if(cp.thinking){cv.thinkingMesh.setMatrixAt(i,transform.matrix);transform.scale.setScalar(0);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);}else{transform.scale.setScalar(0);transform.updateMatrix();cv.thinkingMesh.setMatrixAt(i,transform.matrix);}transform.scale.setScalar(size*level*(relative?.preferred===o.id?4.6:3.05));transform.updateMatrix();cv.glowMesh.setMatrixAt(i,transform.matrix);cv.glowMesh.setColorAt(i,color);const spineVisible=this.cylinderOptions.spines&&this.space.cylinderSpineIds.has(o.id)&&(entryPreview?entryPreview.nodeIds.has(o.id):!selected||selected.kind==='theme'&&o.themeId===selected.id||selected.kind==='node'&&(o.key===this.selected||this.related?.has(o.key)))&&(!this.hoverThemeId||o.themeId===this.hoverThemeId)&&(!this.cylinderThemeFilter||!!selected||o.themeId===this.cylinderThemeFilter)&&(this.gradeStageId==='all'||this.gradeStageIds.has(o.id));transform.scale.setScalar(spineVisible?size*level:0);transform.updateMatrix();cv.milestoneMesh.setMatrixAt(i,transform.matrix);cv.milestoneMesh.setColorAt(i,paper);}
       transform.quaternion.copy(this.camera.quaternion);
       const tier=s.tier||1,ringSize=size+(this.cylinderMap?2.4/pixelsPerUnit:this.relationshipMap?2.8/pixelsPerUnit:1.6*cap),lit=tier===3&&match&&visible,working=tier===2&&match&&visible;
       transform.scale.setScalar(lit?ringSize*level:0);transform.updateMatrix();this.progressMesh.setMatrixAt(i,transform.matrix);
@@ -811,9 +818,10 @@ export class SpatialScene {
       // #377: ordinary V54 exploration only; preserve guide, task and personal overlays.
       const semantic=this.cylinderMap&&(!this.guideFocus||this.starCupGuideFocus&&(!!hoverLinks||!!this.starCupGuideSelection))&&!this.taskWorkspaceActive&&!transitioningOut&&activeKey?.startsWith('node:')&&(hoverLinks||this.relationMode==='source')
         ?cylinderRelationPresentation({from:l.fromKey.slice(5),to:l.toKey.slice(5),active:activeKey.slice(5),distances:this.focusView?.distances,locked:!hoverLinks&&(this.cylinderLocked||!!this.starCupGuideSelection),preview:(this.starCupOrdinaryFocus||this.starCupGuideFocus)&&!!hoverLinks,thinking:thinkingLink,soft:l.soft}):null;
-      const stroke=semantic?.stroke??(this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive?(thinkingLink?'#d5b4ff':l.fromKey===activeKey?'#ffd085':l.toKey===activeKey||this.cylinderLocked?'#7ce2ff':l.lit?'#f5c451':l.color===0x985b2f?'#7ce2ff':'#ffd085'):this.cylinderMap?(l.lit?'#f5c451':l.color===0x985b2f?'#ffb780':l.soft?'#b8a2e9':'#72d8ff'):'#'+l.color.toString(16).padStart(6,'0'));
-      const lineOpacity=fading?.12:(semantic?.opacity??(l.muted?.33:l.soft?.66:this.guideFocus?.97:contextLinks?.94:.84));
-      const width=semantic?.width??(l.lit?2.6:isPreview?2.8:l.soft?1.3:this.guideFocus?(l.muted?1.65:3.15):contextLinks?2.8:2);
+      const quietAux=!!this.relativeSelection&&l.soft;
+      const stroke=quietAux?'#74839a':semantic?.stroke??(this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive?(thinkingLink?'#d5b4ff':l.fromKey===activeKey?'#ffd085':l.toKey===activeKey||this.cylinderLocked?'#7ce2ff':l.lit?'#f5c451':l.color===0x985b2f?'#7ce2ff':'#ffd085'):this.cylinderMap?(l.lit?'#f5c451':l.color===0x985b2f?'#ffb780':l.soft?'#b8a2e9':'#72d8ff'):'#'+l.color.toString(16).padStart(6,'0'));
+      const lineOpacity=quietAux?.28:fading?.12:(semantic?.opacity??(l.muted?.33:l.soft?.66:this.guideFocus?.97:contextLinks?.94:.84));
+      const width=quietAux?1:semantic?.width??(l.lit?2.6:isPreview?2.8:l.soft?1.3:this.guideFocus?(l.muted?1.65:3.15):contextLinks?2.8:2);
       const semanticAttrs=semantic?' data-relation-depth="'+semantic.depth+'" data-relation-from="'+encodeURIComponent(l.fromKey.slice(5))+'" data-relation-to="'+encodeURIComponent(l.toKey.slice(5))+'"':'';
       if(this.guideFocus&&!semantic&&!l.muted&&!fading){
         // Highlight the exact projected endpoints of existing source edges,
@@ -823,7 +831,7 @@ export class SpatialScene {
           if(p.visible&&!guideEndpoints.has(key))guideEndpoints.set(key,p);
         }
       }
-      const dash=l.soft?'stroke-dasharray="4 5"':'';
+      const dash=l.soft?'stroke-dasharray="4 5"'+(quietAux?' data-relative-auxiliary="true"':''):'';
       paths.push(`<path d="M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${mid.x.toFixed(1)} ${mid.y.toFixed(1)} ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" opacity="${lineOpacity}" ${dash}${semanticAttrs}/>`);
       // Directional light travels on the actual hard edge, not a new link.
       if(this.cylinderMap&&!this.guideFocus&&!this.taskWorkspaceActive&&l.arrow&&!fading&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -932,9 +940,6 @@ export class SpatialScene {
       }else if(this.network&&this.networkView!=='relations'&&o.kind==='node'&&!related&&!isSelected&&o.key!==this.hovered)show=false;
       if(!this.canLocate(o)||this.relationshipMap&&o.kind!=='node'&&selected?.kind==='node'&&!this.guideFocus)show=false;
        if(this.relationshipMap&&o.kind==='node'&&(this.localRelationshipFocus||this.traceResult||this.guideFocus)&&!this.nodeVisible(o))show=false;
-      if(relative&&o.kind==='node'&&relative.steps.has(o.id)&&this.canLocate(o)){
-        show=true;const step=relative.steps.get(o.id);priority=Math.max(priority,step===0?130:Math.abs(step)===1?100:Math.max(45,88-Math.abs(step)*3));
-      }
       if(isSelected&&o.kind==='theme')show=false;
       if(o.key===this.cylinderEntryPreview?.key||this.starCupGuideSelection===o.key){show=true;priority=Math.max(priority,120);}
       // Persistent selection stays above secondary hover labels. No change to
@@ -946,12 +951,13 @@ export class SpatialScene {
       // Keep the exact hovered map label under the pointer when the preview
       // changes sibling visibility; other labels use ordinary collision placement.
       // This is screen-space-only and never changes the source node coordinates.
-      const anchor=this.hoverMapKey===o.key&&this.labelHoverAnchor?.key===o.key?this.labelHoverAnchor:null;
+      const anchor=!relative&&this.hoverMapKey===o.key&&this.labelHoverAnchor?.key===o.key?this.labelHoverAnchor:null;
       if(anchor){show=true;priority=125;}
       show=show&&p.visible&&p.x>16&&p.x<this.width-16&&p.y>94&&p.y<this.height-88;
       if(o.key===this.previewKey)priority=95;
       el.hidden=!anchor;el.style.opacity='';
       if(el.hasAttribute('data-relative-step'))delete el.dataset.relativeStep;
+      delete el.dataset.relativePriority;delete el.dataset.relativeCompact;delete el.dataset.relativeDirection;
       el.classList.remove('selected','related','active-target','preview-target','preview-neighbor','preview-before','preview-after','preview-theme-target');el.removeAttribute('aria-current');
       // Task permissions follow the source key even when decluttering hides
       // its projected label; the clickable cue remains independently visible.
@@ -968,39 +974,63 @@ export class SpatialScene {
       el.classList.toggle('cylinder-point-primary',pointPrimary);
       if(!pointLabel)el.style.height='';
       if(pointPrimary)priority=Math.max(priority,130);
+      // Last word belongs to navigation semantics, not the old hover scores.
+      if(relative){
+        const step=relative.steps.get(o.id),auxiliary=relative.auxiliary.has(o.id)&&(this.relativeAuxHoverKey===o.key||this.previewKey===o.key);
+        priority=o.kind==='node'?relativeLabelPriority(step,{preferred:relative.preferred===o.id,thinking:o.domainId==='thinking',auxiliary}):0;
+        show=priority>0&&this.canLocate(o)&&this.nodeVisible(o)&&p.visible&&p.x>=0&&p.x<=this.width&&p.y>=0&&p.y<=this.height;
+      }
       if(show||anchor)candidates.push({...entry,p,priority,isSelected,related,anchor,cylinderMilestone,pointLabel,pointPrimary});
     }
-    candidates.sort((a,b)=>b.priority-a.priority||a.p.distance-b.p.distance);const rects=[...(this.exclusions||[])],tethers=[];let nodes=0;
+    candidates.sort((a,b)=>b.priority-a.priority||a.p.distance-b.p.distance);const rects=[...(this.exclusions||[])],tethers=[];let nodes=0,waypointsPlaced=false,requiredMissing=false;
     // Reserve precise point centers even when their labels cannot fit.
     const markers=pointMode?this.nodeList.filter(o=>primary?(o.key===primary.key||this.hoverRelatedKeys.has(o.key)||this.related?.has(o.key)):candidates.some(c=>c.object===o)).map(o=>{
       const p=this.project(o.position),progressRadius=this.progressOuterRadius(o.key)*scale,r=o.key===primary?.key?Math.max(10,progressRadius,this.halo.visible?this.halo.scale.x*(1+this.halo.geometry.parameters.tube)*scale:0):Math.max(7,progressRadius);
       return p.visible?{x:p.x-r,y:p.y-r,w:r*2,h:r*2}:null;
     }).filter(Boolean):[];
-    for(const c of candidates){const {object:o,el,p}=c,limit=this.relationshipMap&&hoverObject?.kind==='node'?12:this.relationshipMap&&selected?.kind==='pack'?(scale>5.6?16:10):this.relationshipMap&&selected?.kind==='theme'?12:this.relationshipMap&&(this.localRelationshipFocus||this.traceResult)?12:this.global||this.networkView==='relations'?587:22;if(o.kind==='node'&&nodes>=(this.gradeStageId!=='all'&&!selected?14:limit)&&!c.isSelected&&o.key!==this.hovered&&o.key!==this.previewKey)continue;
+    for(const c of candidates){
+      const mandatory=!!relative&&c.priority>=300;
+      if(relative&&!mandatory){if(!waypointsPlaced){this.updateRelativeWaypoints(relative,rects);waypointsPlaced=true;}if(requiredMissing)continue;}
+      const {object:o,el,p}=c,limit=this.relationshipMap&&hoverObject?.kind==='node'?12:this.relationshipMap&&selected?.kind==='pack'?(scale>5.6?16:10):this.relationshipMap&&selected?.kind==='theme'?12:this.relationshipMap&&(this.localRelationshipFocus||this.traceResult)?12:this.global||this.networkView==='relations'?587:22;if(!mandatory&&o.kind==='node'&&nodes>=(this.gradeStageId!=='all'&&!selected?14:limit)&&!c.isSelected&&o.key!==this.hovered&&o.key!==this.previewKey)continue;
       const landmark=this.structuralOverview&&o.kind==='node'?this.overviewStructure.landmarks.find(a=>a.id===o.id&&(this.structureMode==='all'||this.structureMode===a.role)):null;
       const step=o.kind==='node'?relative?.steps.get(o.id):undefined;
-      const stepLabel=relativeStepText(step,this.completedNodes?.has(o.id));
-      const mapTitle=stepLabel?stepLabel+' · '+el.dataset.baseTitle:el.dataset.baseTitle;
-      if(stepLabel)el.dataset.relativeStep=String(step);
+      const stepLabel=relativeBadgeText(relative,o.id,this.completedNodes?.has(o.id));
+      const auxiliaryLabel=!!relative&&!stepLabel&&relative.auxiliary.has(o.id);
+      const mapTitle=stepLabel?stepLabel+' · '+el.dataset.baseTitle:auxiliaryLabel?'相关 · '+el.dataset.baseTitle:el.dataset.baseTitle;
       const wantedTitle=landmark?`${landmark.text} · ${mapTitle}`:mapTitle;
-      const titleSpan=el.querySelector('span');if(titleSpan&&titleSpan.textContent!==wantedTitle)titleSpan.textContent=wantedTitle;
+      const titleSpan=el.querySelector('span');
+      if(stepLabel&&titleSpan){
+        el.dataset.relativeStep=String(step);el.dataset.relativePriority=String(c.priority);el.dataset.relativeDirection=step===0?'current':step>0?'after':'before';
+        if(titleSpan.dataset.relativeBadge!==stepLabel||titleSpan.querySelector('.relative-label-name')?.textContent!==el.dataset.baseTitle){
+          const badge=document.createElement('span'),name=document.createElement('span');badge.className='relative-step-badge';badge.textContent=stepLabel;name.className='relative-label-name';name.textContent=el.dataset.baseTitle;titleSpan.replaceChildren(badge,name);titleSpan.dataset.relativeBadge=stepLabel;
+        }
+      }else if(titleSpan){delete titleSpan.dataset.relativeBadge;if(titleSpan.textContent!==wantedTitle||titleSpan.children.length)titleSpan.textContent=wantedTitle;}
       el.classList.toggle('structure-landmark',!!landmark);
       for(const role of OVERVIEW_ROLES)el.classList.toggle('structure-'+role,landmark?.role===role);
       const title=wantedTitle||o.title;
       const side=!this.global&&this.networkView==='relations'&&o.kind==='node',highlight=c.isSelected||o.key===this.hovered||o.key===this.previewKey;
-      const width=c.pointLabel?Math.min(190,Math.max(52,title.length*12+8)):c.cylinderMilestone?Math.min(158,Math.max(64,title.length*11+10)):this.cylinderMap&&o.kind==='theme'?Math.min(194,Math.max(92,title.length*13+18)):this.global?(landmark?Math.min(300,Math.max(210,title.length*14+45)):o.kind==='theme'?Math.min(230,Math.max(158,title.length*18+66)):o.kind==='pack'?Math.min(210,Math.max(110,title.length*12+20)):Math.min(highlight?240:200,Math.max(100,title.length*12+(highlight?63:34)))):side?Math.max(90,Math.min(185,this.project([240,0,0]).x-this.project([0,0,0]).x-12)):o.kind==='theme'?(this.width<600?146:194):Math.min(275,Math.max(112,title.length*(this.width<600?12:13)+44));
+      let width=stepLabel?Math.min(248,Math.max(80,stepLabel.length*12+el.dataset.baseTitle.length*12+26)):c.pointLabel?Math.min(190,Math.max(52,title.length*12+8)):c.cylinderMilestone?Math.min(158,Math.max(64,title.length*11+10)):this.cylinderMap&&o.kind==='theme'?Math.min(194,Math.max(92,title.length*13+18)):this.global?(landmark?Math.min(300,Math.max(210,title.length*14+45)):o.kind==='theme'?Math.min(230,Math.max(158,title.length*18+66)):o.kind==='pack'?Math.min(210,Math.max(110,title.length*12+20)):Math.min(highlight?240:200,Math.max(100,title.length*12+(highlight?63:34)))):side?Math.max(90,Math.min(185,this.project([240,0,0]).x-this.project([0,0,0]).x-12)):o.kind==='theme'?(this.width<600?146:194):Math.min(275,Math.max(112,title.length*(this.width<600?12:13)+44));
       el.classList.toggle('compact-activity',side&&width<135);el.style.width=`${width}px`;
-      const height=c.pointLabel?Math.max(28,8+Math.ceil(title.length/Math.max(1,Math.floor((width-8)/12)))*16):c.cylinderMilestone?21:this.cylinderMap&&o.kind==='theme'?26:this.global?(o.kind==='node'?Math.max(30,12+Math.ceil(title.length/Math.max(1,Math.floor((width-(highlight?63:34))/12)))*17):30):o.kind==='theme'?68:side?(width<135?38+Math.ceil(title.length/Math.max(1,Math.floor((width-20)/12)))*17:Math.max(58,18+Math.ceil(title.length/Math.max(1,Math.floor((width-63)/12)))*17)):38;
+      const height=stepLabel?28:c.pointLabel?Math.max(28,8+Math.ceil(title.length/Math.max(1,Math.floor((width-8)/12)))*16):c.cylinderMilestone?21:this.cylinderMap&&o.kind==='theme'?26:this.global?(o.kind==='node'?Math.max(30,12+Math.ceil(title.length/Math.max(1,Math.floor((width-(highlight?63:34))/12)))*17):30):o.kind==='theme'?68:side?(width<135?38+Math.ceil(title.length/Math.max(1,Math.floor((width-20)/12)))*17:Math.max(58,18+Math.ceil(title.length/Math.max(1,Math.floor((width-63)/12)))*17)):38;
       const viewport={w:this.width,h:this.height,...(this.global?{top:this.globalInsets().top-14,bottom:78}:{})};
       // The primary name may overlap a dim secondary star if absolutely
       // necessary, but never its own point. Secondary labels yield instead.
-      const pointMarkers=c.pointPrimary?markers.filter(m=>Math.hypot(m.x+m.w/2-p.x,m.y+m.h/2-p.y)<.1):markers;
-      const pointGap=c.pointPrimary?Math.max(14,...pointMarkers.map(m=>m.w/2+3)):14;
-      const pointRect=c.pointLabel?placePointLabel({x:p.x,y:p.y,w:width,h:height,viewport,occupied:rects,markers:pointMarkers,gap:pointGap}):null;
+      const ownMarkers=markers.filter(m=>Math.hypot(m.x+m.w/2-p.x,m.y+m.h/2-p.y)<.1);
+      const pointMarkers=c.pointPrimary&&!relative?ownMarkers:markers;
+      const pointGap=stepLabel?Math.max(16,...ownMarkers.map(m=>m.w/2+6)):c.pointPrimary?Math.max(14,...pointMarkers.map(m=>m.w/2+3)):14;
+      const options={x:p.x,y:p.y,w:width,h:height,viewport,occupied:rects,markers:pointMarkers,gap:pointGap};
+      let pointRect=c.pointLabel?(mandatory?placePriorityPointLabel(options):placePointLabel(options)):null;
+      if(mandatory&&!pointRect){
+        // Keep the step itself readable before yielding to the full card list.
+        // The complete knowledge name remains on the button title.
+        const compactWidth=Math.max(40,stepLabel.length*12+22);
+        pointRect=placePriorityPointLabel({...options,w:compactWidth});
+        if(pointRect){width=compactWidth;el.dataset.relativeCompact='true';}
+      }
       const anchor=c.anchor,anchorDistance=anchor?Math.hypot(Math.max(anchor.x-p.x,p.x-anchor.x-anchor.w,0),Math.max(anchor.y-p.y,p.y-anchor.y-anchor.h,0)):0;
       const minAnchorGap=c.pointPrimary&&this.progressOuterRadius(o.key)>0?pointGap-2:5;
       const nearAnchor=anchor&&anchorDistance>=minAnchorGap&&anchorDistance<=22;
-      const rect=c.pointLabel?(nearAnchor?anchor:pointRect):(anchor||placeLabel({x:p.x,y:p.y,w:width,h:height,kind:this.global&&o.kind==='theme'?'global-theme':o.kind,viewport,occupied:rects}));if(!rect)continue;
+      const rect=c.pointLabel?(nearAnchor?anchor:pointRect):(anchor||placeLabel({x:p.x,y:p.y,w:width,h:height,kind:this.global&&o.kind==='theme'?'global-theme':o.kind,viewport,occupied:rects}));if(!rect){if(mandatory)requiredMissing=true;continue;}
       if(c.pointLabel){
         el.style.height=`${height}px`;
         const tx=Math.max(rect.x,Math.min(rect.x+rect.w,p.x)),ty=Math.max(rect.y,Math.min(rect.y+rect.h,p.y)),d=Math.hypot(tx-p.x,ty-p.y);
@@ -1061,7 +1091,7 @@ export class SpatialScene {
         });
       }
     }
-    this.updateRelativeWaypoints(relative,rects);
+    if(!waypointsPlaced)this.updateRelativeWaypoints(relative,rects);
     this.labelTethers.innerHTML=tethers.join('');this.updateStructureLines();
   }
   updateRelativeWaypoints(relative,occupied){

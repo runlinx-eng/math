@@ -109,8 +109,9 @@ export function starCupFocusAppearance(state){
 // Negative numbers use shortest HARD prerequisite distance, not global depth.
 export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>0){
   const nodes=new Map(atlas.nodes.map(n=>[n.id,n]));
-  const before=new Map(atlas.nodes.map(n=>[n.id,new Set()])),after=new Map(atlas.nodes.map(n=>[n.id,new Set()]));
+  const before=new Map(atlas.nodes.map(n=>[n.id,new Set()])),after=new Map(atlas.nodes.map(n=>[n.id,new Set()])),soft=new Map(atlas.nodes.map(n=>[n.id,new Set()]));
   for(const e of atlas.edges){
+    if(e.strength==='soft'){soft.get(e.prerequisiteId)?.add(e.topicId);soft.get(e.topicId)?.add(e.prerequisiteId);continue;}
     if(e.strength!=='hard')continue;
     if(!nodes.has(e.prerequisiteId)||!nodes.has(e.topicId))throw Error('unknown hard relation endpoint');
     before.get(e.topicId).add(e.prerequisiteId);after.get(e.prerequisiteId).add(e.topicId);
@@ -136,7 +137,7 @@ export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>
     const preferred=learnable||ordered[0]||null;
     const successors=[...after.get(id)].sort(low);
     for(const next of successors)steps.set(next,1);
-    const result={id,steps,ancestors,missing,successors,preferred,preferredReady:!!learnable};
+    const result={id,steps,ancestors,missing,successors,preferred,preferredReady:!!learnable,auxiliary:new Set([...soft.get(id)].filter(p=>!steps.has(p)))};
     cache.set(id,result);return result;
   }
   return {entries,ready,selection};
@@ -144,4 +145,19 @@ export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>
 export function relativeStepText(step,completed=false){
   if(!Number.isInteger(step))return '';
   return (step===0?'当前':step>0?'+'+step:'−'+Math.abs(step))+(completed?' ✓':'');
+}
+
+// A closed priority ladder: no legacy focus/hover score can outrank the required labels.
+export function relativeLabelPriority(step,{preferred=false,thinking=false,auxiliary=false}={}){
+  if(step===0)return 500;
+  if(preferred)return 400;
+  if(step===-1||step===1)return 300;
+  if(Number.isInteger(step)&&thinking)return 200;
+  if(Number.isInteger(step)&&step<-1)return Math.max(50,150-Math.abs(step));
+  return auxiliary?20:0;
+}
+export function relativeBadgeText(selection,id,completed=false){
+  const text=relativeStepText(selection?.steps.get(id),completed);
+  if(!text)return '';
+  return selection.preferred===id?(selection.preferredReady?'建议起点':'先看基础')+' · '+text:text;
 }
