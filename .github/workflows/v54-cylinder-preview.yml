@@ -5,6 +5,7 @@ on:
     paths:
       - 'dist/spatial-cylinder*.js'
       - 'scripts/verify_spatial_cylinder.cjs'
+      - 'tests/v55-view-recovery-browser.cjs'
       - '.github/workflows/v54-cylinder-preview.yml'
 permissions:
   contents: read
@@ -56,10 +57,13 @@ jobs:
             if curl -fsS http://127.0.0.1:43827/health >/dev/null; then break; fi
             sleep 1
           done
+          node tests/v55-view-recovery-browser.cjs
           node scripts/verify_spatial_cylinder.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: v54-cylinder-preview-${{ github.event.pull_request.head.sha }}
-          path: verification/spatial-cylinder-v54
+          path: |
+            verification/spatial-cylinder-v54
+            verification/v55-astrolabe
           if-no-files-found: warn

@@ -51,3 +51,13 @@ test('#272 benchmark still uses service-worker-free fixed existing source, not P
  assert.match(browser,/mt_WcfaSfVT33/);
  assert.doesNotMatch(browser,/\/phase5\/b32\.js/);
 });
+
+// A change to the benchmark is covered by its own real, two-server PR job.
+test('P8 dedicated comparison provides both measured source trees',()=>{
+ assert.equal(matched('tests/p8-startup-performance-browser.cjs'),true);
+ assert.match(workflow,/node tests\/p8-startup-performance-browser\.cjs --instrument \/tmp\/math-startup-before-dist/);
+ assert.match(workflow,/node tests\/p8-startup-performance-browser\.cjs --instrument \/tmp\/math-startup-after-dist/);
+ assert.match(workflow,/python3 -m http\.server 43828/);
+ assert.match(workflow,/python3 -m http\.server 43827/);
+ assert.match(workflow,/^          node tests\/p8-startup-performance-browser\.cjs$/m);
+});

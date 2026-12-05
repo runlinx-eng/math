@@ -35,8 +35,10 @@ function instrumentFiles(directory) {
     "performance.mark('math:webgl-start');scene=new SpatialScene($('#space-canvas')");
   body = inject(body, "const defaultMode=worldLayout==='network'",
     "performance.mark('math:webgl-created');const defaultMode=worldLayout==='network'");
-  body = inject(body, "$('#loading').hidden=true;$('#space-app').classList.add('ready');offline();",
-    "performance.mark('math:boot-ready');$('#loading').hidden=true;$('#space-app').classList.add('ready');offline();");
+  // Measure the same ready boundary in both historical and current builds,
+  // independent of recovery work or service-worker registration after it.
+  body = inject(body, "$('#loading').hidden=true;$('#space-app').classList.add('ready');",
+    "performance.mark('math:boot-ready');$('#loading').hidden=true;$('#space-app').classList.add('ready');");
   fs.writeFileSync(entry, body);
   const sceneFile = path.join(directory, 'spatial-scene.js');
   let scene = fs.readFileSync(sceneFile, 'utf8');
