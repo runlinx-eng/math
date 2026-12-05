@@ -147,6 +147,10 @@ async function checkDefaultStarCup(browser){
   check(await page.locator('.primary-nav button').allTextContents().then(items=>items.join('/')==='探索/学习/足迹'),'native navigation remains available');
   check(await page.locator('[data-action="map-version"],.topbar [data-view],.lab,#hint-bar').count()===0,'no comparison, tuning panel or permanent hover hint');
   check(await page.locator('[data-action="network-view"]:visible').count()===0,'no exposed row of camera presets in the resting map');
+  check(await page.locator('.space-label.theme').count()===0,'V55 does not create floating domain labels or their tethers');
+  await page.waitForFunction(()=>mathSpace.cylinder().presentation.astrolabe?.sectors.some(s=>s.opacity>0));
+  const bezel=await page.evaluate(()=>mathSpace.cylinder().presentation.astrolabe);
+  check(bezel.sectors.length===5&&Math.abs(bezel.tiltDeg-15)<1e-8&&bezel.sectors.every(s=>s.floorOpacity===0),'five transparent sectors have an actual 15-degree inscription band');
   await page.screenshot({path:path.join(out,'star-cup-home.png')});
 
   // Use an unobstructed, isolated projected point with source-backed prerequisites.

@@ -38,12 +38,13 @@ export function astrolabeDimensions(minY,outerRadiusAt0,offset){
 // looking across the shallow slope at low elevations or from below.
 export function astrolabeSectorPresentation({facing,upFacing,elevation,active=false,other=false,locked=false}){
  const flipped=facing<0,flipY=flipped!==(upFacing<0);
- const edge=smoothstep(.02,.22,Math.abs(facing)),top=smoothstep(.75,.98,Math.abs(elevation));
+ const top=smoothstep(.75,.98,Math.abs(elevation));
+ const edge=smoothstep(.02*(1-top)+.001*top,.22*(1-top)+.025*top,Math.abs(facing));
  const depth=(flipped?.28:.94)*(1-top)+.94*top;
  const visibility=locked?.22:other?.12:1;
  // Both sides of the ring become edge-on in different low-angle poses.
  // Fade around either orientation switch, instead of showing a mirrored glyph.
- const fade=edge*smoothstep(.012,.13,Math.abs(upFacing));
+ const fade=edge*smoothstep(.012*(1-top)+.001*top,.13*(1-top)+.025*top,Math.abs(upFacing));
  return {flipped,flipY,opacity:depth*fade*visibility,arcOpacity:(active&&!locked?.95:.44)*visibility,
   floorOpacity:active&&!locked?.13:0,visibility};
 }
@@ -215,11 +216,11 @@ export function createCylinderVisuals(THREE,space,nodeList,maxAnisotropy=8){
    guides.visible=true;flow.visible=options.spines&&!focus&&!filtered&&!task&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  }
 
- function updateAstrolabe(scene,time){
-   if(!astrolabe)return false;
+ function updateAstrolabe(scene,time,force=false){
+   if(!astrolabe||!force&&!astrolabe.pending)return false;
    const visible=!!scene.cylinderOptions.rings,visibilityChanged=astrolabe.group.visible!==visible;
-   astrolabe.group.visible=visible;if(!visible)return visibilityChanged;
-   const elapsed=astrolabe.lastTime===null?Infinity:Math.max(0,time-astrolabe.lastTime);astrolabe.lastTime=time;
+   astrolabe.group.visible=visible;if(!visible){astrolabe.pending=false;return visibilityChanged;}
+   const elapsed=astrolabe.lastTime===null?Infinity:Math.min(34,Math.max(0,time-astrolabe.lastTime));astrolabe.lastTime=time;astrolabe.pending=false;
    const alpha=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-elapsed/85);
    // Orthographic view direction is independent of pan / world origin.
    const dir=scene.camera.position.clone().sub(scene.controls.target).normalize();
@@ -246,14 +247,14 @@ export function createCylinderVisuals(THREE,space,nodeList,maxAnisotropy=8){
      for(const {obj,opacity} of s.fine)assign(obj.material,'opacity',opacity*state.visibility);
      const old=s.floorMat.opacity,target=state.floorOpacity;
      const next=Math.abs(target-old)<.0005?target:old+(target-old)*alpha;
-     assign(s.floorMat,'opacity',next);s.floor.visible=next>0;
+     assign(s.floorMat,'opacity',next);s.floor.visible=next>0;if(next!==target)astrolabe.pending=true;
    }
    return changed;
  }
  function astrolabePresentation(){
    if(!astrolabe)return null;
    const {baseR,baseY,innerR,outerR,yHigh,yLow}=astrolabe;
-   return {baseR,baseY,innerR,outerR,yHigh,yLow,tiltDeg:Math.atan2(yHigh-yLow,outerR-innerR)*180/Math.PI,visible:astrolabe.group.visible,sectors:astrolabe.sectors.map(s=>({themeId:s.themeId,facing:s.facing,upFacing:s.upFacing,flipped:s.flipped,flipY:s.flipY,opacity:s.bezelMat.opacity,arcOpacity:s.main.material.opacity,floorOpacity:s.floorMat.opacity}))};
+   return {baseR,baseY,innerR,outerR,yHigh,yLow,tiltDeg:Math.atan2(yHigh-yLow,outerR-innerR)*180/Math.PI,visible:astrolabe.group.visible,sectors:astrolabe.sectors.map(s=>({themeId:s.themeId,facing:s.facing,upFacing:s.upFacing,flipped:s.flipped,flipY:s.flipY,texture:s.bezelMat.map===s.texFront?'front':'back',uvFlipY:s.bezelMat.map.repeat.y===-1,opacity:s.bezelMat.opacity,arcOpacity:s.main.material.opacity,floorOpacity:s.floorMat.opacity}))};
  }
 
  function referenceCaptions(scene){
