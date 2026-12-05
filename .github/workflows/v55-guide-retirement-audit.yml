@@ -259,6 +259,7 @@ jobs:
           if-no-files-found: error
 
   startup-phase-profile:
+    if: github.event_name == 'workflow_dispatch'
     # Instrument only an isolated exact candidate checkout; no release or write permissions.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -422,6 +423,166 @@ jobs:
         with:
           name: v55-startup-phase-profile
           path: verification/v55-startup-profile/
+          retention-days: 7
+          if-no-files-found: error
+
+  layout-pair-probe:
+    # Isolated performance experiment: preserve exact numerical layout and pair order.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MATH_V55_BASELINE_SHA: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+      MATH_V55_CANDIDATE_SHA: '3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f+diagnostic-axis-rejection'
+      MATH_V55_ROUNDS: '5'
+      MATH_V55_SW_ROUNDS: '3'
+      MATH_V55_BASELINE_OUTPUT: verification/v55-layout-pair-probe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build a one-file temporary optimization and check exact equality
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MATH_V55_BASELINE_SHA"
+          mkdir -p verification/v55-layout-pair-probe
+          git worktree add --detach /tmp/v55-before "$MATH_V55_BASELINE_SHA"
+          test "$(git hash-object dist/spatial-cylinder.js)" = cfa977458dfd2eca2ad85fcb050913902e01afe0
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('dist/spatial-cylinder.js')
+          s=p.read_text()
+          old="      let dx=u[0]-v[0],dy=u[1]-v[1],dz=u[2]-v[2],d=Math.hypot(dx,dy,dz);\n      if(d>=want-EPS)continue;collisions++;"
+          new="""      // Axis rejection is only a sufficient non-collision condition.
+                // Preserve the original hypot, threshold and pair order for every
+                // potentially colliding pair; the final separation scan is unchanged.
+                let dy=u[1]-v[1];
+                if(Math.abs(dy)>=want)continue;
+                let dx=u[0]-v[0];
+                if(Math.abs(dx)>=want)continue;
+                let dz=u[2]-v[2];
+                if(Math.abs(dz)>=want)continue;
+                let d=Math.hypot(dx,dy,dz);
+                if(d>=want-EPS)continue;collisions++;"""
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new,1))
+          PY
+          node --check dist/spatial-cylinder.js
+          test "$(git diff --name-only -- dist)" = dist/spatial-cylinder.js
+          git diff --check
+          git diff -- dist | tee verification/v55-layout-pair-probe/diagnostic-only.patch
+          cat > v55-layout-pair-probe.mjs <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {performance} from 'node:perf_hooks';
+          import {buildCylinderLayout as before} from '/tmp/v55-before/dist/spatial-cylinder.js';
+          import {buildCylinderLayout as after} from './dist/spatial-cylinder.js';
+          import {applyNavigationCopy} from './dist/navigation-copy.js';
+          const atlas=applyNavigationCopy(JSON.parse(fs.readFileSync('dist/data/atlas.json','utf8')));
+          const grade=JSON.parse(fs.readFileSync('dist/data/grade-panorama-lite.json','utf8'));
+          assert.equal(atlas.nodes.length,587);assert.equal(atlas.edges.length,1223);
+          const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          function reversed(a,g){
+            const x=structuredClone(a),y=structuredClone(g);
+            for(const k of ['nodes','edges','themes','packs'])x[k].reverse();
+            for(const p of x.packs)p.nodeIds.reverse();
+            y.nodeMappings.reverse();y.specialRisks.thinkingNodes.ids.reverse();
+            return [x,y];
+          }
+          const rows=[],timings=[];
+          for(const version of [54,55]){
+            for(const [name,a,g] of [['current',atlas,grade],['reversed',...reversed(atlas,grade)]]){
+              const inputDigest=digest([a,g]);
+              const expected=before(a,g),actual=after(a,g);
+              assert.deepStrictEqual(actual,expected,'complete layout mismatch '+version+' '+name);
+              assert.equal(digest([a,g]),inputDigest,'source inputs mutated');
+              assert.equal(actual.diagnostics.collisions,0);
+              rows.push({version,fixture:name,nodes:actual.nodes.length,edges:actual.diagnostics.edgeCount,rounds:actual.diagnostics.rounds,sha256:digest(actual),diagnostics:actual.diagnostics});
+            }
+            for(let round=1;round<=7;round++){
+              const order=round%2?[['before',before],['after',after]]:[['after',after],['before',before]];
+              for(const [name,fn] of order){
+                const start=performance.now(),result=fn(atlas,grade,version),ms=performance.now()-start;
+                assert.equal(digest(result),rows.find(r=>r.version===version&&r.fixture==='current').sha256);
+                timings.push({version,round,name,ms});
+              }
+            }
+            const invalid=structuredClone(atlas);invalid.nodes.push(invalid.nodes[0]);
+            for(const fn of [before,after])assert.throws(()=>fn(invalid,grade,version),/duplicate or unexpected source groups/);
+          }
+          const median=xs=>xs.sort((a,b)=>a-b)[Math.floor(xs.length/2)];
+          const summary=[54,55].map(version=>({version,before:median(timings.filter(r=>r.version===version&&r.name==='before').map(r=>r.ms)),after:median(timings.filter(r=>r.version===version&&r.name==='after').map(r=>r.ms))}));
+          fs.writeFileSync('verification/v55-layout-pair-probe/exact-equality.json',JSON.stringify({rows,timings,summary},null,2));
+          console.log('V55_LAYOUT_EXACT_OK '+JSON.stringify({rows:rows.map(({version,fixture,nodes,edges,rounds,sha256})=>({version,fixture,nodes,edges,rounds,sha256})),summary}));
+          JS
+          node v55-layout-pair-probe.mjs
+      - name: Install the pinned browser stack
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Check real browser coordinates and run unchanged standard A/B
+        run: |
+          set -euo pipefail
+          python3 -m http.server 43828 --bind 127.0.0.1 --directory /tmp/v55-before/dist > /tmp/v55-before.log 2>&1 &
+          before_pid=$!
+          python3 -m http.server 43827 --bind 127.0.0.1 --directory dist > /tmp/v55-after.log 2>&1 &
+          after_pid=$!
+          trap 'kill "$before_pid" "$after_pid" 2>/dev/null || true' EXIT
+          for port in 43827 43828; do
+            ready=false
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then ready=true; break; fi
+              sleep 1
+            done
+            test "$ready" = true
+          done
+          cat > v55-layout-browser-probe.cjs <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const {chromium}=require('playwright');
+          const {newDesktopContext}=require('./tests/helpers/standard-desktop-viewport.cjs');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            const result=[];
+            try{
+              for(const version of [54,55]){
+                const snapshots=[];
+                for(const port of [43828,43827]){
+                  const ctx=await newDesktopContext(browser,{serviceWorkers:'block',reducedMotion:'reduce'});
+                  try{
+                    const page=await ctx.newPage(),errors=[];
+                    page.on('pageerror',e=>errors.push(String(e)));
+                    const response=await page.goto('http://127.0.0.1:'+port+'/?world=network&layout='+version+'#space');
+                    assert.ok(response?.ok());
+                    await page.waitForFunction(v=>document.querySelector('#space-app.ready')&&window.mathSpace?.snapshot()?.networkVersion===v,version,{timeout:90000});
+                    const snap=await page.evaluate(()=>{
+                      const s=window.mathSpace.snapshot(),c=window.mathSpace.cylinder(),n=window.mathSpace.relativeNavigation();
+                      return {version:s.networkVersion,positions:s.positions,counts:s.counts,sectors:c.sectors,spines:c.spines,bridges:c.bridges,thinking:c.thinking,domainCounts:c.domainCounts,milestones:c.milestones,entries:n?.entries??null,ready:n?.ready??null};
+                    });
+                    assert.equal(snap.counts.nodes,587);assert.equal(snap.counts.edges,1223);assert.deepEqual(errors,[]);
+                    snapshots.push(snap);
+                  }finally{await ctx.close();}
+                }
+                assert.deepStrictEqual(snapshots[1],snapshots[0],'actual browser map mismatch '+version);
+                result.push({version,objects:snapshots[0].positions.length,counts:snapshots[0].counts,exact:true});
+              }
+              fs.writeFileSync('verification/v55-layout-pair-probe/browser-equivalence.json',JSON.stringify(result,null,2));
+              console.log('V55_LAYOUT_BROWSER_EXACT_OK '+JSON.stringify(result));
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          node v55-layout-browser-probe.cjs
+          node scripts/benchmark-v55-startup.cjs
+      - name: Retain temporary patch, equality receipts and raw timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-layout-pair-probe
+          path: verification/v55-layout-pair-probe/
           retention-days: 7
           if-no-files-found: error
 
