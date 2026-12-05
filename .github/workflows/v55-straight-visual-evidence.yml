@@ -1,0 +1,49 @@
+name: V55 straight lines visual evidence
+on:
+  push:
+    branches:
+      - v55-straight-visual-evidence-20261205
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate source
+        run: |
+          git diff --exit-code e45245251fe032b5b039ab4f32508e605c421d7e HEAD -- dist tests
+      - name: Install browser and Chinese fonts
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          if ! fc-list :lang=zh-cn family | grep -q .; then
+            bash .github/ci-probes/install-cjk-font.sh
+            fc-cache -f
+          fi
+          fc-list :lang=zh-cn family | grep -q .
+      - name: Capture actual V55 browser evidence
+        run: |
+          python3 -m http.server 43827 --directory dist >/tmp/v55-preview-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:43827/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          MATH_OVERVIEW_OUTPUT="$PWD/verification/v55-straight-visual" node tests/spatial-overview-browser.cjs
+      - name: Upload V55 screenshots and test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-straight-visual-e45245251
+          path: |
+            verification/v55-straight-visual/relative-*.png
+            verification/v55-straight-visual/star-cup-*.png
+            verification/v55-straight-visual/results.json
+          retention-days: 7
+          if-no-files-found: error
