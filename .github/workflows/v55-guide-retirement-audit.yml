@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   inventory:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -44,6 +45,7 @@ jobs:
           if-no-files-found: error
 
   release-sync-dry-run:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -81,6 +83,7 @@ jobs:
           if-no-files-found: error
 
   lazy-detail-probe:
+    if: github.event_name == 'workflow_dispatch'
     # Isolated measurement only. No write access, release or product commit.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -108,14 +111,14 @@ jobs:
           cut -d: -f1 verification/v55-lazy-details/import-references.txt | sort -u
           python3 - <<'PY'
           from pathlib import Path
-          
+
           p = Path("dist/space.js")
           s = p.read_text(encoding="utf-8")
           def replace(a,b):
               global s
               assert s.count(a)==1, a
               s=s.replace(a,b,1)
-          
+
           replace("import {conceptHelpFor} from './concept-explanations.js';\nimport {relationExplanation} from './spatial-reasons.js';", """// Temporary #508 laboratory variant: never publish this probe.
           let knowledgeDetails=null,knowledgeDetailsPending=null,knowledgeDetailsError=null;
           function requestKnowledgeDetails(){
@@ -254,3 +257,171 @@ jobs:
           path: verification/v55-lazy-details/
           retention-days: 7
           if-no-files-found: error
+
+  startup-phase-profile:
+    # Instrument only an isolated exact candidate checkout; no release or write permissions.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Add temporary phase markers without changing startup order
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+          mkdir -p verification/v55-startup-profile
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('dist/space.js')
+          s = p.read_text()
+          def before(anchor, name):
+              global s
+              assert s.count(anchor) == 1, (name, s.count(anchor))
+              s = s.replace(anchor, "performance.mark('v55:"+name+"');"+anchor, 1)
+          before("const RELEASE='math-explorer-star-cup-guide-retired-20261205';", 'static-imports-evaluated')
+          before("const response=await fetch('./data/atlas.json');", 'atlas-start')
+          before("atlas=applyNavigationCopy(await response.json());", 'atlas-response')
+          before("const canonical=new URL(location.href),chosenNetworkVersion=", 'atlas-parsed')
+          before("const [{buildCylinderSpace},grade]=await Promise.all", 'cylinder-deps-start')
+          before("activeMapViewKey=starCup?STAR_CUP_VIEW_KEY:CYLINDER_VIEW_KEY;", 'cylinder-deps-ready')
+          before("space=buildCylinderSpace(atlas,grade,chosenNetworkVersion);", 'model-start')
+          before("if(starCup){\n      space.relativeNavigationPreview=true;", 'model-ready')
+          before("try{const stored=readStored(KEY);if(stored)await prepareStateForValidation(JSON.parse(stored));}", 'state-start')
+          before("scene=new SpatialScene($('#space-canvas'),space,", 'scene-start')
+          before("if(scene.cylinderMap)matchMedia('(prefers-reduced-motion: reduce)')", 'scene-ready')
+          before("const defaultMode=worldLayout==='network'?'rotate':'pan';", 'restore-start')
+          before("refreshLearning();renderLocation();if(stored)restoreFocus(stored);restoreTaskSurface({initial:true});renderGradeMapFilter();", 'ui-start')
+          before("$('#loading').hidden=true;$('#space-app').classList.add('ready');offline();", 'ui-ready')
+          before("window.mathSpace={relativeNavigation:", 'diagnostics-start')
+          before(" }catch(error){$('#loading').innerHTML=", 'boot-complete')
+          p.write_text(s)
+          p = Path('dist/spatial-scene.js')
+          s = p.read_text()
+          anchor = "this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});"
+          assert s.count(anchor) == 1
+          s = s.replace(anchor, """performance.mark('v55:webgl-start');
+          """+anchor+"""
+          performance.mark('v55:webgl-ready');
+          const profileRender=this.renderer.render.bind(this.renderer);let profileFirst=true;
+          this.renderer.render=(...args)=>{
+            if(!profileFirst)return profileRender(...args);
+            profileFirst=false;performance.mark('v55:first-render-start');
+            try{return profileRender(...args);}finally{performance.mark('v55:first-render-return');}
+          };""", 1)
+          p.write_text(s)
+          PY
+          node --check dist/space.js
+          node --check dist/spatial-scene.js
+          git diff -- dist > verification/v55-startup-profile/instrumentation.patch
+          git diff --stat -- dist
+          cat > v55-startup-profile.cjs <<'JS'
+          const fs=require('node:fs');
+          const assert=require('node:assert/strict');
+          const {chromium}=require('playwright');
+          const {newDesktopContext}=require('./tests/helpers/standard-desktop-viewport.cjs');
+          const out='verification/v55-startup-profile';
+          const rows=[];
+          const median=values=>{const a=values.slice().sort((a,b)=>a-b);return a[Math.floor(a.length/2)];};
+          function cpuSummary(profile){
+            const nodes=new Map(profile.nodes.map(n=>[n.id,n.callFrame]));
+            const byUrl={},byFunction={};
+            for(let i=0;i<(profile.samples||[]).length;i++){
+              const f=nodes.get(profile.samples[i]);if(!f)continue;
+              const ms=(profile.timeDeltas?.[i]||0)/1000;
+              const url=f.url||'(native/idle)';
+              const key=url+':'+(f.lineNumber+1)+' '+(f.functionName||'(anonymous)');
+              byUrl[url]=(byUrl[url]||0)+ms;
+              byFunction[key]=(byFunction[key]||0)+ms;
+            }
+            const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
+            return {urls:top(byUrl,15),functions:top(byFunction,25)};
+          }
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try{
+              for(let round=1;round<=8;round++){
+                const profiled=round>5;
+                const ctx=await newDesktopContext(browser,{reducedMotion:'reduce',serviceWorkers:'block'});
+                try{
+                  await ctx.addInitScript(()=>performance.setResourceTimingBufferSize(10000));
+                  const page=await ctx.newPage(),errors=[];
+                  page.on('pageerror',e=>errors.push(String(e)));
+                  const cdp=await ctx.newCDPSession(page);
+                  try{
+                    for(const scenario of ['cold','refresh']){
+                      if(profiled){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:1000});await cdp.send('Profiler.start');}
+                      const response=scenario==='cold'?await page.goto('http://127.0.0.1:43827/#space',{waitUntil:'domcontentloaded',timeout:90000}):await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+                      assert.ok(response?.ok());
+                      await page.waitForFunction(()=>{
+                        const app=document.querySelector('#space-app'),canvas=document.querySelector('#space-canvas canvas'),s=window.mathSpace?.snapshot?.();
+                        return app?.classList.contains('ready')&&document.querySelector('#loading')?.hidden&&canvas?.width>0&&canvas?.height>0&&s?.networkVersion===55&&s?.counts?.nodes===587&&window.mathSpace?.relativeNavigation?.()?.entries?.length>0;
+                      },null,{timeout:90000});
+                      await page.evaluate(()=>performance.mark('v55:assertion-ready'));
+                      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{performance.mark('v55:two-raf');resolve();}))));
+                      const row=await page.evaluate(()=>{
+                        const nav=performance.getEntriesByType('navigation')[0];
+                        const marks=Object.fromEntries(performance.getEntriesByType('mark').filter(e=>e.name.startsWith('v55:')).map(e=>[e.name.slice(4),e.startTime]));
+                        const resources=performance.getEntriesByType('resource').map(r=>({path:new URL(r.name).pathname,start:r.startTime,end:r.responseEnd,decoded:r.decodedBodySize}));
+                        return {marks,nav:{responseEnd:nav.responseEnd,domInteractive:nav.domInteractive,domContentLoadedEventEnd:nav.domContentLoadedEventEnd},resources};
+                      });
+                      for(const name of ['static-imports-evaluated','atlas-start','atlas-response','atlas-parsed','cylinder-deps-start','cylinder-deps-ready','model-start','model-ready','state-start','scene-start','scene-ready','webgl-start','webgl-ready','restore-start','ui-start','ui-ready','boot-complete','first-render-start','first-render-return','assertion-ready','two-raf'])assert.ok(Number.isFinite(row.marks[name]),'missing '+name);
+                      assert.deepEqual(errors,[]);
+                      const pairs=[['pre-module','static-imports-evaluated',null],['module-body','atlas-start','static-imports-evaluated'],['atlas-fetch','atlas-response','atlas-start'],['atlas-parse','atlas-parsed','atlas-response'],['cylinder-deps','cylinder-deps-ready','cylinder-deps-start'],['map-model','model-ready','model-start'],['state-and-legend','scene-start','state-start'],['scene-construction','scene-ready','scene-start'],['webgl-context','webgl-ready','webgl-start'],['restore','ui-start','restore-start'],['ui','ui-ready','ui-start'],['first-render-js-wall','first-render-return','first-render-start'],['ready-to-assertion','assertion-ready','boot-complete'],['assertion-to-two-raf','two-raf','assertion-ready']];
+                      row.phases=Object.fromEntries(pairs.map(([n,b,a])=>[n,row.marks[b]-(a?row.marks[a]:0)]));
+                      row.round=round;row.scenario=scenario;row.profiled=profiled;
+                      if(profiled){
+                        const {profile}=await cdp.send('Profiler.stop');await cdp.send('Profiler.disable');
+                        fs.writeFileSync(out+'/'+round+'-'+scenario+'.cpuprofile',JSON.stringify(profile));
+                        row.cpu=cpuSummary(profile);
+                      }
+                      rows.push(row);
+                      fs.writeFileSync(out+'/samples.json',JSON.stringify(rows,null,2));
+                      console.log('V55_PHASE_SAMPLE '+JSON.stringify({...row,resources:undefined}));
+                    }
+                  }finally{await cdp.detach().catch(()=>{});}
+                }finally{await ctx.close();}
+              }
+              const medians={};
+              for(const scenario of ['cold','refresh']){
+                const group=rows.filter(r=>r.scenario===scenario&&!r.profiled);
+                assert.equal(group.length,5);
+                medians[scenario]={marks:Object.fromEntries(Object.keys(group[0].marks).map(k=>[k,median(group.map(r=>r.marks[k]))])),phases:Object.fromEntries(Object.keys(group[0].phases).map(k=>[k,median(group.map(r=>r.phases[k]))]))};
+              }
+              const result={commit:'3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f',browser:browser.version(),medians,limitations:['instrumented candidate; not an A/B speedup','pre-module wall includes navigation, network, dependency parsing/evaluation','CPU profiler separate from timing median','first render return is CPU-side only; not GPU presentation','fresh synthetic profiles, no user data; headless Linux, not Mac','nested phases overlap and are not additive']};
+              fs.writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
+              console.log('V55_PHASE_PROFILE_OK '+JSON.stringify(result));
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          node --check v55-startup-profile.cjs
+      - name: Install same Chromium as the baseline
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Measure phases and CPU in isolated browser profiles
+        run: |
+          set -euo pipefail
+          python3 -m http.server 43827 --bind 127.0.0.1 --directory dist >/tmp/v55-profile-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:43827/ >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node v55-startup-profile.cjs
+      - name: Retain exact temporary instrumentation and profiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-startup-phase-profile
+          path: verification/v55-startup-profile/
+          retention-days: 7
+          if-no-files-found: error
+
