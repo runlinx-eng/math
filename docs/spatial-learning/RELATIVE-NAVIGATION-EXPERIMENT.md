@@ -65,3 +65,7 @@
 ## 2026-12-05｜发布升级实测通过、统一视口规范修正
 
 候选 `9afa2eb55073dfe0c84d6b97a96ebd362b770605` 的 [Required 工作流](https://github.com/runlinx-eng/math/actions/runs/47480713796) 已结束：八项真实 Chromium 定向 job 全部成功；六项其他工作流成功。新增 [原正式 V55 同源升级专项](https://github.com/runlinx-eng/math/actions/runs/47480713796/job/145550896710) 实测17/17通过、0运行时错误；[P10 历史升级三轮与独立重试](https://github.com/runlinx-eng/math/actions/runs/47480713796/job/145550896625) 三轮各53/53通过、独立重试19/19通过；地图153/153通过，学习连续性、离线及其他定向回归均成功。唯一直接失败的静态步骤是新测试入口违反 #239 统一1920×1080视口规范，Required 汇总因此失败。修正仅在新增专项中调用原 `newDesktopContext` 统一工厂，用持久 profile 启动适配器保留原持久 Chromium 语义；不修改规范、产品源码、发布身份或既有17条断言。已对修改前后运行原视口检查函数并复核工厂传参，修正后 CI 必须重新验收，包括此前因静态提前退出而未能完整执行的 release-sync/Node 检查。未合并、未部署；真实学生备份未用于自动测试，最终本机体验仍待完成。
+
+## 2026-12-05｜历史入口指纹精确校验修正
+
+HEAD `b3cf10545da6caa45525690c6c51afe198a52454`：[Required](https://github.com/runlinx-eng/math/actions/runs/47481702786) 的视口规范已通过，8项定向 Chromium 全部成功，[原V55同源升级](https://github.com/runlinx-eng/math/actions/runs/47481702786/job/145554014351) 再次17/17通过、0错误；其余6项工作流成功。主 Node 测试2500/2501通过；唯一失败是 `tests/teaching-tool-reviewed-view-hashes.test.mjs` 仍要求旧版精确入口SHA `ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0` 而本版为 `8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee`。本次只同步该测试的两个已审核历史指纹到精确新版SHA，保留未知指纹及其他源文件拒绝映射断言，并新增将新版入口仅恢复旧 release 标识后必须得到原精确SHA的测试。提交前直接比对新旧完整 learn.js 源码，确认只有发布标识不同；映射及语法预检通过。没有修改产品、放宽校验或改动历史资料。修复后CI仍需复核；不合并、不部署。

@@ -44,7 +44,8 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b35-view.js","d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"],
   ["dist/learning/phase5/b36-view.js","ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"],
   ["dist/learning/workspace-flow.js","3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"],
-  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0"]
+  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee"],
+  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
@@ -67,4 +68,15 @@ test('retiring the experiment footer preserves the exact original v2 shell outsi
  const original=page.replace(marker,marker+' · <a href="#lab">原版实验室</a>');
  assert.equal(createHash('sha256').update(original).digest('hex'),'a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a','reconstructing just the retired link yields the historical reviewed source');
  assert.equal(createHash('sha256').update(page).digest('hex'),'2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f');
+});
+
+// #505: verify the complete previous learning runtime is recovered by the
+// sole release-identifier edit. No other lesson or storage change is approved.
+test('V55 relative navigation release changes only the reviewed learning entry identity',()=>{
+ const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
+ const pin="registerClientRelease('math-explorer-star-cup-relative-navigation-20261205');";
+ assert.equal(entry.split(pin).length,2);
+ const restored=entry.replace(pin,"registerClientRelease('math-explorer-star-cup-guide-lock-20261204');");
+ assert.equal(createHash('sha256').update(restored).digest('hex'),'ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0');
+ assert.equal(createHash('sha256').update(entry).digest('hex'),'8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee');
 });
