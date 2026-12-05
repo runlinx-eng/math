@@ -18,6 +18,10 @@ export const historicalBrowserScripts=Object.freeze([
  'tests/issue343-a214-next95-backup-import-browser.cjs'
 ]);
 const historicalBrowserSet=new Set(historicalBrowserScripts);
+// This benchmark needs two instrumented source trees and two HTTP servers.
+// Its dedicated P8 PR workflow already runs the real before/after comparison;
+// the ordinary one-server targeted job cannot supply its required environment.
+export const dedicatedComparisonScript='tests/p8-startup-performance-browser.cjs';
 const safeScript=/^tests\/[a-zA-Z0-9][a-zA-Z0-9/_-]*-browser\.cjs$/;
 const stable=(files)=>[...new Set(files)].sort();
 const identity=()=>{
@@ -70,6 +74,7 @@ export function planTargetedChecks({event,changedFiles,definitions,registry,prev
    // Current composition must exercise fresh native Check behavior. Archive
    // consumers remain in the separately requested historical audit.
    if(historicalBrowserSet.has(file))continue;
+   if(file===dedicatedComparisonScript)continue;
    if(['dist/learning/learn.js','dist/learning/evidence-adapters.js','dist/learning/thinking-feedback.js',
        'dist/learning/issue341-candidate-descriptors.js','dist/learning/issue341-candidate-feedback.js',
        'dist/learning/issue341-isolated-integration.js','dist/learning/issue341-inactive-shared-feedback.js',

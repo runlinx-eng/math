@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {planTargetedChecks,validateDailyGate} from '../scripts/ci-targeted-checks.mjs';
+import {planTargetedChecks,validateDailyGate,dedicatedComparisonScript} from '../scripts/ci-targeted-checks.mjs';
 import {buildLiveBrowserMatrix} from '../scripts/ci-live-browser-matrix.mjs';
 import {dailyDefinitions} from '../scripts/ci-targeted-checks.mjs';
 
@@ -81,6 +81,15 @@ test('test entrypoint changes select the changed registered script, not its enti
  const p=plan('pull_request',['tests/p9-unitcover-adapter-browser.cjs']);
  assert.deepEqual(p.scripts,['tests/p9-unitcover-adapter-browser.cjs']);
  assert.equal(gate(p).targetedScripts.length,1);
+});
+test('P8 matched startup benchmark uses its dedicated two-server workflow, not one-server targeted jobs',()=>{
+ assert.equal(dedicatedComparisonScript,'tests/p8-startup-performance-browser.cjs');
+ const alone=plan('pull_request',[dedicatedComparisonScript]);
+ assert.equal(alone.runSmoke,true);
+ assert.deepEqual(alone.scripts,[]);
+ const mixed=plan('pull_request',[dedicatedComparisonScript,'dist/space.js','tests/p9-unitcover-adapter-browser.cjs']);
+ assert.deepEqual(mixed.scripts,['tests/p9-unitcover-adapter-browser.cjs','tests/spatial-overview-browser.cjs']);
+ assert.deepEqual(gate(mixed).targetedScripts,mixed.scripts);
 });
 test('new family evidence automatically maps to registered standalone browser proof',()=>{
  const p=plan('pull_request',['dist/learning/sequence-invariance-evidence.js']);
