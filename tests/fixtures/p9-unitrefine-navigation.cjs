@@ -145,7 +145,7 @@ module.exports={
     }
   ],
   "sourceHashes": {
-    "dist/learning/learn.js": "2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b"
+    "dist/learning/learn.js": "8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89"
   },
   "controllerSourceHashes": {
     "update": "e9cce21f3f3cf36ba81f6d4996bc6bc090e22cb545cc0a2e7349720c9f0ff1cc",

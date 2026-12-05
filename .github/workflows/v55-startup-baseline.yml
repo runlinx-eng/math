@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      MATH_V55_BASELINE_SHA: c500b47fe3ef9d39703d45fba30263a4bb9c4e13
+      MATH_V55_BASELINE_SHA: 953399950952f9bfeea2a17c0fd6474d547c7362
       MATH_V55_ROUNDS: '5'
       MATH_V55_SW_ROUNDS: '3'
     steps:

@@ -48,15 +48,23 @@ async function checkRelativeNavigation(browser){
      const actual=await page.evaluate(async()=>{const {edges}=await(await fetch('./data/atlas.json')).json();return edges.map(e=>e.prerequisiteId+'>'+e.topicId);});
      check(paths.filter(p=>p.from).every(p=>actual.includes(decodeURIComponent(p.from)+'>'+decodeURIComponent(p.to))),label+' retains real source edges');
    };
+   const checkLabelOpacity=async mode=>{
+     const labels=await page.locator('.space-label[data-relative-mode="'+mode+'"]:visible').evaluateAll(els=>els.map(el=>({role:el.dataset.relativeRole,opacity:getComputedStyle(el).opacity})));
+     check(labels.some(l=>l.role==='current')&&labels.some(l=>l.role!=='current')&&labels.every(l=>l.opacity===(l.role==='current'?'1':'0.3')),mode+' current title is fully opaque and related labels are 30% opaque');
+   };
+   await checkLabelOpacity('hover');
    await checkStraight('V55 hover');
    await page.screenshot({path:path.join(out,'relative-hover.png')});
    await page.mouse.move(8,8);
    await page.waitForFunction(()=>!mathSpace.relativeNavigation().hover&&!document.querySelector('.space-label[data-relative-mode]:not([hidden])'));
+   check(await page.locator('.space-label.node:visible').evaluateAll(els=>els.every(el=>getComputedStyle(el).opacity!=='0.3')),'leaving hover removes related-label fading');
    await page.mouse.move(candidate.x,candidate.y);
    await page.waitForFunction(k=>mathSpace.relativeNavigation()?.hover?.id===k.slice(5),candidate.key);
    await page.mouse.click(candidate.x,candidate.y);await page.mouse.move(8,8);
    await page.waitForFunction(k=>mathSpace.relativeNavigation()?.selection?.id===k.slice(5)&&document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'),candidate.key);
    const locked=await page.evaluate(()=>({selection:mathSpace.relativeNavigation().selection,edges:mathSpace.snapshot().focusFilterEdges,position:mathSpace.snapshot().position,target:mathSpace.snapshot().target,zoom:mathSpace.snapshot().cameraZoom}));
+   await checkLabelOpacity('selected');
+   check(await page.locator('#focus-card').evaluate(el=>getComputedStyle(el).opacity)==='1','the details card is not faded');
    await checkStraight('V55 selection');
    const edgeKeys=edges=>edges.map(e=>e.from.replace(/^node:/,'')+'>'+e.to.replace(/^node:/,'')).sort();
    check(JSON.stringify(preview.hover.steps)===JSON.stringify(locked.selection.steps)&&JSON.stringify(edgeKeys(preview.edges))===JSON.stringify(edgeKeys(locked.edges)),'click keeps exactly the same source route as hover');
@@ -74,6 +82,7 @@ async function checkRelativeNavigation(browser){
    await page.waitForFunction(k=>mathSpace.relativeNavigation()?.selection?.id===k.slice(5),alternate.key);
    await page.locator('#focus-card [data-action="deselect"]').click();
    await page.waitForFunction(()=>!mathSpace.snapshot().selected&&!mathSpace.relativeNavigation().hover&&!document.querySelector('.space-label[data-relative-mode]:not([hidden])'));
+   check(await page.locator('.space-label.node:visible').evaluateAll(els=>els.every(el=>getComputedStyle(el).opacity!=='0.3')),'clearing lock removes related-label fading');
 
   url.hash='#space/node/mt_PgsHGYJMH-';await page.goto(url.href);
   await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.selection?.id==='mt_PgsHGYJMH-');

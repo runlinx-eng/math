@@ -1,4 +1,4 @@
-// Test three prior official V55 releases and the validated layout-fast candidate -> combined release, same HTTP origin and
+// Test four prior official V55 releases and the validated layout-fast candidate -> combined release, same HTTP origin and
 // real persistent Chromium profile. The straight-edge case uses actual old UI to
 // save a question and activate the old orientation. No fake learner backup, cache bypass,
 // forced unregister, worker injection or manual deletion of Cache Storage.
@@ -8,17 +8,18 @@ const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
 const {newDesktopContext}=require('./helpers/standard-desktop-viewport.cjs');
 const baseline=process.env.MATH_V55_UPGRADE_BASELINE;
 if(!baseline){
- for(const name of ['guide-lock','relative','straight','layout-fast']){
+ for(const name of ['guide-lock','relative','straight','label-opacity','layout-fast']){
    execFileSync(process.execPath,[__filename],{env:{...process.env,MATH_V55_UPGRADE_BASELINE:name},stdio:'inherit'});
  }
  process.exit(0);
 }
-assert.ok(['guide-lock','relative','straight','layout-fast'].includes(baseline),'known exact previous release');
+assert.ok(['guide-lock','relative','straight','label-opacity','layout-fast'].includes(baseline),'known exact previous release');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade',baseline==='relative'?'':baseline);
 const previous=({
  'guide-lock':'c5de87385042553f26e837b7f4659288e0579525',
  relative:'45bf738c25abe874eb35b242859ef0b5c4f76ce8',
  straight:'d6838c311af3a8c53c46725307ac6962d8b9f615',
+ 'label-opacity':'953399950952f9bfeea2a17c0fd6474d547c7362',
  'layout-fast':'e8517b4ce5515b007785a21a05f17b3d7236aebd'
 })[baseline];
 const checkout=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
@@ -80,13 +81,16 @@ async function ready(page,name,exactURL=false){
    check(await p.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','new V55 renders the accepted default card from the same ordinary URL');
    check(!new URL(p.url()).searchParams.has('relative')&&await p.locator('.space-label[data-relative-step]:visible').count()===0,'no experiment parameter and no repeated numeric labels after selection');
    await assertRelationGeometry(p,'L','current release renders actual straight source paths');
+   await p.waitForFunction(()=>document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])')&&document.querySelector('.space-label[data-relative-mode="selected"]:not([data-relative-role="current"]):not([hidden])'),null,{timeout:45000});
+   const labels=await p.locator('.space-label[data-relative-mode="selected"]:visible').evaluateAll(els=>els.map(el=>({role:el.dataset.relativeRole,opacity:getComputedStyle(el).opacity})));
+   check(labels.every(l=>l.opacity===(l.role==='current'?'1':'0.3')),'updated or offline map applies the accepted label opacity');
    check(await p.locator('#guide-panel,#guide-cues,[data-action^="guide-"]').count()===0&&await p.evaluate(()=>mathSpace.snapshot().guide===null&&!mathSpace.snapshot().guideSuspended),'new release never restores the retired five-step orientation');
  };
  try{
    execFileSync('git',['worktree','add','--detach',oldDir,previous],{cwd:root,stdio:'pipe'});oldAdded=true;
    oldRelease=releaseOf(oldDir);newRelease=releaseOf(root);
-   const expectedOld=({'guide-lock':'math-explorer-star-cup-guide-lock-20261204',relative:'math-explorer-star-cup-relative-navigation-20261205',straight:'math-explorer-star-cup-straight-edges-20261205','layout-fast':'math-explorer-star-cup-layout-fast-20261205'})[baseline];
-   check(oldRelease===expectedOld&&newRelease==='math-explorer-star-cup-layout-fast-guide-retired-20261205','actual previous V55 and new release have distinct exact identities');
+   const expectedOld=({'guide-lock':'math-explorer-star-cup-guide-lock-20261204',relative:'math-explorer-star-cup-relative-navigation-20261205',straight:'math-explorer-star-cup-straight-edges-20261205','label-opacity':'math-explorer-star-cup-label-opacity-20261205','layout-fast':'math-explorer-star-cup-layout-fast-20261205'})[baseline];
+   check(oldRelease===expectedOld&&newRelease==='math-explorer-star-cup-layout-fast-guide-retired-label-opacity-20261205','actual previous V55 and new release have distinct exact identities');
    server=http.createServer((req,res)=>{
      if(offline){req.socket.destroy();return;}
      let rel;try{rel=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname).replace(/^\/+/, '')||'index.html';}catch{res.writeHead(400);return res.end()}
@@ -104,14 +108,19 @@ async function ready(page,name,exactURL=false){
    }else{
      await page.waitForFunction(()=>window.mathSpace?.relativeNavigation?.()?.selection?.id==='mt_CDa5AVakLE',null,{timeout:45000});
      check(await page.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','previous relative-navigation or straight-edge release retains its approved card');
-     await assertRelationGeometry(page,['straight','layout-fast'].includes(baseline)?'L':'Q','previous official release actually renders its original source paths');
+     await assertRelationGeometry(page,['straight','label-opacity','layout-fast'].includes(baseline)?'L':'Q','previous official release actually renders its original source paths');
+     if(baseline==='label-opacity'){
+       await page.waitForFunction(()=>document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])')&&document.querySelector('.space-label[data-relative-mode="selected"]:not([data-relative-role="current"]):not([hidden])'),null,{timeout:45000});
+       const labels=await page.locator('.space-label[data-relative-mode="selected"]:visible').evaluateAll(els=>els.map(el=>({role:el.dataset.relativeRole,opacity:getComputedStyle(el).opacity})));
+       check(labels.some(l=>l.role==='current')&&labels.some(l=>l.role!=='current')&&labels.every(l=>l.opacity===(l.role==='current'?'1':'0.3')),'actual #513 baseline already renders the accepted label opacity');
+     }
    }
    await page.goto(base+'learn.html#share');await waitLesson(page);
    await page.locator('#actions [data-do="check"]').click();
    const saved=await read(page);
    check(JSON.parse(saved).lessons.share.cases[0].attempts.length===1,'old release records a genuine native answer attempt');
    await page.goto(mapUrl());await waitMap(page);await ready(page,oldRelease,true);
-   if(['straight','layout-fast'].includes(baseline)){
+   if(['straight','label-opacity','layout-fast'].includes(baseline)){
      const questionText='旧版实际保存的问题：怎样知道这些份一样多？';
      await page.locator('.save-status [data-action="question"]').click();
      await page.locator('#question-text').fill(questionText);
@@ -157,7 +166,7 @@ async function ready(page,name,exactURL=false){
    await page.locator('#actions [data-do="check"]').click();
    const afterOffline=JSON.parse(await read(page));
    check(afterOffline.lessons.share.cases[0].attempts.length===2,'new release can still record a genuine offline answer');
-   if(['straight','layout-fast'].includes(baseline)){
+   if(['straight','label-opacity','layout-fast'].includes(baseline)){
      check(!Object.hasOwn(afterOffline.daily,'guide'),'normal offline answer save removes retired active guide metadata');
      assert.deepEqual(afterOffline.daily.questions.find(q=>q.id===oldQuestion.id),oldQuestion);
      assert.deepEqual(afterOffline.lessons.share.cases[0].attempts[0],JSON.parse(before).lessons.share.cases[0].attempts[0]);
@@ -165,7 +174,7 @@ async function ready(page,name,exactURL=false){
    }
    await page.reload();await waitLesson(page);
    check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===2,'offline answer persists after reload');
-   if(['straight','layout-fast'].includes(baseline)){
+   if(['straight','label-opacity','layout-fast'].includes(baseline)){
      const savedAfterReload=JSON.parse(await read(page));
      check(!Object.hasOwn(savedAfterReload.daily,'guide'),'offline reload cannot resurrect retired guide state');
      assert.deepEqual(savedAfterReload.daily.questions.find(q=>q.id===oldQuestion.id),oldQuestion);
