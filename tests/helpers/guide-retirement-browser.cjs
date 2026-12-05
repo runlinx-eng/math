@@ -11,7 +11,10 @@ async function noGuide(page,check,layout){
  check(await page.locator(retired).count()===0,'V'+layout+' has no retired guide entry, panel, cues or actions');
  const s=await snapshot(page);
  check(s.guide===null&&!s.guideSuspended&&!await page.locator('body').evaluate(e=>e.classList.contains('guide-mode')),'V'+layout+' does not restore retired guide state');
- check(await page.locator('#network-guide').isVisible()&&await page.locator('.tool-rail [data-action="zoom"]').first().isVisible(),'V'+layout+' retains observation and camera tools');
+ check(await page.locator('#network-guide').isVisible(),'V'+layout+' retains observation tools');
+ if(layout===55){
+  check(!await page.locator('.tool-rail').isVisible()&&await page.locator('#v55-view-menu summary').isVisible()&&s.zoomEnabled,'V55 hides the old rail, retains native camera gestures and exposes recovery');
+ }else check(await page.locator('.tool-rail [data-action="zoom"]').first().isVisible(),'V'+layout+' retains historical camera tools');
 }
 async function checkGuideRetirement(browser,{base,out,check,errors,layouts=[55],detailed=true}){
  for(const layout of layouts){

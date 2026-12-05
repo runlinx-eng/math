@@ -23,7 +23,64 @@ export function placeCylinderReferenceCaption(anchor,viewportWidth,viewportHeigh
  }
  return null;
 }
-export function createCylinderVisuals(THREE,space,nodeList){
+
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smoothstep=(lo,hi,v)=>{const t=clamp01((v-lo)/(hi-lo));return t*t*(3-2*t);};
+// The actual horizontal run is 42 world units; tan(15°), not sin(15°),
+// makes the geometry exactly 15 degrees from the horizontal.
+export function astrolabeDimensions(minY,outerRadiusAt0,offset){
+ const baseR=outerRadiusAt0*1.24,baseY=minY-52-offset;
+ const innerR=baseR+4,outerR=baseR+46,rise=(outerR-innerR)*Math.tan(Math.PI/12);
+ return {baseR,baseY,innerR,outerR,yHigh:baseY+.5,yLow:baseY+.5-rise,stripH:Math.hypot(outerR-innerR,rise)};
+}
+// A pair of pre-rendered front/back textures handles the normal case. Use
+// projected inward/up direction as well to prevent vertical inversion when
+// looking across the shallow slope at low elevations or from below.
+export function astrolabeSectorPresentation({facing,upFacing,elevation,active=false,other=false,locked=false}){
+ const flipped=facing<0,flipY=flipped!==(upFacing<0);
+ const top=smoothstep(.75,.98,Math.abs(elevation));
+ const edge=smoothstep(.02*(1-top)+.001*top,.22*(1-top)+.025*top,Math.abs(facing));
+ const depth=(flipped?.28:.94)*(1-top)+.94*top;
+ const visibility=locked?.22:other?.12:1;
+ // Both sides of the ring become edge-on in different low-angle poses.
+ // Fade around either orientation switch, instead of showing a mirrored glyph.
+ const fade=edge*smoothstep(.012*(1-top)+.001*top,.13*(1-top)+.025*top,Math.abs(upFacing));
+ return {flipped,flipY,opacity:depth*fade*visibility,arcOpacity:(active&&!locked?.95:.44)*visibility,
+  floorOpacity:active&&!locked?.13:0,visibility};
+}
+export function createBezelStripGeometry(THREE,rIn,rOut,yHigh,yLow,thetaStart,thetaEnd,segs=44){
+ const pos=[],uvs=[],indices=[];
+ for(let i=0;i<=segs;i++){
+   const u=i/segs,a=thetaStart+(thetaEnd-thetaStart)*u,ca=Math.cos(a),sa=Math.sin(a);
+   pos.push(rIn*ca,yHigh,rIn*sa);uvs.push(u,1);
+   pos.push(rOut*ca,yLow,rOut*sa);uvs.push(u,0);
+ }
+ for(let i=0;i<segs;i++){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();return geo;
+}
+function createSectorFloorGeometry(THREE,rIn,rOut,yWorld,thetaStart,thetaEnd,segs=36){
+ const pos=[],indices=[];
+ for(let i=0;i<=segs;i++){const a=thetaStart+(thetaEnd-thetaStart)*i/segs;pos.push(rIn*Math.cos(a),yWorld,rIn*Math.sin(a));pos.push(rOut*Math.cos(a),yWorld,rOut*Math.sin(a));}
+ for(let i=0;i<segs;i++){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(indices);return geo;
+}
+function createBezelTextTexture(THREE,title,colorHex,arcLenWorld,stripH,flipped,maxAnisotropy=8){
+ const texW=1024,texH=256,c=document.createElement('canvas');c.width=texW;c.height=texH;
+ const ctx=c.getContext('2d'),aspectCorrectX=(texW/arcLenWorld)/(texH/stripH),chars=[...title];
+ ctx.save();ctx.translate(texW/2,texH/2);ctx.scale(flipped?aspectCorrectX:-aspectCorrectX,flipped?-1:1);
+ // Keep the original 112px lettering unless the narrowest sector needs
+ // a small reduction to keep both decorative diamonds inside the texture.
+ const fontSize=Math.min(112,Math.floor((texW-64)/aspectCorrectX/(1.24*(chars.length+1.5))));
+ ctx.font='500 '+fontSize+'px -apple-system, "PingFang SC", "Noto Sans SC", sans-serif';
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='rgba(4, 8, 18, 0.9)';ctx.shadowBlur=12;
+ const step=fontSize*1.24,totalW=step*(chars.length-1);
+ chars.forEach((ch,idx)=>{const x=-totalW/2+idx*step;ctx.fillStyle='#e5eeff';ctx.globalAlpha=.94;ctx.fillText(ch,x,0);ctx.fillStyle=colorHex;ctx.globalAlpha=.48;ctx.fillText(ch,x,0);});
+ for(const side of [-1,1]){ctx.save();ctx.translate(side*(totalW/2+step*.92),0);ctx.rotate(Math.PI/4);ctx.fillStyle=colorHex;ctx.globalAlpha=.72;ctx.fillRect(-10,-10,20,20);ctx.restore();}
+ ctx.restore();
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(16,maxAnisotropy);tex.needsUpdate=true;return tex;
+}
+
+export function createCylinderVisuals(THREE,space,nodeList,maxAnisotropy=8){
  const layout=space.cylinderLayout,group=new THREE.Group(),offset=space.cylinderOffset,scale=layout.diagnostics.radialScale;
  const starCup=layout.version===STAR_CUP_VERSION;
  const outerRadius=y=>cylinderDomainRadiusBounds(y,layout.version)[1]*scale;
@@ -56,17 +113,30 @@ export function createCylinderVisuals(THREE,space,nodeList){
    const y=starCup?ys[Math.floor(ys.length/2)]:(ys[Math.floor((ys.length-1)/2)]+ys[Math.floor(ys.length/2)])/2;
    return {id,y,r:outerRadius(y)+(starCup?12:8),label:['1—2年级参考层','3—4年级参考层','5—6年级参考层'][i]};
  });
+ const astrolabe=starCup?{...astrolabeDimensions(Math.min(...layout.nodes.map(n=>n.y)),outerRadius(0),offset),sectors:[],lastTime:null}:null;
  if(starCup){
-   const baseY=space.cylinderOriginPosition[1]+offset,baseR=outerRadius(0),tau=Math.PI*2;
-   const addRing=(points,color,opacity,dashed=false,stage=null)=>{
-     const mesh=line(points,color,opacity,dashed);mesh.userData={layer:'rings',stage};guides.add(mesh);
-   };
-   for(const ref of layerRefs)addRing(arc(ref.r,ref.y,0,tau),0x8ea9dc,.26,true,ref.id);
-   addRing(arc(baseR,baseY,0,tau),0x6f8cc4,.22);
-   addRing(arc(baseR*.45,baseY,0,tau),0x9b87e8,.20,true);
+   const tau=Math.PI*2;
+   for(const ref of layerRefs){const ring=line(arc(ref.r,ref.y,0,tau),0x8ea9dc,.26,true);ring.userData={layer:'rings',stage:ref.id};guides.add(ring);}
+   const {baseR,baseY,innerR,outerR,yHigh,yLow,stripH}=astrolabe;
+   const base=new THREE.Group();base.name='v55-astrolabe-base';base.userData.layer='rings';guides.add(base);astrolabe.group=base;
+   const at=(r,y,a)=>new THREE.Vector3(r*Math.cos(a),y,r*Math.sin(a));
+   const makeArc=(r,y,start,end,color,opacity)=>line(arc(r,y+offset,start,end),color,opacity);
    for(const sector of layout.sectors){
-     const spoke=[baseR*.45,baseR+10].map(r=>new THREE.Vector3(r*Math.cos(sector.start),baseY-offset,r*Math.sin(sector.start)));
-     addRing(spoke,0x6f8cc4,.20);
+     const theme=space.themes.get(sector.themeId),color=theme.color;
+     const sectorGroup=new THREE.Group();sectorGroup.name='astrolabe-sector-'+sector.themeId;base.add(sectorGroup);
+     const main=makeArc(baseR,baseY,sector.start,sector.end,color,.44);sectorGroup.add(main);
+     const fine=[];
+     const addFine=(obj,opacity)=>{sectorGroup.add(obj);fine.push({obj,opacity});};
+     addFine(makeArc(outerR,yLow,sector.start,sector.end,color,.15),.15);
+     for(const angle of [sector.start,sector.end])addFine(line([at(baseR-7,baseY,angle),at(innerR+6,yHigh-2,angle)],color,.34),.34);
+     addFine(line([at(baseR*.45,baseY,sector.start),at(baseR-7,baseY,sector.start)],color,.13),.13);
+     const floorMat=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false,fog:false});
+     const floor=new THREE.Mesh(createSectorFloorGeometry(THREE,baseR*.45,baseR,baseY,sector.start,sector.end),floorMat);floor.visible=false;sectorGroup.add(floor);
+     const arcLength=(innerR+outerR)*.5*(sector.end-sector.start);
+     const texFront=createBezelTextTexture(THREE,theme.title,color,arcLength,stripH,false,maxAnisotropy),texBack=createBezelTextTexture(THREE,theme.title,color,arcLength,stripH,true,maxAnisotropy);
+     const bezelMat=new THREE.MeshBasicMaterial({map:texFront,color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false,fog:false});
+     const bezel=new THREE.Mesh(createBezelStripGeometry(THREE,innerR,outerR,yHigh,yLow,sector.start,sector.end),bezelMat);bezel.name='astrolabe-bezel-'+sector.themeId;sectorGroup.add(bezel);
+     astrolabe.sectors.push({themeId:sector.themeId,radialX:Math.cos(sector.center),radialZ:Math.sin(sector.center),main,fine,floor,floorMat,bezel,bezelMat,texFront,texBack,flipped:false,flipY:false,facing:0,upFacing:0});
    }
  }else for(const s of layout.sectors){
    const color=space.themes.get(s.themeId).color;
@@ -145,6 +215,48 @@ export function createCylinderVisuals(THREE,space,nodeList){
    for(const obj of guides.children){if(obj.userData.layer)obj.visible=options[obj.userData.layer];if(obj.userData.stage)obj.material.opacity=filtered?(obj.userData.stage===scene.gradeStageId?.32:.06):(starCup?.26:.18);}
    guides.visible=true;flow.visible=options.spines&&!focus&&!filtered&&!task&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  }
+
+ function updateAstrolabe(scene,time,force=false){
+   if(!astrolabe||!force&&!astrolabe.pending)return false;
+   const visible=!!scene.cylinderOptions.rings,visibilityChanged=astrolabe.group.visible!==visible;
+   astrolabe.group.visible=visible;if(!visible){astrolabe.pending=false;return visibilityChanged;}
+   const elapsed=astrolabe.lastTime===null?Infinity:Math.min(34,Math.max(0,time-astrolabe.lastTime));astrolabe.lastTime=time;astrolabe.pending=false;
+   const alpha=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-elapsed/85);
+   // Orthographic view direction is independent of pan / world origin.
+   const dir=scene.camera.position.clone().sub(scene.controls.target).normalize();
+   const horizontal=Math.hypot(dir.x,dir.z),camX=horizontal>1e-8?dir.x/horizontal:0,camZ=horizontal>1e-8?dir.z/horizontal:1;
+   const up=scene.camera.up.clone().set(0,1,0).applyQuaternion(scene.camera.quaternion);
+   const selected=space.byKey.get(scene.selected);
+   const locked=selected?.kind==='node'&&scene.cylinderLocked;
+   const theme=scene.hoverThemeId||(selected?.kind==='theme'?selected.id:scene.cylinderThemeFilter);
+   const width=astrolabe.outerR-astrolabe.innerR,rise=astrolabe.yHigh-astrolabe.yLow;
+   let changed=visibilityChanged;
+   const assign=(mat,key,value)=>{if(mat[key]!==value){mat[key]=value;changed=true;}};
+   for(const s of astrolabe.sectors){
+     const facing=s.radialX*camX+s.radialZ*camZ;
+     const upFacing=(-width*(s.radialX*up.x+s.radialZ*up.z)+rise*up.y)/astrolabe.stripH;
+     const state=astrolabeSectorPresentation({facing,upFacing,elevation:dir.y,active:theme===s.themeId,other:!!theme&&theme!==s.themeId,locked});
+     s.facing=facing;s.upFacing=upFacing;s.flipped=state.flipped;s.flipY=state.flipY;
+     const texture=state.flipped?s.texBack:s.texFront;
+     // A vertical UV adjustment covers the low-angle case where the back
+     // texture's intrinsic vertical flip would otherwise be incorrect.
+     const repeatY=state.flipY?-1:1,offsetY=state.flipY?1:0;
+     if(texture.repeat.y!==repeatY){texture.repeat.y=repeatY;texture.offset.y=offsetY;texture.updateMatrix();changed=true;}
+     if(s.bezelMat.map!==texture){s.bezelMat.map=texture;changed=true;}
+     assign(s.bezelMat,'opacity',state.opacity);assign(s.main.material,'opacity',state.arcOpacity);
+     for(const {obj,opacity} of s.fine)assign(obj.material,'opacity',opacity*state.visibility);
+     const old=s.floorMat.opacity,target=state.floorOpacity;
+     const next=Math.abs(target-old)<.0005?target:old+(target-old)*alpha;
+     assign(s.floorMat,'opacity',next);s.floor.visible=next>0;if(next!==target)astrolabe.pending=true;
+   }
+   return changed;
+ }
+ function astrolabePresentation(){
+   if(!astrolabe)return null;
+   const {baseR,baseY,innerR,outerR,yHigh,yLow}=astrolabe;
+   return {baseR,baseY,innerR,outerR,yHigh,yLow,tiltDeg:Math.atan2(yHigh-yLow,outerR-innerR)*180/Math.PI,visible:astrolabe.group.visible,sectors:astrolabe.sectors.map(s=>({themeId:s.themeId,facing:s.facing,upFacing:s.upFacing,flipped:s.flipped,flipY:s.flipY,texture:s.bezelMat.map===s.texFront?'front':'back',uvFlipY:s.bezelMat.map.repeat.y===-1,opacity:s.bezelMat.opacity,arcOpacity:s.main.material.opacity,floorOpacity:s.floorMat.opacity}))};
+ }
+
  function referenceCaptions(scene){
    if(!scene.cylinderOptions.rings||scene.networkView==='map'||scene.selected||scene.taskWorkspaceActive||scene.cylinderEntryPreview||scene.hoverMapKey||scene.hoverThemeId)return [];
    const refs=starCup&&scene.gradeStageId==='all'?layerRefs:layerRefs.filter(r=>r.id===scene.gradeStageId);
@@ -159,5 +271,5 @@ export function createCylinderVisuals(THREE,space,nodeList){
    for(const seg of p.segments){e=seg;if(at<=seg.length)break;at-=seg.length;}
    e.curve.getPointAt(Math.max(0,Math.min(1,at/Math.max(e.length,1e-6)))).toArray(fp,i*3);
  }fg.attributes.position.needsUpdate=true;}
- return {group,glowMesh,thinkingMesh,milestoneMesh,flow,accents,guides,setEmphasis,referenceCaptions,move,edgeCount:records.length,bridgeCount:records.filter(r=>r.bridge).length};
+ return {group,glowMesh,thinkingMesh,milestoneMesh,flow,accents,guides,setEmphasis,referenceCaptions,move,updateAstrolabe,astrolabePresentation,astrolabeBounds:astrolabe?{outerR:astrolabe.outerR,yLow:astrolabe.yLow}:null,edgeCount:records.length,bridgeCount:records.filter(r=>r.bridge).length};
 }
