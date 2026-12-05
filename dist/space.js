@@ -371,12 +371,13 @@ function cylinderStageText(o){
 function cylinderInspection(o,{locked=false}={}){
   const data=buildCylinderInspection(space.atlas,space.relationshipIds,o.id,locked),relative=locked?scene.relativeSelection:null;
   const names=(kind,label,ids)=>{
+    if(relative&&kind==='thinking'&&!ids.length)return '';
     const navigation=!!relative&&(kind==='before'||kind==='after'),shownIds=navigation?ids:ids.slice(0,3);
     const shown=shownIds.map(id=>{const node=space.byKey.get('node:'+id),step=navigation?relative.steps.get(id):undefined,name=displayTitle(node)||node?.title||id;const content=navigation&&Math.abs(step)===1?button('relative-locate',esc(name),`data-key="${esc(node.key)}"`,'relative-card-link'):esc(name);return `<span data-relation-id="${esc(id)}">${content}</span>`;}).join(navigation?'':'、');
-    return `<div class="cylinder-inspection-row ${kind}" data-relation-kind="${kind}" data-relation-count="${ids.length}"><b>${label} ${ids.length}</b><span class="cylinder-inspection-names${navigation?' relative-direct-list':''}">${shown||'无'}${!navigation&&ids.length>3?'…':''}</span></div>`;
+    return `<div class="cylinder-inspection-row ${kind}" data-relation-kind="${kind}" data-relation-count="${ids.length}"><b>${label}${relative?'':' '+ids.length}</b><span class="cylinder-inspection-names${navigation?' relative-direct-list':''}">${shown||(relative?(kind==='before'?'没有必须先学的知识':'暂时没有'):'无')}${!navigation&&ids.length>3?'…':''}</span></div>`;
   };
   const theme=space.themes.get(o.themeId)?.title;
-  return `<p class="cylinder-inspection-stage">${esc([o.domainId==='thinking'?null:theme,cylinderStageText(o)].filter(Boolean).join(' · '))}</p><div class="cylinder-inspection-counts">${names('before','直接前置',data.before)}${names('after','直接后继',data.after)}${names('thinking',data.thinkingNode?'关联概念':'关联思维',data.thinking)}</div>${data.soft?`<small class="cylinder-inspection-note">直接辅助联系 ${data.soft} 条，不计入完整前置链</small>`:''}${locked?`<small class="cylinder-upstream-count" data-upstream-count="${data.upstreamCount}">已锁定完整上游 · ${data.upstreamCount} 个关键前置知识</small>`:''}`;
+  return `<p class="cylinder-inspection-stage">${esc([o.domainId==='thinking'?null:theme,cylinderStageText(o)].filter(Boolean).join(' · '))}</p><div class="cylinder-inspection-counts">${names('before',relative?'需要先学':'直接前置',data.before)}${names('after',relative?'接下来可以学':'直接后继',data.after)}${names('thinking',relative?(data.thinkingNode?'相关知识':'相关思维'):(data.thinkingNode?'关联概念':'关联思维'),data.thinking)}</div>${data.soft?`<small class="cylinder-inspection-note">${relative?'还有 '+data.soft+' 条联系，不代表必须先学':'直接辅助联系 '+data.soft+' 条，不计入完整前置链'}</small>`:''}${locked?`<small class="cylinder-upstream-count" data-upstream-count="${data.upstreamCount}">${relative?'学习这个知识需要的基础：'+data.upstreamCount+' 个':'已锁定完整上游 · '+data.upstreamCount+' 个关键前置知识'}</small>`:''}`;
 }
 function toggleCylinderTheme(id){
   if(!cylinderExplorer()||!space.themes.has(id))return;closeCylinderEntries();
@@ -961,12 +962,13 @@ function cylinderCompactBody(o,action,locked,formal,details,wasOpen){
   const relative=locked&&formal?scene.relativeSelection:null;
   if(relative?.preferred){
     const id=relative.preferred,node=space.nodes.get(id);
-    const hint=relative.preferredReady?'先补这个基础：':'还有基础没有完成，可以先看看：';
-    const primary=relative.preferredReady?'先从上游入口开始':'先看看所需基础';
-    const direct=lessonForTopic(o.id)?'仍直接学习当前知识':'仍查看当前知识';
-    action=`<p class="relative-entry-note">${hint}<br>${esc(displayTitle(node))}</p>`+button('relative-locate',primary,`data-key="${esc(node.key)}"`,'primary-button')+button('open',direct,`data-id="${esc(o.id)}"`,'soft-button relative-direct');
+    // One actionable recommendation; no second paragraph repeating the same target.
+    // This action only locates the suggested knowledge, never starts its lesson.
+    const primary='先看看：'+displayTitle(node);
+    const direct=lessonForTopic(o.id)?'直接学这个知识':'直接查看这个知识';
+    action=button('relative-locate',esc(primary),`data-key="${esc(node.key)}"`,'primary-button relative-recommendation')+button('open',direct,`data-id="${esc(o.id)}"`,'soft-button relative-direct');
   }
-  return `<div class="cylinder-compact-inspection">${cylinderInspection(o,{locked})}${formal?`<p class="star-cup-lock-progress">学习状态：${esc(visibleProgress(o.id))}</p>`:''}${action}</div><details id="cylinder-node-details" ${wasOpen?'open':''}><summary>更多知识详情与联系</summary>${details}</details>`;
+  return `<div class="cylinder-compact-inspection${relative?' relative-compact-card':''}">${cylinderInspection(o,{locked})}${formal?`<p class="star-cup-lock-progress">学习状态：${esc(visibleProgress(o.id))}</p>`:''}${action}</div><details id="cylinder-node-details" ${wasOpen?'open':''}><summary>${relative?'更多内容和联系':'更多知识详情与联系'}</summary>${details}</details>`;
 }
 function renderGuideObservation(card){
   const o=space.byKey.get(scene.starCupGuideSelection);

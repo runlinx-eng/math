@@ -1901,7 +1901,10 @@ body[data-relative-navigation-preview="true"] .relative-waypoint{
  background:#1c304b;color:#c5e3ff;border:1px solid #6389bd;border-radius:6px;font-size:12px;font-weight:600;
 }
 body[data-relative-navigation-preview="true"] .relative-waypoint[hidden]{display:none!important}
-body[data-relative-navigation-preview="true"] .relative-entry-note{color:#c6d7ee!important;margin:3px 0;font-size:12px;line-height:1.5}
+body[data-relative-navigation-preview="true"] .relative-compact-card .relative-recommendation{white-space:normal;overflow-wrap:anywhere;line-height:1.5;padding:8px 12px}
+body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-inspection-row{grid-template-columns:84px minmax(0,1fr);gap:6px}
+body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-inspection-row b{white-space:normal;overflow-wrap:normal}
+body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-upstream-count{color:#aebfd5}
 body[data-relative-navigation-preview="true"] .relative-direct{width:100%;min-height:36px;margin:0 0 4px}
 
 /* Hover has only steps; selected labels display only knowledge names. */

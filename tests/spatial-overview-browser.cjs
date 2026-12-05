@@ -66,6 +66,13 @@ async function checkRelativeNavigation(browser){
   check(steps.get('mt_WcfaSfVT33')===-3&&steps.get('mt_dmNvjroCPT')===-2&&steps.get('mt_OvyoRo47K-')===-1&&steps.get('mt_zuKAX6lcYR')===-1,'selected view retains actual merge and relative hard steps');
    check(await page.locator('#focus-card h2').textContent().then(t=>t.length>0&&!t.startsWith('当前 · ')),'selected card uses actual knowledge name without a step prefix');
   check(await page.locator('#focus-card .cylinder-compact-inspection > [data-action="relative-locate"]').count()===1&&await page.locator('#focus-card [data-action="open"]').count()===1,'upstream advice retains direct independent learning action');
+  const compact=page.locator('#focus-card .relative-compact-card');
+  check(await compact.locator('[data-relation-kind="before"] b').textContent()==='需要先学'&&await compact.locator('[data-relation-kind="after"] b').textContent()==='接下来可以学','relative card uses plain child-readable relationship headings');
+  check(await compact.locator('[data-upstream-count]').textContent().then(t=>t==='学习这个知识需要的基础：'+(selected.steps.filter(([,step])=>step<0).length)+' 个'),'plain-language total preserves exact hard ancestor count');
+  check(await compact.locator('.relative-entry-note').count()===0&&await compact.locator('.relative-recommendation').count()===1&&await compact.locator('.relative-recommendation').textContent().then(t=>t.startsWith('先看看：')),'a single named recommendation replaces the repeated prose');
+  check(await compact.locator('.relative-recommendation').getAttribute('data-key')==='node:'+selected.preferred&&await compact.locator('[data-action="open"]').textContent()==='直接学这个知识','both explicit actions still target their original knowledge');
+  check(await compact.locator('[data-relation-kind="thinking"][data-relation-count="0"]').count()===0,'empty thinking row does not occupy the compact card');
+  check(await page.locator('#focus-card #cylinder-node-details > summary').textContent()==='更多内容和联系','additional details remain available under a plain-language disclosure');
    await page.waitForFunction(()=>document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'));
    const shown=await page.locator('.space-label[data-relative-mode="selected"]:visible').evaluateAll(els=>els.map(el=>({key:el.dataset.key,priority:Number(el.dataset.relativePriority),role:el.dataset.relativeRole,name:el.querySelector('span').textContent,badge:!!el.querySelector('.relative-step-badge'),whiteSpace:getComputedStyle(el.querySelector('span')).whiteSpace})));
    check(shown.every(x=>x.whiteSpace==='nowrap'&&x.name&&!x.badge&&!/^[+−][0-9]/.test(x.name)),'selected labels display one single-line name without numbers');
