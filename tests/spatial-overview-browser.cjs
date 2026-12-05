@@ -42,7 +42,8 @@ async function checkRelativeNavigation(browser){
    const checkStraight=async(label)=>{
      await page.waitForFunction(()=>document.querySelector('.spatial-focus-links path[data-relation-from]'));
      const paths=await page.locator('.spatial-focus-links path[data-relation-from],.spatial-focus-links path.cylinder-link-flow').evaluateAll(els=>els.map(e=>({d:e.getAttribute('d'),from:e.dataset.relationFrom,to:e.dataset.relationTo})));
-     check(paths.length>0&&paths.every(p=>/^M -?\\d+\\.\\d+ -?\\d+\\.\\d+ L -?\\d+\\.\\d+ -?\\d+\\.\\d+$/.test(p.d)),label+' renders only straight relation segments');
+     const straightPath=/^M -?[0-9]+[.][0-9]+ -?[0-9]+[.][0-9]+ L -?[0-9]+[.][0-9]+ -?[0-9]+[.][0-9]+$/;
+     check(paths.length>0&&paths.every(p=>straightPath.test(p.d)),label+' renders only straight relation segments: '+JSON.stringify(paths.filter(p=>!straightPath.test(p.d)).slice(0,3)));
      const actual=await page.evaluate(async()=>{const {edges}=await(await fetch('./data/atlas.json')).json();return edges.map(e=>e.prerequisiteId+'>'+e.topicId);});
      check(paths.filter(p=>p.from).every(p=>actual.includes(decodeURIComponent(p.from)+'>'+decodeURIComponent(p.to))),label+' retains real source edges');
    };
