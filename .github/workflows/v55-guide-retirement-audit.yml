@@ -42,3 +42,40 @@ jobs:
           path: verification/v55-guide-audit/
           retention-days: 3
           if-no-files-found: error
+
+  release-sync-dry-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: 1e88a1b0e04719d8038a8d772297442cbea952b2
+      - name: Execute official release sync in isolated checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 1e88a1b0e04719d8038a8d772297442cbea952b2
+          mkdir -p verification/v55-guide-release-sync
+          node scripts/ci-release-sync.mjs sync --release math-explorer-star-cup-guide-retired-20261205 | tee verification/v55-guide-release-sync/sync.json
+          node scripts/ci-release-sync.mjs check | tee verification/v55-guide-release-sync/check.json
+          git diff --name-status | tee verification/v55-guide-release-sync/changed-files.txt
+          git diff --no-ext-diff --unified=0 > verification/v55-guide-release-sync/release-sync.patch
+          cat verification/v55-guide-release-sync/release-sync.patch
+          node --test tests/ci-release-sync.test.mjs
+      - name: Inventory remaining old release pins and retired guide references
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p verification/v55-guide-release-sync
+          git grep -n -I -E 'math-explorer-star-cup-straight-edges-20261205' -- tests scripts ci .github dist > verification/v55-guide-release-sync/old-release-pins.txt || test "$?" = 1
+          git grep -l -I -E 'guide-start|guideStep|GUIDE_ID|GUIDE_STEP_COUNT|guideVisible|guideSuspended|guideFocus|starCupGuide|buildStructureGuide|guide-cue|guide-panel|guide-mode|guide-entry|structure-v1|daily\.guide|placeGuideCue|guideNextTargets|guideStepReady' -- dist tests scripts ci .github > verification/v55-guide-release-sync/retired-reference-files.txt || test "$?" = 1
+          cat verification/v55-guide-release-sync/old-release-pins.txt
+          cat verification/v55-guide-release-sync/retired-reference-files.txt
+      - name: Retain dry-run release evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-guide-release-sync-dry-run
+          path: verification/v55-guide-release-sync/
+          retention-days: 3
+          if-no-files-found: error
