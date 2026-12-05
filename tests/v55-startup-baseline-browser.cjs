@@ -100,7 +100,7 @@ async function navigate(run,host,round,scenario,{reload=false,cache=false,fromWo
    push({version:host.version,round,scenario,mapReadyMs,...metrics,cacheStatus,fromServiceWorker:response.fromServiceWorker()});
  }finally{await cdp.detach().catch(()=>{});}
 }
-async function openLesson(run,host,round){
+async function openLesson(run,host,round,scenario='open-lesson'){
  const {page,errors}=run;
  const errorStart=errors.length;
  const selected='node:mt_TqDq6jyOmL'; // existing native decimal lesson, not a synthetic task
@@ -115,7 +115,7 @@ async function openLesson(run,host,round){
  await page.frameLocator('#journey-frame').locator('#workbench-stage').waitFor({state:'visible',timeout:60000});
  const end=await page.evaluate(()=>performance.now());
  assert.deepEqual(errors.slice(errorStart),[],'native lesson page errors');
- push({version:host.version,round,scenario:'open-lesson',selectionMs:selectionReady-begin,lessonReadyMs:end-selectionReady,totalFromSearchMs:end-begin});
+ push({version:host.version,round,scenario,selectionMs:selectionReady-begin,lessonReadyMs:end-selectionReady,totalFromSearchMs:end-begin});
 }
 async function httpRun(browser,host,round){
  const ctx=await browser.newContext({...contextOpts,serviceWorkers:'block'});
@@ -141,8 +141,7 @@ async function swRun(host,round){
    // Full browser shutdown, same profile, real browser offline mode.
    ctx=await launch(true);run=observe(ctx,ctx.pages()[0]||await ctx.newPage());
    await navigate(run,host,round,'sw-offline-reopen',{cache:true,fromWorker:true});
-   await openLesson(run,host,round);
-   samples[samples.length-1].scenario='offline-open-lesson';save();
+   await openLesson(run,host,round,'offline-open-lesson');
  }finally{if(ctx)await ctx.close().catch(()=>{});fs.rmSync(profile,{recursive:true,force:true});}
 }
 function stats(list){
