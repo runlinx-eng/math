@@ -1,0 +1,117 @@
+// #505: exact previous official V55 -> current release, same HTTP origin and
+// real persistent Chromium profile. No fake learner backup, cache bypass,
+// forced unregister, worker injection or manual deletion of Cache Storage.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const {chromium}=require(process.env.MATH_PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'verification/v55-relative-release-upgrade');
+const previous='c5de87385042553f26e837b7f4659288e0579525';
+const checkout=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+const releaseOf=dir=>fs.readFileSync(path.join(dir,'dist/sw.js'),'utf8').match(/^const CACHE\s*=\s*'([^']+)'/m)?.[1];
+const read=page=>page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+const check=(ok,label)=>{assert.ok(ok,label);checks.push(label)};
+const checks=[],errors=[];
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.woff2':'font/woff2'};
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function ready(page,name,exactURL=false){
+ const until=Date.now()+120000;let last;
+ while(Date.now()<until){
+   // Explicitly await the async probe; do not treat a Promise as a ready result.
+   last=await page.evaluate(async({name,exactURL})=>{
+     const reg=await navigator.serviceWorker.getRegistration(),worker=navigator.serviceWorker.controller;
+     const state={ready:false,url:worker?.scriptURL,state:worker?.state,keys:await caches.keys()};
+     if(!worker||worker!==reg?.active||worker.state!=='activated'||reg.installing||reg.waiting||!state.keys.includes(name))return state;
+     if(exactURL&&worker.scriptURL!==new URL('sw.js?release='+encodeURIComponent(name),location.href).href)return state;
+     const status=await new Promise(resolve=>{
+       const c=new MessageChannel(),finish=v=>{clearTimeout(timer);c.port1.close();resolve(v)};
+       const timer=setTimeout(()=>finish(null),1500);
+       c.port1.onmessage=e=>finish(e.data);
+       try{worker.postMessage({type:'math-explorer:cache-status'},[c.port2])}catch{finish(null)}
+     });
+     return {...state,status,ready:status?.type==='math-explorer:cache-status'&&status.cache===name&&status.complete===true&&status.total>0&&status.cached===status.total&&navigator.serviceWorker.controller===worker&&reg.active===worker&&!reg.waiting&&!reg.installing};
+   },{name,exactURL});
+   if(last.ready===true)return last;
+   await delay(200);
+ }
+ throw Error('release not activated and complete: '+name+' '+JSON.stringify(last));
+}
+(async()=>{
+ fs.mkdirSync(out,{recursive:true});
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'math-v55-real-upgrade-')),oldDir=path.join(temp,'previous'),profile=path.join(temp,'profile');
+ let server,ctx,page,oldAdded=false,servingNew=false,offline=false,base,oldRelease,newRelease;
+ const observe=p=>{p.on('pageerror',e=>errors.push(String(e)));return p;};
+ const launch=async(disconnected=false)=>{
+   const c=await chromium.launchPersistentContext(profile,{headless:true,serviceWorkers:'allow',offline:disconnected,viewport:{width:1440,height:900},reducedMotion:'reduce',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.MATH_CHROMIUM_EXECUTABLE?{executablePath:process.env.MATH_CHROMIUM_EXECUTABLE}:{})});
+   await c.addInitScript(()=>{window.__v55BeforeApp=localStorage.getItem('math-explorer-v2')});
+   return c;
+ };
+ const waitMap=async p=>p.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55&&window.mathSpace?.snapshot().selected==='node:mt_CDa5AVakLE'&&document.querySelector('#space-app.ready'),null,{timeout:45000});
+ const waitLesson=async p=>p.waitForFunction(()=>window.mathLesson?.snapshot()?.id==='share',null,{timeout:45000});
+ const mapUrl=()=>base+'?world=network&layout=55#space/node/mt_CDa5AVakLE';
+ const assertNewMap=async p=>{
+   await waitMap(p);
+   await p.waitForFunction(()=>window.mathSpace?.relativeNavigation?.()?.selection?.id==='mt_CDa5AVakLE',null,{timeout:45000});
+   check(await p.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学','new V55 renders the accepted default card from the same ordinary URL');
+   check(!new URL(p.url()).searchParams.has('relative')&&await p.locator('.space-label[data-relative-step]:visible').count()===0,'no experiment parameter and no repeated numeric labels after selection');
+ };
+ try{
+   execFileSync('git',['worktree','add','--detach',oldDir,previous],{cwd:root,stdio:'pipe'});oldAdded=true;
+   oldRelease=releaseOf(oldDir);newRelease=releaseOf(root);
+   check(oldRelease==='math-explorer-star-cup-guide-lock-20261204'&&newRelease&&newRelease!==oldRelease,'actual previous V55 and new release have distinct identities');
+   server=http.createServer((req,res)=>{
+     if(offline){req.socket.destroy();return;}
+     let rel;try{rel=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname).replace(/^\/+/, '')||'index.html';}catch{res.writeHead(400);return res.end()}
+     const dir=path.join(servingNew?root:oldDir,'dist'),file=path.resolve(dir,rel);
+     if(!file.startsWith(dir+path.sep)){res.writeHead(400);return res.end()}
+     fs.readFile(file,(error,data)=>{if(error){res.writeHead(404);return res.end('not found')}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store','Service-Worker-Allowed':'/'});res.end(data)});
+   });
+   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+   base='http://127.0.0.1:'+server.address().port+'/';
+   ctx=await launch();page=observe(ctx.pages()[0]||await ctx.newPage());
+   await page.goto(mapUrl());await waitMap(page);await ready(page,oldRelease,true);
+   check(await page.locator('#focus-card [data-relation-kind="before"] b').textContent().then(t=>t.startsWith('直接前置')),'old real release initially displays the old card');
+   check(await page.evaluate(()=>!window.mathSpace?.relativeNavigation?.()),'old real release has no new default relative navigation');
+   await page.goto(base+'learn.html#share');await waitLesson(page);
+   await page.locator('#actions [data-do="check"]').click();
+   const saved=await read(page);
+   check(JSON.parse(saved).lessons.share.cases[0].attempts.length===1,'old release records a genuine native answer attempt');
+   await page.goto(mapUrl());await waitMap(page);await ready(page,oldRelease,true);
+   const before=await read(page);
+   check(JSON.stringify(JSON.parse(before).lessons.share)===JSON.stringify(JSON.parse(saved).lessons.share),'return to old map retains the answer attempt');
+   // Same origin, same browser profile, only actual server revision changes.
+   servingNew=true;
+   await page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update()});
+   await ready(page,newRelease,false);
+   const oldTab=page;page=observe(await ctx.newPage());
+   await page.goto(mapUrl());await assertNewMap(page);await ready(page,newRelease,true);
+   check(await page.evaluate(()=>window.__v55BeforeApp)===before&&await read(page)===before,'upgrade preserves exact learner JSON before and after map startup');
+   check((await page.evaluate(()=>caches.keys())).includes(oldRelease),'new cache does not evict resources while old document remains loaded');
+   await page.screenshot({path:path.join(out,'new-v55-normal-url.png')});
+   await oldTab.close();
+   // Do not force cleanup. Verify new release survives full browser shutdown
+   // and offline reopen using this same normal, persistent browser profile.
+   await ctx.close();ctx=null;
+   offline=true;ctx=await launch(true);page=observe(ctx.pages()[0]||await ctx.newPage());
+   const response=await page.goto(mapUrl());await assertNewMap(page);await ready(page,newRelease,true);
+   check(response?.status()===200&&response.fromServiceWorker(),'new V55 opens offline after a complete browser restart');
+   check(await page.evaluate(()=>window.__v55BeforeApp)===before&&await read(page)===before,'old learner record survives the full offline restart unchanged');
+   await page.goto(base+'learn.html#share');await waitLesson(page);
+   check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===1,'offline lesson loads the original native answer history');
+   await page.locator('#actions [data-do="check"]').click();
+   check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===2,'new release can still record a genuine offline answer');
+   await page.reload();await waitLesson(page);
+   check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===2,'offline answer persists after reload');
+   check(errors.length===0,'no page runtime errors');
+   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({previous,checkout,oldRelease,newRelease,checks,errors,actualChromium:true,persistentProfile:true,realChildBackup:false},null,2));
+   console.log('V55_RELATIVE_RELEASE_UPGRADE_OK '+JSON.stringify({previous,checkout,oldRelease,newRelease,passed:checks.length,errors}));
+ }catch(error){
+   if(page)await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});
+   fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({previous,checkout,oldRelease,newRelease,checks,errors,error:String(error.stack||error)},null,2));
+   throw error;
+ }finally{
+   if(ctx)await ctx.close().catch(()=>{});
+   if(server)await new Promise(resolve=>server.close(resolve));
+   if(oldAdded)execFileSync('git',['worktree','remove','--force',oldDir],{cwd:root,stdio:'pipe'});
+   fs.rmSync(temp,{recursive:true,force:true});
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});
