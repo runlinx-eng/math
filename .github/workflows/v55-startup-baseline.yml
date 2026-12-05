@@ -1,0 +1,64 @@
+name: V55 startup baseline and lightweight comparison
+on:
+  pull_request:
+    paths:
+      - scripts/benchmark-v55-startup.cjs
+      - tests/helpers/standard-desktop-viewport.cjs
+      - ci/desktop-browser-viewport.json
+      - .github/workflows/v55-startup-baseline.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v55-startup-baseline-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  matched-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MATH_V55_BASELINE_SHA: c500b47fe3ef9d39703d45fba30263a4bb9c4e13
+      MATH_V55_ROUNDS: '5'
+      MATH_V55_SW_ROUNDS: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the existing pinned browser stack
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Serve exact comparison builds on independent local origins
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/v55-before "$MATH_V55_BASELINE_SHA"
+          export MATH_V55_CANDIDATE_SHA="$(git rev-parse HEAD)"
+          test "$(git -C /tmp/v55-before rev-parse HEAD)" = "$MATH_V55_BASELINE_SHA"
+          git diff --stat "$MATH_V55_BASELINE_SHA" HEAD -- dist
+          mkdir -p verification/v55-startup-baseline
+          git diff --name-status "$MATH_V55_BASELINE_SHA" HEAD -- dist > verification/v55-startup-baseline/dist-diff.txt
+          python3 -m http.server 43828 --bind 127.0.0.1 --directory /tmp/v55-before/dist > /tmp/v55-before.log 2>&1 &
+          before_pid=$!
+          python3 -m http.server 43827 --bind 127.0.0.1 --directory dist > /tmp/v55-after.log 2>&1 &
+          after_pid=$!
+          trap 'kill "$before_pid" "$after_pid" 2>/dev/null || true' EXIT
+          for port in 43827 43828; do
+            ready=false
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then ready=true; break; fi
+              sleep 1
+            done
+            test "$ready" = true
+          done
+          node --check scripts/benchmark-v55-startup.cjs
+          node scripts/benchmark-v55-startup.cjs
+      - name: Upload raw measurements and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-startup-baseline
+          path: verification/v55-startup-baseline/
+          if-no-files-found: warn
