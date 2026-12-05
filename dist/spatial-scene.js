@@ -67,7 +67,7 @@ export class SpatialScene {
     const nodeGeometry=new THREE.CircleGeometry(1,24);
     this.nodeMesh=new THREE.InstancedMesh(nodeGeometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),this.nodeList.length);
     this.nodeMesh.userData.kind='nodes';this.scene.add(this.nodeMesh);this.pickables.push(this.nodeMesh);
-    if(this.cylinderMap){this.nodeMesh.material.fog=false;this.nodeMesh.frustumCulled=false;this.cylinderVisuals=createCylinderVisuals(THREE,space,this.nodeList);this.scene.add(this.cylinderVisuals.group);this.cylinderVisuals.thinkingMesh.userData.kind='nodes';this.pickables.push(this.cylinderVisuals.thinkingMesh);}
+    if(this.cylinderMap){this.nodeMesh.material.fog=false;this.nodeMesh.frustumCulled=false;this.cylinderVisuals=createCylinderVisuals(THREE,space,this.nodeList,this.renderer.capabilities.getMaxAnisotropy());this.scene.add(this.cylinderVisuals.group);this.cylinderVisuals.thinkingMesh.userData.kind='nodes';this.pickables.push(this.cylinderVisuals.thinkingMesh);}
     // Tier 3: a clear double-ring light. Tier 2: only a quiet thin ring.
     // Neither ring changes coordinates, name labels or pointer hit targets.
     this.progressMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(1,this.cylinderMap?.10:.14,6,32),new THREE.MeshBasicMaterial({color:0x58c49b,transparent:true,opacity:.98,depthTest:false,depthWrite:false,fog:!this.cylinderMap}),this.nodeList.length);
@@ -188,6 +188,9 @@ export class SpatialScene {
     this.labelTethers=document.createElementNS('http://www.w3.org/2000/svg','svg');this.labelTethers.classList.add('label-tethers');this.labelTethers.setAttribute('aria-hidden','true');this.labelLayer.append(this.labelTethers);
     this.relationLayer=document.createElement('div');this.relationLayer.className='relation-captions';this.labelLayer.append(this.relationLayer);
     for(const object of space.objects){
+      // V55 sector names live on the decorative base; keep the source objects
+      // and their exact coordinates for sidebar/search and older views.
+      if(this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION&&object.kind==='theme')continue;
       const el=document.createElement('button');el.type='button';el.className=`space-label ${object.kind}`;el.dataset.key=object.key;el.style.setProperty('--object-color',object.color);
       const title=document.createElement('span'),step=object.kind==='node'&&routeStep(object.id);const lesson=object.kind==='node'&&lessonForTopic(object.id),route=lesson&&routeFor(lesson);title.textContent=this.network&&object.kind==='node'?(space.knowledgeNames?.get(object.id)||object.title):lesson?`${route.id}–0${route.ids.indexOf(lesson)+1} ${LESSONS[lesson].title}`:step?`A–0${step.step} ${step.title}`:object.title;el.append(title);el.title=title.textContent;
       if(this.network&&object.kind==='node'){
@@ -586,6 +589,8 @@ export class SpatialScene {
   fitGlobalView(animated=true,objects=null){
     const points=(objects||this.nodeList).filter(o=>this.canLocate(o)).map(o=>V(o.position));if(!points.length)return;
     if(this.cylinderMap&&!objects&&this.networkView!=='map')points.push(V(this.space.cylinderOriginPosition));
+    const bezel=!objects&&this.cylinderVisuals?.astrolabeBounds;
+    if(bezel){for(let i=0;i<32;i++){const angle=i*Math.PI/16;points.push(new THREE.Vector3(bezel.outerR*Math.cos(angle),bezel.yLow,bezel.outerR*Math.sin(angle)));}}
     const center=new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3());
     const dir=V(this.networkView==='map'?[0,1,.0001]:this.networkView==='relations'?[0,0,1]:this.networkVersion===STAR_CUP_VERSION?[.24,.30,.92]:this.cylinderMap?[1,.45,-.27]:this.width/this.height<.9?[.45,.72,.9]:[.65,.5,1]).normalize();
     const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),dir).normalize(),up=new THREE.Vector3().crossVectors(dir,right).normalize();
@@ -1103,7 +1108,7 @@ export class SpatialScene {
       if(time>=t.start+t.duration){this.viewTransition=null;this.rebuildRelations();this.dirty=true;}
     }
     if(this.cylinderMap)this.controls.autoRotate=this.cylinderOptions.orbit&&!this.down&&!this.tween&&!this.selected&&!this.cylinderThemeFilter&&!this.hoverThemeId&&!this.hoverMapKey&&!this.cylinderEntryPreview&&this.gradeStageId==='all'&&!this.taskWorkspaceActive&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const changed=this.controls.update();if(!this.dirty&&!changed&&!moving){if(this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);this.renderer.render(this.scene,this.camera);}return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
+    const changed=this.controls.update(),bezelChanged=this.cylinderVisuals?.updateAstrolabe(this,time);if(!this.dirty&&!changed&&!moving){const flowDue=this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50;if(flowDue){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);}if(flowDue||bezelChanged)this.renderer.render(this.scene,this.camera);return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
     const cap=this.relationshipMap?Math.min(1,7/(5*Math.max(.001,this.globalScale()))):1;for(const shape of this.edgesGroup.children)if(shape.userData.limitScreenScale)shape.scale.setScalar(cap);
     const primary=this.cylinderPrimary,o=primary||this.space.byKey.get(this.selected);
     const focusPresentation=this.starCupOrdinaryFocus&&primary?(this.cylinderLocked&&primary.key===this.selected?'locked':primary.key===this.hoverMapKey?'hover':null):null;

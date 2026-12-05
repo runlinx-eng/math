@@ -5,7 +5,7 @@ import {buildCylinderSpace,CYLINDER_VERSION,CYLINDER_VIEW_KEY} from '../dist/spa
 import {buildRelationshipSpace,RELATIONSHIP_VERSION} from '../dist/spatial-relationship.js';
 import {restoreNetworkCoordinates} from '../dist/spatial-global.js';
 import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView} from '../dist/spatial-model.js';
-import {cylinderReferenceLabelPlacement,placeCylinderReferenceCaption} from '../dist/spatial-cylinder-visuals.js';
+import {cylinderReferenceLabelPlacement,placeCylinderReferenceCaption,astrolabeDimensions,astrolabeSectorPresentation,createBezelStripGeometry} from '../dist/spatial-cylinder-visuals.js';
 import {placePointLabel,placePriorityPointLabel,overlaps} from '../dist/spatial-labels.js';
 import {buildRelativeNavigation,relativeStepText,relativeLabelPriority,relativeLabelPresentation,buildCylinderLock} from '../dist/spatial-focus-filter.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
@@ -173,4 +173,38 @@ test('dense two-step equation separates its only hard prerequisite from rounding
  assert.equal(s.steps.has('mt_NLSfvB9vUl'),false);
  assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-5));
  assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-6));
+});
+
+test('V55 astrolabe is exactly 15 degrees and a decoration below every node',()=>{
+ const world=buildCylinderSpace(atlas,grade,55),minY=Math.min(...world.cylinderLayout.nodes.map(n=>n.y));
+ const dims=astrolabeDimensions(minY,244*world.cylinderLayout.diagnostics.radialScale,world.cylinderOffset);
+ assert.equal(dims.baseR,244*world.cylinderLayout.diagnostics.radialScale*1.24);
+ assert.equal(dims.baseY,minY-52-world.cylinderOffset);
+ assert.equal(world.cylinderOriginPosition[1],dims.baseY);
+ assert.equal(dims.innerR,dims.baseR+4);assert.equal(dims.outerR,dims.baseR+46);
+ assert.ok(Math.abs(Math.atan2(dims.yHigh-dims.yLow,42)-Math.PI/12)<1e-12);
+ assert.equal(world.nodes.size,587);assert.equal(world.relationshipPositions.size,world.objects.length);
+ const Fake={BufferGeometry:class{setAttribute(k,v){this[k]=v;}setIndex(v){this.index=v;}computeVertexNormals(){}},Float32BufferAttribute:class{constructor(v,n){this.array=v;this.itemSize=n;}}};
+ const g=createBezelStripGeometry(Fake,dims.innerR,dims.outerR,dims.yHigh,dims.yLow,0,Math.PI/3,44);
+ assert.equal(g.position.array.length,45*2*3);assert.equal(g.uv.array.length,45*2*2);assert.equal(g.index.length,44*6);
+ assert.deepEqual(g.uv.array.slice(0,4),[0,1,0,0]);assert.deepEqual(g.uv.array.slice(-4),[1,1,1,0]);
+});
+test('astrolabe front/back and low-angle flips, fade and domain emphasis',()=>{
+ const state=(facing,upFacing,elevation=0,extra={})=>astrolabeSectorPresentation({facing,upFacing,elevation,...extra});
+ assert.equal(state(1,1).flipped,false);assert.equal(state(1,1).flipY,false);assert.equal(state(1,1).opacity,.94);
+ assert.equal(state(-1,-1).flipped,true);assert.equal(state(-1,-1).flipY,false);assert.equal(state(-1,-1).opacity,.28);
+ assert.equal(state(-1,1).flipY,true);assert.equal(state(1,-1).flipY,true);
+ assert.equal(state(0,1).opacity,0);assert.equal(state(1,0).opacity,0);
+ assert.equal(state(-1,-1,1).opacity,.94);
+ assert.equal(state(1,1,0,{active:true}).floorOpacity,.13);
+ assert.equal(state(1,1,0,{active:true}).arcOpacity,.95);
+ assert.equal(state(1,1,0,{other:true}).opacity,.94*.12);
+ assert.equal(state(1,1,0,{active:true,locked:true}).floorOpacity,0);
+ assert.equal(state(1,1,0,{locked:true}).opacity,.94*.22);
+ for(let i=0;i<=360;i++){
+   const f=Math.cos(i*Math.PI/180);
+   const result=state(f,.8,.4);
+   assert.ok(result.opacity>=0&&result.opacity<=.94);
+   assert.equal(result.flipped,f<0);
+ }
 });

@@ -13,7 +13,7 @@ export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION){
  space.cylinderMaxRadius=Math.max(...layout.nodes.map(n=>n.r));
  // A navigation-only world anchor below the true lowest node. It is not an atlas object,
  // graph root, relation endpoint, pick target or learning record.
- space.cylinderOriginPosition=[0,minY-offset-(starCup?24:78),0];
+ space.cylinderOriginPosition=[0,minY-offset-(starCup?52:78),0];
  space.cylinderDomainCounts=Object.fromEntries(layout.sectors.map(s=>[s.themeId,layout.nodes.filter(n=>!n.thinking&&n.themeId===s.themeId).length]));
  space.cylinderThinkingCount=layout.nodes.filter(n=>n.thinking).length;
  space.cylinderById=new Map(layout.nodes.map(n=>[n.id,n]));
