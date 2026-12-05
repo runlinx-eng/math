@@ -7,6 +7,7 @@ import {restoreNetworkCoordinates} from '../dist/spatial-global.js';
 import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView} from '../dist/spatial-model.js';
 import {cylinderReferenceLabelPlacement,placeCylinderReferenceCaption} from '../dist/spatial-cylinder-visuals.js';
 import {placePointLabel,overlaps} from '../dist/spatial-labels.js';
+import {buildRelativeNavigation,relativeStepText,buildCylinderLock} from '../dist/spatial-focus-filter.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const grade=JSON.parse(fs.readFileSync(new URL('../dist/data/grade-panorama-lite.json',import.meta.url)));
 test('home and retired routes open the star cup; named old maps keep their own saved camera',()=>{
@@ -118,4 +119,27 @@ test('Mac stage 04: optional stage caption yields to real labels and overlays',(
  const edge=placeCylinderReferenceCaption({x:990,y:500,visible:true},1000,1200,w);
  assert.ok(edge.x>=12&&edge.x+edge.w<=988);
  assert.deepEqual(a,{x:600,y:400,visible:true});
+});
+
+test('relative navigation follows the complete hard ancestor graph, never global numbering',()=>{
+ const ids=new Set(atlas.nodes.map(n=>n.id)),source=JSON.stringify(atlas),nav=buildRelativeNavigation(atlas,new Set(),ids);
+ assert.ok(nav.entries.size<=5);
+ for(const n of atlas.nodes){
+   const s=nav.selection(n.id),lock=buildCylinderLock(atlas,ids,n.id);
+   assert.equal(s.steps.get(n.id),0);assert.equal(s.ancestors.length,lock.upstreamCount);
+   assert.deepEqual(new Set(s.successors),new Set(atlas.edges.filter(e=>e.strength==='hard'&&e.prerequisiteId===n.id).map(e=>e.topicId)));
+   for(const id of s.ancestors){assert.equal(s.steps.get(id),-lock.distances.get(id));assert.ok(s.steps.get(id)<0);}
+   for(const id of s.successors)assert.equal(s.steps.get(id),1);
+ }
+ const root='mt_WcfaSfVT33',count='mt_dmNvjroCPT',plus='mt_OvyoRo47K-',minus='mt_zuKAX6lcYR',merge='mt_PgsHGYJMH-';
+ const n=buildRelativeNavigation(atlas,new Set([root]),ids);
+ assert.equal(n.selection(merge).steps.get(root),-3);assert.equal(n.selection(merge).steps.get(count),-2);
+ assert.equal(n.selection(merge).steps.get(plus),-1);assert.equal(n.selection(merge).steps.get(minus),-1);
+ assert.ok(n.selection(root).successors.includes(count));assert.equal(n.selection(merge).preferred,count);
+ assert.equal(n.selection(merge).preferredReady,true);assert.ok(n.ready.has(count));
+ assert.equal(n.ready.has(merge),false);assert.equal(n.entries.has(root),false);
+ const blocked=buildRelativeNavigation(atlas,new Set(),new Set([merge]));
+ assert.equal(blocked.selection(merge).preferredReady,false);assert.equal(blocked.selection(merge).preferred,root);
+ assert.equal(relativeStepText(-3,true),'−3 ✓');assert.equal(relativeStepText(1),'+1');assert.equal(relativeStepText(0),'当前');assert.equal(relativeStepText(undefined),'');
+ assert.equal(JSON.stringify(atlas),source);
 });

@@ -5,6 +5,41 @@ const out=process.env.MATH_OVERVIEW_OUTPUT||path.resolve(__dirname,'../verificat
 const base=process.env.MATH_OVERVIEW_BASE||'http://127.0.0.1:43827/';
 const checks=[],errors=[],check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
 
+
+async function checkRelativeNavigation(browser){
+ const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
+ try{
+  const url=new URL(base);url.searchParams.set('layout','55');url.hash='#atlas';
+  await page.goto(url.href);await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+  const positions=await page.evaluate(()=>JSON.stringify(mathSpace.snapshot().positions));
+  check(await page.evaluate(()=>mathSpace.relativeNavigation())===null,'relative navigation absent by default');
+  url.searchParams.set('relative','1');await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.entries.length>0&&mathSpace.relativeNavigation().visibleEntries.length>0);
+  const start=await page.evaluate(()=>mathSpace.relativeNavigation());
+  check(start.entries.length<=5&&start.entries.every(id=>start.ready.includes(id)),'panorama highlights only real available ready entries');
+  check(await page.locator('.space-label[data-relative-step]:visible,.relative-waypoint:visible').count()===0,'no numbered panorama labels or extra rings');
+  await page.screenshot({path:path.join(out,'relative-panorama.png')});
+  url.hash='#space/node/mt_PgsHGYJMH-';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.selection?.id==='mt_PgsHGYJMH-');
+  const selected=await page.evaluate(()=>mathSpace.relativeNavigation().selection),steps=new Map(selected.steps);
+  check(steps.get('mt_WcfaSfVT33')===-3&&steps.get('mt_dmNvjroCPT')===-2&&steps.get('mt_OvyoRo47K-')===-1&&steps.get('mt_zuKAX6lcYR')===-1,'selected view retains actual merge and relative hard steps');
+  check(await page.locator('#focus-card h2').textContent().then(t=>t.startsWith('当前 · ')),'selected card names current position');
+  check(await page.locator('#focus-card [data-action="relative-locate"]').count()===1&&await page.locator('#focus-card [data-action="open"]').count()===1,'upstream advice retains direct independent learning action');
+  check(await page.evaluate(()=>JSON.stringify(mathSpace.snapshot().positions))===positions,'relative navigation never changes V55 coordinates');
+  await page.screenshot({path:path.join(out,'relative-merge.png')});
+  const action=page.locator('#focus-card [data-action="relative-locate"]');
+  const target=await action.getAttribute('data-key');
+  await action.click();await page.waitForFunction(k=>mathSpace.snapshot().selected===k,target);
+  check(await page.locator('#journey-surface').isHidden(),'upstream action locates instead of starting a lesson');
+  await page.locator('#focus-card [data-action="deselect"]').click();await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  check(await page.locator('.relative-waypoint:visible,.space-label[data-relative-step]:visible').count()===0,'clearing selection removes relative labels and waypoints');
+  url.searchParams.delete('relative');url.hash='#atlas';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+  check(await page.evaluate(()=>mathSpace.relativeNavigation())===null,'normal V55 remains the comparison view');
+ }finally{await context.close();}
+}
+
 async function checkDefaultStarCup(browser){
  const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const page=await context.newPage();
@@ -353,6 +388,7 @@ async function checkLegacyWorkspaceMigration(browser){
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
   await checkDefaultStarCup(browser);
+  await checkRelativeNavigation(browser);
   await checkStarCupGuide(browser);
   await checkLegacyWorkspaceMigration(browser);
   await page.goto(base+'?world=network&layout=53#atlas');

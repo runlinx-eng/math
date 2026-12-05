@@ -103,3 +103,45 @@ export function starCupFocusAppearance(state){
  if(state==='locked')return {radiusPx:12,tube:.12,opacity:.98,color:0xc4e9ff};
  return null;
 }
+
+
+// V55 relative navigation candidate. No source, layout or learner-record mutation.
+// Negative numbers use shortest HARD prerequisite distance, not global depth.
+export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>0){
+  const nodes=new Map(atlas.nodes.map(n=>[n.id,n]));
+  const before=new Map(atlas.nodes.map(n=>[n.id,new Set()])),after=new Map(atlas.nodes.map(n=>[n.id,new Set()]));
+  for(const e of atlas.edges){
+    if(e.strength!=='hard')continue;
+    if(!nodes.has(e.prerequisiteId)||!nodes.has(e.topicId))throw Error('unknown hard relation endpoint');
+    before.get(e.topicId).add(e.prerequisiteId);after.get(e.prerequisiteId).add(e.topicId);
+  }
+  const cmp=(a,b)=>a<b?-1:a>b?1:0;
+  const low=(a,b)=>heightFor(a)-heightFor(b)||cmp(a,b);
+  const ready=new Set([...nodes.keys()].filter(id=>!completed.has(id)&&available.has(id)&&[...before.get(id)].every(p=>completed.has(p))));
+  const adjacent=[...ready].filter(id=>before.get(id).size>0);
+  // No invented unlocks: use fewer than five when real available entries are scarce.
+  const pool=(adjacent.length?adjacent:[...ready].filter(id=>before.get(id).size===0)).sort(low);
+  const entries=new Set(pool.slice(0,5));
+  const cache=new Map();
+  function selection(id){
+    if(!nodes.has(id))return null;
+    if(cache.has(id))return cache.get(id);
+    const steps=new Map([[id,0]]),queue=[id];
+    for(let i=0;i<queue.length;i++)for(const p of before.get(queue[i])){
+      if(!steps.has(p)){steps.set(p,steps.get(queue[i])-1);queue.push(p);}
+    }
+    const ancestors=queue.slice(1),missing=ancestors.filter(p=>!completed.has(p));
+    const ordered=missing.slice().sort((a,b)=>steps.get(a)-steps.get(b)||low(a,b));
+    const learnable=ordered.find(p=>ready.has(p));
+    const preferred=learnable||ordered[0]||null;
+    const successors=[...after.get(id)].sort(low);
+    for(const next of successors)steps.set(next,1);
+    const result={id,steps,ancestors,missing,successors,preferred,preferredReady:!!learnable};
+    cache.set(id,result);return result;
+  }
+  return {entries,ready,selection};
+}
+export function relativeStepText(step,completed=false){
+  if(!Number.isInteger(step))return '';
+  return (step===0?'当前':step>0?'+'+step:'−'+Math.abs(step))+(completed?' ✓':'');
+}

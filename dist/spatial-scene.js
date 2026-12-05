@@ -7,7 +7,7 @@ import {GLOBAL_VERSION,restoreNetworkCoordinates} from './spatial-global.js';
 import {overviewShellCandidates} from './spatial-relationship.js';
 import {createCylinderVisuals,placeCylinderReferenceCaption} from './spatial-cylinder-visuals.js';
 import {buildOverviewStructure,OVERVIEW_ROLES} from './spatial-overview-structure.js';
-import {buildFocusFilter,buildCylinderLock,cylinderRelationPresentation,starCupFocusAppearance,FOCUS_DIRECTIONS,FOCUS_DEPTHS} from './spatial-focus-filter.js';
+import {buildFocusFilter,buildCylinderLock,cylinderRelationPresentation,starCupFocusAppearance,buildRelativeNavigation,relativeStepText,FOCUS_DIRECTIONS,FOCUS_DEPTHS} from './spatial-focus-filter.js';
 import {activityForms,activityGlyph,ACTIVITY_FORMS} from './spatial-activities.js';
 import {traceCritical} from './spatial-trace.js';
 import {ACTIVITIES,activityIds} from './exploration-content.js';
@@ -240,6 +240,7 @@ export class SpatialScene {
   get cylinderMap(){return this.relationshipMap&&!!this.space.cylinderLayout;}
   get cylinderPointMode(){return this.cylinderMap&&!!(this.callbacks.isCylinderPointPresentation?.()??this.callbacks.isCylinderExplorer?.());}
   get starCupOrdinaryFocus(){return this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION&&!this.guideFocus&&!!this.callbacks.isCylinderExplorer?.()&&!this.callbacks.isCylinderEntryNavigation?.();}
+  get relativeSelection(){return this.space.relativeNavigationPreview&&this.starCupOrdinaryFocus&&this.cylinderLocked?this.relativeNavigator?.selection(this.space.byKey.get(this.selected)?.id)||null:null;}
   get starCupGuideFocus(){return this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION&&!!this.guideFocus;}
   get starCupGuideSelection(){return this.starCupGuideFocus?this.guideFocus.observationKey||null:null;}
   get cylinderPrimary(){if(this.starCupGuideFocus)return this.space.byKey.get(this.starCupGuideSelection||(this.hoverMapKey?.startsWith('node:')?this.hoverMapKey:null))||null;if(!this.cylinderPointMode)return null;const selected=this.space.byKey.get(this.selected),hover=this.space.byKey.get(this.cylinderEntryPreview?.key||this.hoverMapKey);return selected?.kind==='node'?selected:hover?.kind==='node'?hover:null;}
@@ -616,6 +617,7 @@ export class SpatialScene {
   basis(){const right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion);return {right,up,direction:this.camera.position.clone().sub(this.controls.target).normalize()};}
   refresh(stateFor,filter=this.filter){this.stateFor=stateFor;this.filter=filter;this.states=this.nodeList.map(o=>stateFor(o.id));this.completedNodes=new Set(this.nodeList.filter((o,i)=>this.states[i].tier===3).map(o=>o.id));
     const available=new Set(topicIds);
+    if(this.space.relativeNavigationPreview)this.relativeNavigator=buildRelativeNavigation(this.space.atlas,this.completedNodes,available,id=>this.space.cylinderById.get(id)?.y??0);
     for(const {object,el}of this.labels){
       if(object.kind==='node'){const tier=stateFor(object.id).tier||1,name=this.network?(this.space.knowledgeNames?.get(object.id)||object.title):(routeStep(object.id)?.title||object.title);el.dataset.progress='tier-'+tier;el.classList.remove('has-evidence');el.setAttribute('aria-label',`${name}${available.has(object.id)?'，'+(['未学习','学习中','核心完成'][tier-1]):''}`);}
       else {const ids=(object.kind==='pack'?object.nodeIds:this.nodeList.filter(n=>n.themeId===object.id&&(!this.cylinderMap||n.domainId!=='thinking')).map(n=>n.id)).filter(id=>available.has(id)),completed=ids.filter(id=>stateFor(id).tier===3).length;
@@ -645,6 +647,8 @@ export class SpatialScene {
     }if(!selected)return 1;if(selected.kind==='theme')return (o.themeId===selected.id&&(!this.cylinderMap||o.domainId!=='thinking'))||o.id===selected.id?1:this.cylinderMap?.12:.35;if(selected.kind==='pack')return o.packId===selected.id||o.id===selected.id?1:.28;if(o.key===selected.key)return 1;if(this.related?.has(o.key)){const d=this.traceResult?.distances.get(o.id);return d?Math.max(.52,1-(d-1)*.07):1;}return this.relationshipMap?(taskWorkspace?.72:.18):o.packId===selected.packId?.42:.18;};
     this.visibleNodes=new Set();const pixelsPerUnit=this.relationshipMap?Math.max(.001,this.globalScale()):1;
     const starCup=this.networkVersion===STAR_CUP_VERSION&&this.callbacks.isCylinderExplorer?.();
+    const relativeOverview=this.space.relativeNavigationPreview&&this.starCupOrdinaryFocus&&!selected&&!hoverObject&&!this.hoverThemeId&&!this.cylinderThemeFilter&&this.gradeStageId==='all'&&!taskWorkspace;
+    this.relativeVisibleEntries=new Set();
     const cameraDepth=this.camera.position.distanceTo(this.controls.target);
     const cap=this.relationshipMap?Math.min(1,7/(5*pixelsPerUnit)):1;
     for(let i=0;i<this.nodeList.length;i++){
@@ -704,6 +708,11 @@ export class SpatialScene {
         size=radius/pixelsPerUnit;
         if(starCup&&!inspection&&!related&&!entryPreview)size*=.83-.36*cupDepth;
         if(!dim&&(inspection||(!selected&&!this.hoverMapKey&&!this.hoverThemeId&&!this.guideFocus)))color.lerp(new THREE.Color(0xffffff),inspection?.36:.035);
+        // Static colour lift only. Keep the existing progress rings, radius and hit targets.
+        if(relativeOverview&&visible&&match&&!dim&&!themeDim&&(!cp.thinking||this.cylinderOptions.thinking)){
+          const entry=this.relativeNavigator?.entries.has(o.id),done=s.tier===3;
+          if(entry||done){color.lerp(new THREE.Color(o.color),done?.88:.63);if(entry)this.relativeVisibleEntries.add(o.id);}
+        }
       }
       transform.position.copy(V(o.position));transform.quaternion.copy(this.camera.quaternion);transform.scale.setScalar((this.relationshipMap?size:this.global?(o.key===this.selected||o.key===this.previewKey?size+3*cap:size):(this.related?.has(o.key)&&selected?.kind==='node'?size+1:size))*level);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);this.nodeMesh.setColorAt(i,color);
       if(cp){const cv=this.cylinderVisuals;cv.thinkingMesh.setColorAt(i,color);if(cp.thinking){cv.thinkingMesh.setMatrixAt(i,transform.matrix);transform.scale.setScalar(0);transform.updateMatrix();this.nodeMesh.setMatrixAt(i,transform.matrix);}else{transform.scale.setScalar(0);transform.updateMatrix();cv.thinkingMesh.setMatrixAt(i,transform.matrix);}transform.scale.setScalar(size*level*3.05);transform.updateMatrix();cv.glowMesh.setMatrixAt(i,transform.matrix);cv.glowMesh.setColorAt(i,color);const spineVisible=this.cylinderOptions.spines&&this.space.cylinderSpineIds.has(o.id)&&(entryPreview?entryPreview.nodeIds.has(o.id):!selected||selected.kind==='theme'&&o.themeId===selected.id||selected.kind==='node'&&(o.key===this.selected||this.related?.has(o.key)))&&(!this.hoverThemeId||o.themeId===this.hoverThemeId)&&(!this.cylinderThemeFilter||!!selected||o.themeId===this.cylinderThemeFilter)&&(this.gradeStageId==='all'||this.gradeStageIds.has(o.id));transform.scale.setScalar(spineVisible?size*level:0);transform.updateMatrix();cv.milestoneMesh.setMatrixAt(i,transform.matrix);cv.milestoneMesh.setColorAt(i,paper);}
@@ -842,7 +851,7 @@ export class SpatialScene {
     const hoverObject=this.space.byKey.get(this.hoverMapKey),selected=this.hoverThemeId?this.space.themes.get(this.hoverThemeId):this.space.byKey.get(this.selected),candidates=[],scale=this.global?this.globalScale():0,pointMode=this.cylinderPointMode||this.starCupGuideFocus,primary=this.cylinderPrimary;
     // Preview at most four real direct neighbors, prioritizing hard source
     // relations and nearby projected points. The saved map focus is unchanged.
-    const hoverNeighbors=new Set();
+    const hoverNeighbors=new Set(),relative=this.relativeSelection;
     if(this.relationshipMap&&hoverObject?.kind==='node'){
       const center=this.project(hoverObject.position);
       const direct=this.hoverVisualLinks.map(link=>{
@@ -923,6 +932,9 @@ export class SpatialScene {
       }else if(this.network&&this.networkView!=='relations'&&o.kind==='node'&&!related&&!isSelected&&o.key!==this.hovered)show=false;
       if(!this.canLocate(o)||this.relationshipMap&&o.kind!=='node'&&selected?.kind==='node'&&!this.guideFocus)show=false;
        if(this.relationshipMap&&o.kind==='node'&&(this.localRelationshipFocus||this.traceResult||this.guideFocus)&&!this.nodeVisible(o))show=false;
+      if(relative&&o.kind==='node'&&relative.steps.has(o.id)&&this.canLocate(o)){
+        show=true;const step=relative.steps.get(o.id);priority=Math.max(priority,step===0?130:Math.abs(step)===1?100:Math.max(45,88-Math.abs(step)*3));
+      }
       if(isSelected&&o.kind==='theme')show=false;
       if(o.key===this.cylinderEntryPreview?.key||this.starCupGuideSelection===o.key){show=true;priority=Math.max(priority,120);}
       // Persistent selection stays above secondary hover labels. No change to
@@ -939,6 +951,7 @@ export class SpatialScene {
       show=show&&p.visible&&p.x>16&&p.x<this.width-16&&p.y>94&&p.y<this.height-88;
       if(o.key===this.previewKey)priority=95;
       el.hidden=!anchor;el.style.opacity='';
+      if(el.hasAttribute('data-relative-step'))delete el.dataset.relativeStep;
       el.classList.remove('selected','related','active-target','preview-target','preview-neighbor','preview-before','preview-after','preview-theme-target');el.removeAttribute('aria-current');
       // Task permissions follow the source key even when decluttering hides
       // its projected label; the clickable cue remains independently visible.
@@ -965,7 +978,11 @@ export class SpatialScene {
     }).filter(Boolean):[];
     for(const c of candidates){const {object:o,el,p}=c,limit=this.relationshipMap&&hoverObject?.kind==='node'?12:this.relationshipMap&&selected?.kind==='pack'?(scale>5.6?16:10):this.relationshipMap&&selected?.kind==='theme'?12:this.relationshipMap&&(this.localRelationshipFocus||this.traceResult)?12:this.global||this.networkView==='relations'?587:22;if(o.kind==='node'&&nodes>=(this.gradeStageId!=='all'&&!selected?14:limit)&&!c.isSelected&&o.key!==this.hovered&&o.key!==this.previewKey)continue;
       const landmark=this.structuralOverview&&o.kind==='node'?this.overviewStructure.landmarks.find(a=>a.id===o.id&&(this.structureMode==='all'||this.structureMode===a.role)):null;
-      const wantedTitle=landmark?`${landmark.text} · ${el.dataset.baseTitle}`:el.dataset.baseTitle;
+      const step=o.kind==='node'?relative?.steps.get(o.id):undefined;
+      const stepLabel=relativeStepText(step,this.completedNodes?.has(o.id));
+      const mapTitle=stepLabel?stepLabel+' · '+el.dataset.baseTitle:el.dataset.baseTitle;
+      if(stepLabel)el.dataset.relativeStep=String(step);
+      const wantedTitle=landmark?`${landmark.text} · ${mapTitle}`:mapTitle;
       const titleSpan=el.querySelector('span');if(titleSpan&&titleSpan.textContent!==wantedTitle)titleSpan.textContent=wantedTitle;
       el.classList.toggle('structure-landmark',!!landmark);
       for(const role of OVERVIEW_ROLES)el.classList.toggle('structure-'+role,landmark?.role===role);
@@ -1044,7 +1061,40 @@ export class SpatialScene {
         });
       }
     }
+    this.updateRelativeWaypoints(relative,rects);
     this.labelTethers.innerHTML=tethers.join('');this.updateStructureLines();
+  }
+  updateRelativeWaypoints(relative,occupied){
+    if(!this.space.relativeNavigationPreview)return;
+    const markers=this.relativeWaypoints??=new Map();
+    const wanted=new Set(),w=64,h=30,left=12,right=this.width-w-12,top=98,bottom=this.height-h-88;
+    if(relative&&right>=left&&bottom>=top){
+      const origin=this.space.nodes.get(relative.id);
+      for(const id of relative.successors){
+        const node=this.space.nodes.get(id),p=this.project(node.position);
+        if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+        if(p.visible&&p.x>=0&&p.x<=this.width&&p.y>=0&&p.y<=this.height)continue;
+        // True projected off-screen direction. Slide along that edge to avoid
+        // existing controls and other labels, never cover a visible target.
+        const dx=p.x-this.width/2,dy=p.y-this.height/2,horizontal=Math.abs(dx)/this.width>=Math.abs(dy)/this.height;
+        const x=clamp(p.x-w/2,left,right),y=clamp(p.y-h/2,top,bottom);
+        const fixedX=dx<0?left:right,fixedY=dy<0?top:bottom;
+        let rect=null;
+        for(let k=0;k<=12&&!rect;k++)for(const sign of k===0?[1]:[1,-1]){
+          const offset=k*(horizontal?h+4:w+4)*sign;
+          const r={x:horizontal?fixedX:clamp(x+offset,left,right),y:horizontal?clamp(y+offset,top,bottom):fixedY,w,h};
+          if(!occupied.some(a=>overlaps(r,a,4))){rect=r;break;}
+        }
+        if(!rect)continue;occupied.push(rect);wanted.add(id);
+        let el=markers.get(id);
+        if(!el){el=document.createElement('button');el.type='button';el.className='relative-waypoint';el.dataset.action='relative-locate';el.dataset.key=node.key;this.labelLayer.append(el);markers.set(id,el);}
+        const arrow=horizontal?(dx<0?'←':'→'):(dy<0?'↑':'↓');
+        el.textContent=arrow+' +1';el.dataset.crossTheme=String(node.themeId!==origin.themeId);
+        const title=this.space.knowledgeNames?.get(id)||node.title;el.title=title;el.setAttribute('aria-label','定位下一处：'+title);
+        el.style.transform='translate('+rect.x+'px,'+rect.y+'px)';el.hidden=false;
+      }
+    }
+    for(const [id,el] of markers)if(!wanted.has(id)){el.remove();markers.delete(id);}
   }
   frame(time){if(document.hidden)return;let moving=false;
     if(this.tween){const t=this.tween,x=clamp((time-t.start)/t.duration,0,1),e=x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;

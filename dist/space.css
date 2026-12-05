@@ -1894,3 +1894,12 @@ body[data-world="network"][data-network-version="55"][data-cylinder-map] .space-
 
 /* V55 guide instruction and knowledge selection are distinct. */
 body.guide-mode[data-network-version="55"] .space-label.node.cylinder-point-primary{text-shadow:none}
+
+/* Independent opt-in relative navigation candidate; no changes to base styling. */
+body[data-relative-navigation-preview="true"] .relative-waypoint{
+ position:absolute;left:0;top:0;width:64px;height:30px;z-index:120;pointer-events:auto;
+ background:#1c304b;color:#c5e3ff;border:1px solid #6389bd;border-radius:6px;font-size:12px;font-weight:600;
+}
+body[data-relative-navigation-preview="true"] .relative-waypoint[hidden]{display:none!important}
+body[data-relative-navigation-preview="true"] .relative-entry-note{color:#c6d7ee!important;margin:3px 0;font-size:12px;line-height:1.5}
+body[data-relative-navigation-preview="true"] .relative-direct{width:100%;min-height:36px;margin:0 0 4px}
