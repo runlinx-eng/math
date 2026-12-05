@@ -1195,7 +1195,7 @@ module.exports={
   ],
   "sourceHashes": {
     "dist/learning/tasks.js": "4eac447b0944644b1c1077464e849950b296fd708f7f8f0ecf9d4ac1fd7cb4a7",
-    "dist/learning/learn.js": "4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c",
+    "dist/learning/learn.js": "2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b",
     "dist/learning/phase4/engine.js": "8164e3f66e9c1489ef4831a6477fe782591ea1a7bc0ed4da859fc3c575b9f9ee",
     "dist/learning/phase4/ui.js": "88a1fe937b6b4e9b2f1405e2f80d6e48a8750afa833b8ac2d76b046bd28678a8",
     "dist/learning/phase4/b02-model.js": "b0b17bdc7f7fa95c0ad53258f2804cd06404272b1946a4e5830af3b337e55927",

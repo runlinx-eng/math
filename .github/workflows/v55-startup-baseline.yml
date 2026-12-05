@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - scripts/benchmark-v55-startup.cjs
+      - scripts/verify-v55-layout-exact.mjs
+      - scripts/verify-v55-layout-browser.cjs
+      - dist/spatial-cylinder.js
       - tests/v55-relative-release-upgrade-browser.cjs
       - tests/helpers/standard-desktop-viewport.cjs
       - ci/desktop-browser-viewport.json
@@ -55,6 +58,14 @@ jobs:
             test "$ready" = true
           done
           node --check scripts/benchmark-v55-startup.cjs
+          if ! git diff --quiet "$MATH_V55_BASELINE_SHA" HEAD -- dist/spatial-cylinder.js; then
+            test "$(git -C /tmp/v55-before hash-object dist/spatial-cylinder.js)" = cfa977458dfd2eca2ad85fcb050913902e01afe0
+            export MATH_V55_BASELINE_OUTPUT=verification/v55-startup-baseline/layout-equivalence
+            node scripts/verify-v55-layout-exact.mjs
+            node scripts/verify-v55-layout-browser.cjs
+            node -e "const a=require('./verification/v55-startup-baseline/layout-equivalence/exact-equality.json');const b=require('./verification/v55-startup-baseline/layout-equivalence/browser-equivalence.json');if(!a.strict||!b.strict)throw Error('Exact geometry comparison failed');"
+            unset MATH_V55_BASELINE_OUTPUT
+          fi
           node scripts/benchmark-v55-startup.cjs
       - name: Upload raw measurements and failures
         if: always()
