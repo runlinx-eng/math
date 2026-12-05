@@ -672,6 +672,7 @@ jobs:
           if-no-files-found: error
 
   layout-release-sync-dry-run:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -706,5 +707,98 @@ jobs:
         with:
           name: v55-layout-release-sync-dry-run
           path: verification/v55-layout-release-sync/
+          retention-days: 7
+          if-no-files-found: error
+
+  combined-candidate-probe:
+    # Preview integration only. Neither candidate branch nor main is changed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      MATH_V55_BASELINE_SHA: c500b47fe3ef9d39703d45fba30263a4bb9c4e13
+      MATH_V55_CANDIDATE_SHA: '3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f+e8517b4-layout-only'
+      MATH_V55_ROUNDS: '5'
+      MATH_V55_SW_ROUNDS: '3'
+      MATH_V55_BASELINE_OUTPUT: verification/v55-combined-preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compose only the verified optimization with the retirement candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f
+          test "$(git hash-object dist/spatial-cylinder.js)" = cfa977458dfd2eca2ad85fcb050913902e01afe0
+          mkdir -p verification/v55-combined-preview
+          git worktree add --detach /tmp/v55-before "$MATH_V55_BASELINE_SHA"
+          git restore --source=e8517b4ce5515b007785a21a05f17b3d7236aebd --worktree -- dist/spatial-cylinder.js scripts/verify-v55-layout-exact.mjs scripts/verify-v55-layout-browser.cjs
+          test "$(git hash-object dist/spatial-cylinder.js)" = c187449ed08c5622bf7dc718e8ddccb14f59c897
+          test "$(git diff --name-only -- dist)" = dist/spatial-cylinder.js
+          git diff -- dist > verification/v55-combined-preview/layout-only.patch
+          node scripts/ci-release-sync.mjs check
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tests/v55-relative-release-upgrade-browser.cjs')
+          s=p.read_text()
+          def once(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b,1)
+          once("for(const name of ['guide-lock','relative','straight'])","for(const name of ['guide-lock','relative','straight','layout-fast'])")
+          once("['guide-lock','relative','straight'].includes(baseline)","['guide-lock','relative','straight','layout-fast'].includes(baseline)")
+          once(" straight:'d6838c311af3a8c53c46725307ac6962d8b9f615'\n"," straight:'d6838c311af3a8c53c46725307ac6962d8b9f615',\n layout-fast:'e8517b4ce5515b007785a21a05f17b3d7236aebd'\n".replace(" layout-fast:"," 'layout-fast':"))
+          once("straight:'math-explorer-star-cup-straight-edges-20261205'})","straight:'math-explorer-star-cup-straight-edges-20261205','layout-fast':'math-explorer-star-cup-layout-fast-20261205'})")
+          once("baseline==='straight'?'L':'Q'","['straight','layout-fast'].includes(baseline)?'L':'Q'")
+          assert s.count("if(baseline==='straight'){")==3
+          s=s.replace("if(baseline==='straight'){","if(['straight','layout-fast'].includes(baseline)){")
+          once("   const before=await read(page);","   const before=await read(page);\n   const positions=p=>p.evaluate(()=>mathSpace.snapshot().positions);\n   const previousPositions=baseline==='layout-fast'?await positions(page):null;")
+          once("   check((await page.evaluate(()=>caches.keys())).includes(oldRelease)","   if(previousPositions){assert.deepStrictEqual(await positions(page),previousPositions,'combined upgrade retains exact optimized coordinates');checks.push('combined upgrade retains exact optimized coordinates');}\n   check((await page.evaluate(()=>caches.keys())).includes(oldRelease)")
+          once("   await page.goto(base+'learn.html#share');await waitLesson(page);\n   check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===1,","   if(previousPositions){assert.deepStrictEqual(await positions(page),previousPositions,'combined offline restart retains exact optimized coordinates');checks.push('combined offline restart retains exact optimized coordinates');}\n   await page.goto(base+'learn.html#share');await waitLesson(page);\n   check(JSON.parse(await read(page)).lessons.share.cases[0].attempts.length===1,")
+          p.write_text(s)
+          PY
+          node --check tests/v55-relative-release-upgrade-browser.cjs
+          git diff --check
+          git diff -- tests/v55-relative-release-upgrade-browser.cjs > verification/v55-combined-preview/upgrade-test-only.patch
+          printf '%s\n' 'retirement base: 3e99b6a4a1365f55a9c97a9ee56201f40f6ac68f' 'layout source: e8517b4ce5515b007785a21a05f17b3d7236aebd' 'temporary composition, not a release or merge' > verification/v55-combined-preview/identity.txt
+      - name: Install same browser stack
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Check layout equality and performance versus the frozen official baseline
+        run: |
+          set -euo pipefail
+          python3 -m http.server 43828 --bind 127.0.0.1 --directory /tmp/v55-before/dist >/tmp/v55-before.log 2>&1 &
+          before_pid=$!
+          python3 -m http.server 43827 --bind 127.0.0.1 --directory dist >/tmp/v55-after.log 2>&1 &
+          after_pid=$!
+          trap 'kill "$before_pid" "$after_pid" 2>/dev/null || true' EXIT
+          for port in 43827 43828; do
+            ready=false
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then ready=true; break; fi
+              sleep 1
+            done
+            test "$ready" = true
+          done
+          MATH_V55_BASELINE_OUTPUT=verification/v55-combined-preview/layout-equivalence node scripts/verify-v55-layout-exact.mjs
+          MATH_V55_BASELINE_OUTPUT=verification/v55-combined-preview/layout-equivalence node scripts/verify-v55-layout-browser.cjs
+          node -e "const a=require('./verification/v55-combined-preview/layout-equivalence/exact-equality.json');const b=require('./verification/v55-combined-preview/layout-equivalence/browser-equivalence.json');if(!a.strict||!b.strict)throw Error('Exact geometry comparison failed')"
+          node scripts/benchmark-v55-startup.cjs
+      - name: Direct upgrade from layout-fast with actual old guide and question
+        run: |
+          MATH_V55_UPGRADE_BASELINE=layout-fast node tests/v55-relative-release-upgrade-browser.cjs
+      - name: Retain combined preview evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v55-combined-candidate-preview
+          path: |
+            verification/v55-combined-preview/
+            verification/v55-relative-release-upgrade/
           retention-days: 7
           if-no-files-found: error
