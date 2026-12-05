@@ -16,8 +16,6 @@
     <div id="workspaces" class="workspaces"></div>
     <aside id="focus-card" class="focus-card" aria-label="选中对象" hidden></aside>
     <aside id="learning-map-context" class="learning-map-context" aria-label="当前学习的真实数学关系" hidden></aside>
-    <aside id="guide-panel" class="guide-panel" aria-label="发现数学知识之间的联系" hidden></aside>
-    <div id="guide-cues" class="guide-cues" aria-label="地图上的下一处" hidden></div>
   </main>
   <section id="journey-surface" class="journey-surface" aria-label="学习操作现场" hidden><header><span>学习现场</span><button type="button" id="workbench-focus-toggle" data-action="workbench-focus" title="只切换观察焦点，保留当前学习现场" hidden>观察地图</button><button type="button" id="workbench-later" data-action="workbench-later" title="暂时收起学习现场，从「学习」接着操作" hidden>留到下次</button><button type="button" data-action="close-journey">返回知识空间 ×</button></header><iframe id="journey-frame" title="分一份，换个名字 · 操作现场" src="about:blank"></iframe></section>
   <header class="topbar">
@@ -67,7 +65,7 @@
       <p id="network-view-description">颜色分主题，聚集分内容，高度沿关键关系展开。转动查看同一张图。</p>
       <div id="network-legend" class="network-legend"></div>
       <div class="network-marker-key"><span><i class="scene-mark" aria-hidden="true"></i>未完现场</span><span><i class="question-mark" aria-hidden="true"></i>待续问题</span></div>
-      <div class="observation-subheading">关系显示与导览</div>
+      <div class="observation-subheading">关系显示</div>
       <div id="network-edge-controls" class="network-edge-controls" role="group" aria-label="背景连线范围" hidden>
       <span>背景连线</span>
       <button type="button" data-action="edge-display" data-edge-display="outline" aria-pressed="true">轮廓</button>
@@ -75,7 +73,6 @@
       <button type="button" data-action="edge-display" data-edge-display="all" aria-pressed="false">含辅助</button>
       <small id="network-edge-hint" aria-live="polite">只简化背景；选中后仍显示全部直接联系</small>
       <button type="button" data-action="overview-shells" aria-pressed="false" hidden title="只显示空间上紧凑、与其他节点较少混杂的真实知识群">试看知识群外壳</button>
-      <button type="button" data-action="guide-start" class="guide-entry">发现知识的联系</button>
       </div>
       <details><summary>图形与标记</summary><p>颜色对应五个主题；点主题可以聚焦，查找可以进入分组和知识。靠近后出现更多名称，选中或停在一个点上，会出现它的活动图形。</p><p>背景“轮廓”只显示部分真实关键联系，不代表唯一的主干；切换可看全部关键联系或加上辅助联系。选中节点时仍可查看所有直接联系。</p><p>选中节点可以查看直接联系、追溯关键基础或查看关键后续。橙线指向这里，蓝线指向后续；虚线表示辅助联系。追溯中的数字是隔了几条联系，不改变知识点的位置，也不规定学习路线。</p><p>圆环表示节点任务完成；金线表示共同任务完成。方形是未完现场，菱形是待续问题。</p></details>
   </aside>
