@@ -17,6 +17,21 @@ import {LESSONS,ROUTES,lessonForTopic,routeFor,routeForPack,routesForPack,topicI
 import {personalRelations} from './learning/bridges.js';
 const V=a=>new THREE.Vector3(...a);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Visual experiment: per-instance opacity, with positions, radii and hit targets unchanged.
+function relatedOpacityAttribute(mesh){
+  const alpha=new THREE.InstancedBufferAttribute(new Float32Array(mesh.count).fill(1),1);
+  alpha.setUsage(THREE.DynamicDrawUsage);
+  mesh.geometry.setAttribute('relatedNodeOpacity',alpha);
+  mesh.material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nattribute float relatedNodeOpacity;\nvarying float vRelatedNodeOpacity;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvRelatedNodeOpacity = relatedNodeOpacity;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying float vRelatedNodeOpacity;')
+      .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a *= vRelatedNodeOpacity;');
+  };
+  return {mesh,alpha,originalTransparent:mesh.material.transparent};
+}
 // At the exact top view an orbit cannot cross its polar limit. Let a drag
 // starting there tilt away from the pole in either vertical direction.
 class SpatialOrbitControls extends OrbitControls {
@@ -68,6 +83,10 @@ export class SpatialScene {
     this.nodeMesh=new THREE.InstancedMesh(nodeGeometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),this.nodeList.length);
     this.nodeMesh.userData.kind='nodes';this.scene.add(this.nodeMesh);this.pickables.push(this.nodeMesh);
     if(this.cylinderMap){this.nodeMesh.material.fog=false;this.nodeMesh.frustumCulled=false;this.cylinderVisuals=createCylinderVisuals(THREE,space,this.nodeList);this.scene.add(this.cylinderVisuals.group);this.cylinderVisuals.thinkingMesh.userData.kind='nodes';this.pickables.push(this.cylinderVisuals.thinkingMesh);}
+    if(this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION){
+      const cv=this.cylinderVisuals;
+      this.relatedOpacityPreview=[this.nodeMesh,cv.thinkingMesh,cv.glowMesh,cv.milestoneMesh].map(relatedOpacityAttribute);
+    }
     // Tier 3: a clear double-ring light. Tier 2: only a quiet thin ring.
     // Neither ring changes coordinates, name labels or pointer hit targets.
     this.progressMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(1,this.cylinderMap?.10:.14,6,32),new THREE.MeshBasicMaterial({color:0x58c49b,transparent:true,opacity:.98,depthTest:false,depthWrite:false,fog:!this.cylinderMap}),this.nodeList.length);
@@ -654,11 +673,20 @@ export class SpatialScene {
     const relativeOverview=this.space.relativeNavigationPreview&&this.starCupOrdinaryFocus&&!selected&&!hoverObject&&!this.hoverThemeId&&!this.cylinderThemeFilter&&this.gradeStageId==='all'&&!taskWorkspace;
     this.relativeVisibleEntries=new Set();
     const relative=this.relativeSelection;
+    const opacityPrimary=this.relatedOpacityPreview&&this.starCupOrdinaryFocus&&!taskWorkspace&&!entryPreview
+      ?(this.cylinderLocked&&selected?.kind==='node'?selected:!selected&&hoverObject?.kind==='node'?hoverObject:null):null;
+    const opacityRelated=opacityPrimary?(this.cylinderLocked?this.related:this.hoverRelatedKeys):null;
+    let hasTranslucentNodes=false;
     const cameraDepth=this.camera.position.distanceTo(this.controls.target);
     const cap=this.relationshipMap?Math.min(1,7/(5*pixelsPerUnit)):1;
     for(let i=0;i<this.nodeList.length;i++){
       const o=this.nodeList[i],s=this.states?.[i]||{progress:'unseen',evidence:'none'},d=this.camera.position.distanceTo(V(o.position))/(this.global?this.camera.zoom:1),focus=emphasis(o);
-      const cupDepth=starCup?clamp(.5+(d*this.camera.zoom-cameraDepth)/(2.1*this.space.cylinderMaxRadius),0,1):0;
+      if(this.relatedOpacityPreview){
+         const alpha=opacityPrimary&&o.key!==opacityPrimary.key&&opacityRelated?.has(o.key) ? 0.5 : 1;
+         if(alpha<1)hasTranslucentNodes=true;
+         for(const layer of this.relatedOpacityPreview)layer.alpha.setX(i,alpha);
+       }
+       const cupDepth=starCup?clamp(.5+(d*this.camera.zoom-cameraDepth)/(2.1*this.space.cylinderMaxRadius),0,1):0;
       const visible=this.nodeVisible(o);if(visible)this.visibleNodes.add(o.key);
       const oldVisible=fadeOut&&transition.fromKeys.has(o.key);
       const visualAmount=fadeOut?(visible?1:oldVisible?1-progress:0):fadeIn?(transition.fromKeys.has(o.key)?1:progress):(visible?1:0);
@@ -742,6 +770,11 @@ export class SpatialScene {
     }
     for(const [id,core]of this.packMeshes){const o=this.space.packs.get(id);core.visible=this.network?!this.relationshipMap&&(this.global||this.networkView!=='relations')&&!!selected&&(selected.kind==='theme'?o.themeId===selected.id:o.id===selected.packId||o.id===selected.id):this.showAllNodes||!!selected&&(selected.kind==='theme'?o.themeId===selected.id:o.id===selected.packId||o.id===selected.id);core.material.color.set(o.color).lerp(paper,1-emphasis(o)*.9);}
     for(const field of this.fields){const o=field.userData.object;field.visible=!this.network&&(o.kind==='theme'||this.showAllNodes);field.material.opacity=(o.kind==='theme'?.035:.025)*emphasis(o);}
+    if(this.relatedOpacityPreview)for(const layer of this.relatedOpacityPreview){
+      layer.alpha.needsUpdate=true;
+      const transparent=layer.originalTransparent||hasTranslucentNodes;
+      if(layer.mesh.material.transparent!==transparent){layer.mesh.material.transparent=transparent;layer.mesh.material.needsUpdate=true;}
+    }
     this.nodeMesh.instanceMatrix.needsUpdate=true;this.nodeMesh.instanceColor.needsUpdate=true;this.progressMesh.instanceMatrix.needsUpdate=true;this.evidenceMesh.instanceMatrix.needsUpdate=true;this.evidenceMesh.instanceColor.needsUpdate=true;
     if(this.network){this.sceneMarkers.instanceMatrix.needsUpdate=true;this.questionMarkers.instanceMatrix.needsUpdate=true;}
     if(this.global)for(const shape of this.globalRegions.children)shape.material.opacity=this.selected?(shape.isMesh?.004:.025):(shape.isMesh?.012:.075);
