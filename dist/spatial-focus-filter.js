@@ -81,10 +81,10 @@ export function buildCylinderInspection(atlas,locatedIds,selected,locked=false){
  * Incident edges always win; only the existing hard-upstream lock supplies
  * the indirect depth. A non-incident edge outside that lock is not classified.
  */
-export function cylinderRelationPresentation({from,to,active,distances,locked=false,preview=false,thinking=false,soft=false}){
+export function cylinderRelationPresentation({from,to,active,distances,locked=false,preview=false,relativePreview=false,thinking=false,soft=false}){
  if(!active)return null;
  const direct=from===active||to===active;
- if(!direct&&!locked)return null;
+ if(!direct&&!locked&&!relativePreview)return null;
  const depth=direct?1:Math.max(2,1+Math.min(distances?.get(from)??Infinity,distances?.get(to)??Infinity));
  if(!Number.isFinite(depth))return null;
  const direction=from===active?'after':'before';
@@ -102,4 +102,67 @@ export function starCupFocusAppearance(state){
  if(state==='hover')return {radiusPx:8.5,tube:.075,opacity:.55,color:0xa6c8ed};
  if(state==='locked')return {radiusPx:12,tube:.12,opacity:.98,color:0xc4e9ff};
  return null;
+}
+
+
+// V55 relative navigation candidate. No source, layout or learner-record mutation.
+// Negative numbers use shortest HARD prerequisite distance, not global depth.
+export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>0){
+  const nodes=new Map(atlas.nodes.map(n=>[n.id,n]));
+  const before=new Map(atlas.nodes.map(n=>[n.id,new Set()])),after=new Map(atlas.nodes.map(n=>[n.id,new Set()])),soft=new Map(atlas.nodes.map(n=>[n.id,new Set()]));
+  for(const e of atlas.edges){
+    if(e.strength==='soft'){soft.get(e.prerequisiteId)?.add(e.topicId);soft.get(e.topicId)?.add(e.prerequisiteId);continue;}
+    if(e.strength!=='hard')continue;
+    if(!nodes.has(e.prerequisiteId)||!nodes.has(e.topicId))throw Error('unknown hard relation endpoint');
+    before.get(e.topicId).add(e.prerequisiteId);after.get(e.prerequisiteId).add(e.topicId);
+  }
+  const cmp=(a,b)=>a<b?-1:a>b?1:0;
+  const low=(a,b)=>heightFor(a)-heightFor(b)||cmp(a,b);
+  const ready=new Set([...nodes.keys()].filter(id=>!completed.has(id)&&available.has(id)&&[...before.get(id)].every(p=>completed.has(p))));
+  const adjacent=[...ready].filter(id=>before.get(id).size>0);
+  // No invented unlocks: use fewer than five when real available entries are scarce.
+  const pool=(adjacent.length?adjacent:[...ready].filter(id=>before.get(id).size===0)).sort(low);
+  const entries=new Set(pool.slice(0,5));
+  const cache=new Map();
+  function selection(id){
+    if(!nodes.has(id))return null;
+    if(cache.has(id))return cache.get(id);
+    const steps=new Map([[id,0]]),queue=[id];
+    for(let i=0;i<queue.length;i++)for(const p of before.get(queue[i])){
+      if(!steps.has(p)){steps.set(p,steps.get(queue[i])-1);queue.push(p);}
+    }
+    const ancestors=queue.slice(1),missing=ancestors.filter(p=>!completed.has(p));
+    const ordered=missing.slice().sort((a,b)=>steps.get(a)-steps.get(b)||low(a,b));
+    const learnable=ordered.find(p=>ready.has(p));
+    const preferred=learnable||ordered[0]||null;
+    const successors=[...after.get(id)].sort(low);
+    for(const next of successors)steps.set(next,1);
+    const result={id,steps,ancestors,missing,successors,preferred,preferredReady:!!learnable,auxiliary:new Set([...soft.get(id)].filter(p=>!steps.has(p)))};
+    cache.set(id,result);return result;
+  }
+  return {entries,ready,selection};
+}
+export function relativeStepText(step,completed=false){
+  if(!Number.isInteger(step))return '';
+  return (step===0?'当前':step>0?'+'+step:'−'+Math.abs(step))+(completed?' ✓':'');
+}
+
+// A closed priority ladder: no legacy focus/hover score can outrank the required labels.
+export function relativeLabelPriority(step,{preferred=false,thinking=false,auxiliary=false}={}){
+  if(step===0)return 500;
+  if(preferred)return 400;
+  if(step===-1||step===1)return 300;
+  if(Number.isInteger(step)&&thinking)return 200;
+  if(Number.isInteger(step)&&step<-1)return Math.max(50,150-Math.abs(step));
+  return auxiliary?20:0;
+}
+// One semantic label per state. Completion remains on the original progress rings.
+export function relativeLabelPresentation(selection,id,mode,name,{thinking=false}={}){
+ const step=selection?.steps.get(id);
+ if(!Number.isInteger(step)||!['hover','selected'].includes(mode))return null;
+ const preferred=mode==='selected'&&selection.preferred===id;
+ const kind=mode==='hover'&&step!==0?'step':'name';
+ const role=step===0?'current':preferred?'recommended':Math.abs(step)===1?'direct':'remote';
+ const text=kind==='step'?relativeStepText(step):preferred?(selection.preferredReady?'建议起点':'先看基础')+' · '+name:name;
+ return {step,kind,role,text,priority:relativeLabelPriority(step,{preferred,thinking})};
 }

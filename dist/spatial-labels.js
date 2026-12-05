@@ -60,3 +60,15 @@ export function placePointLabel({x,y,w,h,viewport,occupied=[],markers=[],gap=14}
   }
   return null;
 }
+
+// The normal point-placement contract stays unchanged. Only required navigation
+// labels may search a wider local area; all candidates still avoid occupied
+// rectangles and the supplied actual point/ring markers.
+export function placePriorityPointLabel(options){
+  const gap=options.gap??14;
+  for(const extra of [0,8,18,32,50,72,96]){
+    const rect=placePointLabel({...options,gap:gap+extra});
+    if(rect)return rect;
+  }
+  return null;
+}

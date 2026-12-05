@@ -69,10 +69,13 @@ const changes=new Map([
   // #478: checked-only correction hints; original model/task/record/grade contracts unchanged.
   // #481: B04 explore-only chart operation cue; reviewed #478 runtime SHA256 c0a75d293ecc5012be34c72391e0fdbede020393d53d7bb92559d82c11d3d2c3; historical fixture pin unchanged.
   ["dist/learning/workspace-flow.js",["3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"]],
-  // Star cup release: the reviewed #489 learning runtime changes only its offline release identifier.
-  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0"]]
+  // Star cup release: #489 and #505 change the learning entry only by release identity.
+  // Both previously accepted exact source pins remain frozen in reviewed fixtures.
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);
+ // #505: retain the exact immediately preceding reviewed release as well.
+ if(path==='dist/learning/learn.js'&&historical==='ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0')return change[1];
  return change&&historical===change[0]?change[1]:historical;
 }

@@ -5,6 +5,114 @@ const out=process.env.MATH_OVERVIEW_OUTPUT||path.resolve(__dirname,'../verificat
 const base=process.env.MATH_OVERVIEW_BASE||'http://127.0.0.1:43827/';
 const checks=[],errors=[],check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
 
+
+async function checkRelativeNavigation(browser){
+ const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
+ try{
+  const url=new URL(base);url.searchParams.set('layout','55');url.hash='#atlas';
+  await page.goto(url.href);await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+  const positions=await page.evaluate(()=>JSON.stringify(mathSpace.snapshot().positions));
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.entries.length>0&&mathSpace.relativeNavigation().visibleEntries.length>0);
+  const start=await page.evaluate(()=>mathSpace.relativeNavigation());
+  check(!new URL(page.url()).searchParams.has('relative')&&!!start,'relative navigation is enabled on the ordinary V55 URL');
+  url.searchParams.set('relative','1');await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.entries.length>0&&mathSpace.relativeNavigation().visibleEntries.length>0);
+  check(JSON.stringify((await page.evaluate(()=>mathSpace.relativeNavigation())).entries)===JSON.stringify(start.entries)&&JSON.stringify(await page.evaluate(()=>mathSpace.snapshot().positions))===positions,'old phase-one links retain identical recommendations and original coordinates');
+  url.searchParams.delete('relative');await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.entries.length>0&&mathSpace.relativeNavigation().visibleEntries.length>0);
+  check(start.entries.length<=5&&start.entries.every(id=>start.ready.includes(id)),'panorama highlights only real available ready entries');
+  check(await page.locator('.space-label[data-relative-mode]:visible,.relative-waypoint:visible').count()===0,'no numbered panorama labels or extra rings');
+  await page.screenshot({path:path.join(out,'relative-panorama.png')});
+   // Exercise actual pointer events on an isolated, real multi-hop point.
+   const candidate=await page.evaluate(async()=>{
+    const {edges}=await (await fetch('./data/atlas.json')).json();
+    const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)}));
+    const canvas=document.querySelector('#space-canvas canvas');
+    return points.find(p=>p.visible&&p.x>300&&p.x<innerWidth-390&&p.y>145&&p.y<innerHeight-180&&document.elementFromPoint(p.x,p.y)===canvas&&edges.some(e=>e.strength==='hard'&&'node:'+e.topicId===p.key&&edges.some(f=>f.strength==='hard'&&f.topicId===e.prerequisiteId))&&points.every(q=>q===p||Math.hypot(q.x-p.x,q.y-p.y)>15));
+   });
+   check(!!candidate,'relative preview has an unobstructed real multi-hop point');
+   const untouched=await page.evaluate(()=>({url:location.href,record:localStorage.getItem('math-explorer-v2'),camera:mathSpace.snapshot().position,target:mathSpace.snapshot().target,zoom:mathSpace.snapshot().cameraZoom}));
+   await page.mouse.move(candidate.x,candidate.y);
+   await page.waitForFunction(k=>mathSpace.relativeNavigation()?.hover?.id===k.slice(5)&&document.querySelector('.space-label[data-relative-mode="hover"][data-relative-role="current"]:not([hidden])')&&document.querySelector('.space-label[data-relative-step]:not([hidden])'),candidate.key);
+   const preview=await page.evaluate(()=>({hover:mathSpace.relativeNavigation().hover,edges:mathSpace.hoverPreview().edges}));
+   check(preview.hover.steps.some(([,step])=>step<-1)&&await page.locator('#cylinder-hover-inspector').isHidden()&&await page.locator('#focus-card').isHidden(),'hover uses full upstream route without a competing detail card');
+   check(await page.locator('.space-label[data-relative-mode="hover"]:visible').evaluateAll(els=>els.every(e=>e.dataset.relativeRole==='current'?!e.querySelector('.relative-step-badge'):e.querySelector('span').textContent===e.querySelector('.relative-step-badge')?.textContent&&/^(−[1-9][0-9]*|\+1)$/.test(e.querySelector('span').textContent))),'hover shows one actual name and only numbers on other related labels');
+   check(JSON.stringify(await page.evaluate(()=>({url:location.href,record:localStorage.getItem('math-explorer-v2'),camera:mathSpace.snapshot().position,target:mathSpace.snapshot().target,zoom:mathSpace.snapshot().cameraZoom})))===JSON.stringify(untouched),'hover leaves camera, URL and learner record untouched');
+   await page.screenshot({path:path.join(out,'relative-hover.png')});
+   await page.mouse.move(8,8);
+   await page.waitForFunction(()=>!mathSpace.relativeNavigation().hover&&!document.querySelector('.space-label[data-relative-mode]:not([hidden])'));
+   await page.mouse.move(candidate.x,candidate.y);
+   await page.waitForFunction(k=>mathSpace.relativeNavigation()?.hover?.id===k.slice(5),candidate.key);
+   await page.mouse.click(candidate.x,candidate.y);await page.mouse.move(8,8);
+   await page.waitForFunction(k=>mathSpace.relativeNavigation()?.selection?.id===k.slice(5)&&document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'),candidate.key);
+   const locked=await page.evaluate(()=>({selection:mathSpace.relativeNavigation().selection,edges:mathSpace.snapshot().focusFilterEdges,position:mathSpace.snapshot().position,target:mathSpace.snapshot().target,zoom:mathSpace.snapshot().cameraZoom}));
+   const edgeKeys=edges=>edges.map(e=>e.from.replace(/^node:/,'')+'>'+e.to.replace(/^node:/,'')).sort();
+   check(JSON.stringify(preview.hover.steps)===JSON.stringify(locked.selection.steps)&&JSON.stringify(edgeKeys(preview.edges))===JSON.stringify(edgeKeys(locked.edges)),'click keeps exactly the same source route as hover');
+   check(JSON.stringify(locked.position)===JSON.stringify(untouched.camera)&&JSON.stringify(locked.target)===JSON.stringify(untouched.target)&&locked.zoom===untouched.zoom,'click replaces expression without moving the camera');
+   check(await page.locator('.space-label[data-relative-step]:visible,.relative-step-badge:visible,#focus-card .relative-card-step').count()===0&&await page.locator('#focus-card').isVisible(),'selected map and card contain names, not duplicated step badges');
+   const alternate=await page.evaluate(original=>{
+    const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)})),canvas=document.querySelector('#space-canvas canvas');
+    return points.find(p=>p.key!==original&&p.visible&&p.x>330&&p.x<innerWidth-390&&p.y>145&&p.y<innerHeight-180&&document.elementFromPoint(p.x,p.y)===canvas&&points.every(q=>q===p||Math.hypot(q.x-p.x,q.y-p.y)>15));
+   },candidate.key);
+   check(!!alternate,'another unobstructed source point is available');
+   await page.mouse.move(alternate.x,alternate.y);
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   check(await page.evaluate(k=>mathSpace.snapshot().selected===k&&!mathSpace.relativeNavigation().hover&&!document.querySelector('.space-label[data-relative-mode="hover"]:not([hidden])'),candidate.key),'a locked relation set is not replaced by pointer hover');
+   await page.mouse.click(alternate.x,alternate.y);await page.mouse.move(8,8);
+   await page.waitForFunction(k=>mathSpace.relativeNavigation()?.selection?.id===k.slice(5),alternate.key);
+   await page.locator('#focus-card [data-action="deselect"]').click();
+   await page.waitForFunction(()=>!mathSpace.snapshot().selected&&!mathSpace.relativeNavigation().hover&&!document.querySelector('.space-label[data-relative-mode]:not([hidden])'));
+
+  url.hash='#space/node/mt_PgsHGYJMH-';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.selection?.id==='mt_PgsHGYJMH-');
+  const selected=await page.evaluate(()=>mathSpace.relativeNavigation().selection),steps=new Map(selected.steps);
+  check(steps.get('mt_WcfaSfVT33')===-3&&steps.get('mt_dmNvjroCPT')===-2&&steps.get('mt_OvyoRo47K-')===-1&&steps.get('mt_zuKAX6lcYR')===-1,'selected view retains actual merge and relative hard steps');
+   check(await page.locator('#focus-card h2').textContent().then(t=>t.length>0&&!t.startsWith('当前 · ')),'selected card uses actual knowledge name without a step prefix');
+  check(await page.locator('#focus-card .cylinder-compact-inspection > [data-action="relative-locate"]').count()===1&&await page.locator('#focus-card [data-action="open"]').count()===1,'upstream advice retains direct independent learning action');
+  const compact=page.locator('#focus-card .relative-compact-card');
+  check(await compact.locator('[data-relation-kind="before"] b').textContent()==='需要先学'&&await compact.locator('[data-relation-kind="after"] b').textContent()==='接下来可以学','relative card uses plain child-readable relationship headings');
+  check(await compact.locator('[data-upstream-count]').textContent().then(t=>t==='学习这个知识需要的基础：'+(selected.steps.filter(([,step])=>step<0).length)+' 个'),'plain-language total preserves exact hard ancestor count');
+  check(await compact.locator('.relative-entry-note').count()===0&&await compact.locator('.relative-recommendation').count()===1&&await compact.locator('.relative-recommendation').textContent().then(t=>t.startsWith('先看看：')),'a single named recommendation replaces the repeated prose');
+  check(await compact.locator('.relative-recommendation').getAttribute('data-key')==='node:'+selected.preferred&&await compact.locator('[data-action="open"]').textContent()==='直接学这个知识','both explicit actions still target their original knowledge');
+  check(await compact.locator('[data-relation-kind="thinking"][data-relation-count="0"]').count()===0,'empty thinking row does not occupy the compact card');
+  check(await page.locator('#focus-card #cylinder-node-details > summary').textContent()==='更多内容和联系','additional details remain available under a plain-language disclosure');
+   await page.waitForFunction(()=>document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'));
+   const shown=await page.locator('.space-label[data-relative-mode="selected"]:visible').evaluateAll(els=>els.map(el=>({key:el.dataset.key,priority:Number(el.dataset.relativePriority),role:el.dataset.relativeRole,name:el.querySelector('span').textContent,badge:!!el.querySelector('.relative-step-badge'),whiteSpace:getComputedStyle(el.querySelector('span')).whiteSpace})));
+   check(shown.every(x=>x.whiteSpace==='nowrap'&&x.name&&!x.badge&&!/^[+−][0-9]/.test(x.name)),'selected labels display one single-line name without numbers');
+   check(shown.every(x=>x.priority===(x.role==='current'?500:x.key==='node:'+selected.preferred?400:Math.abs(steps.get(x.key.slice(5)))===1?300:x.priority)),'visible required labels use fixed semantic priority');
+   check(await page.locator('.relative-waypoint:visible').evaluateAll(els=>els.every(e=>e.title&&e.textContent.endsWith(e.title)&&!e.textContent.endsWith(' +1'))),'selected screen-edge navigation uses a real successor name');
+  check(await page.locator('#focus-card [data-relation-kind="before"] [data-action="relative-locate"]').count()===2,'all direct prerequisites remain available in the original card');
+  check(await page.locator('#focus-card [data-relation-kind="after"] [data-action="relative-locate"]').count()===selected.successors.length,'all real hard successors remain available in the original card');
+  check(await page.locator('[data-relative-auxiliary]').evaluateAll(els=>els.every(e=>e.getAttribute('stroke')==='#74839a'&&e.getAttribute('opacity')==='0.28')),'selected soft connections use quiet grey lines');
+  check(await page.evaluate(()=>JSON.stringify(mathSpace.snapshot().positions))===positions,'relative navigation never changes V55 coordinates');
+  await page.screenshot({path:path.join(out,'relative-merge.png')});
+  const action=page.locator('#focus-card .cylinder-compact-inspection > [data-action="relative-locate"]');
+  const target=await action.getAttribute('data-key');
+  await action.click();await page.waitForFunction(k=>mathSpace.snapshot().selected===k,target);
+  check(await page.locator('#journey-surface').isHidden(),'upstream action locates instead of starting a lesson');
+  await page.locator('#focus-card [data-action="deselect"]').click();await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  check(await page.locator('.relative-waypoint:visible,.space-label[data-relative-mode]:visible').count()===0,'clearing selection removes relative labels and waypoints');
+  // Regression from the reported dense view: the true −1 must not disappear
+  // behind distant ancestors; its purely soft rounding association is not a next step.
+  await page.mouse.move(1,1);url.hash='#space/node/mt_anAe11HAEH';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.selection?.id==='mt_anAe11HAEH'&&document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'));
+  const dense=await page.evaluate(()=>mathSpace.relativeNavigation().selection);
+  check(new Map(dense.steps).get('mt_yTWxkzzoOZ')===-1&&!new Map(dense.steps).has('mt_NLSfvB9vUl'),'two-step equation keeps two-step word problem as −1, not rounding association');
+  check(await page.locator('.space-label[data-key="node:mt_NLSfvB9vUl"]:visible').count()===0,'soft-only rounding title is hidden until explicitly inspected');
+  const direct=page.locator('.space-label[data-key="node:mt_yTWxkzzoOZ"][data-relative-mode="selected"]:visible');
+  const projected=await page.evaluate(()=>mathSpace.project('node:mt_yTWxkzzoOZ'));
+  if(projected.visible&&projected.x>=0&&projected.x<=1440&&projected.y>=0&&projected.y<=900){
+    check(await direct.count()===1||await page.locator('.space-label[data-relative-priority]:visible').evaluateAll(els=>els.every(e=>Number(e.dataset.relativePriority)>=300)),'screen-visible −1 is placed before any nonessential remote label');
+  }
+  check(await page.locator('#focus-card [data-relation-id="mt_yTWxkzzoOZ"] [data-action="relative-locate"]').count()===1,'dense view retains the exact direct prerequisite as an actionable card fallback');
+  await page.screenshot({path:path.join(out,'relative-two-step-equation.png')});
+  url.searchParams.delete('relative');url.hash='#atlas';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
+  check(await page.evaluate(()=>mathSpace.relativeNavigation()!==null&&JSON.stringify(mathSpace.snapshot().positions))===positions,'ordinary V55 retains relative navigation and original geometry after leaving a selection');
+ }finally{await context.close();}
+}
+
 async function checkDefaultStarCup(browser){
  const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const page=await context.newPage();
@@ -39,24 +147,26 @@ async function checkDefaultStarCup(browser){
   const id=candidate.key.slice(5),direct=atlas.edges.filter(e=>e.prerequisiteId===id||e.topicId===id);
   const edgeKey=(a,b)=>a+'>'+b;
   const expectedDirect=direct.map(e=>edgeKey('node:'+e.prerequisiteId,'node:'+e.topicId)).sort();
-  check(preview.selection===null&&JSON.stringify(preview.hover.edges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedDirect),'hover previews exactly the direct source edges without selecting');
+  const upstream=new Set([id]);
+  for(const topic of upstream)for(const edge of atlas.edges)if(edge.topicId===topic&&edge.strength==='hard')upstream.add(edge.prerequisiteId);
+  const expectedLock=atlas.edges.filter(e=>direct.includes(e)||e.strength==='hard'&&upstream.has(e.prerequisiteId)&&upstream.has(e.topicId)).map(e=>edgeKey(e.prerequisiteId,e.topicId)).sort();
+  check(preview.selection===null&&JSON.stringify(preview.hover.edges.map(e=>edgeKey(e.from.replace(/^node:/,''),e.to.replace(/^node:/,''))).sort())===JSON.stringify(expectedLock),'ordinary hover previews the exact hard ancestor chain and real direct links without selecting');
   const hoverCard=page.locator('#cylinder-hover-inspector'),lockCard=page.locator('#focus-card');
-  await hoverCard.waitFor({state:'visible'});
+  await page.waitForFunction(()=>window.mathSpace.relativeNavigation()?.hover&&document.querySelector('.space-label[data-relative-mode="hover"][data-relative-role="current"]:not([hidden])'));
   await page.waitForFunction(()=>mathSpace.cylinder().presentation.focusHaloStyle.state==='hover'&&mathSpace.cylinder().presentation.focusHaloStyle.visible);
   const hoverHalo=await page.evaluate(()=>mathSpace.cylinder().presentation.focusHaloStyle);
   const readRows=loc=>loc.locator('[data-relation-kind]').evaluateAll(rows=>rows.map(row=>({kind:row.dataset.relationKind,count:Number(row.dataset.relationCount),ids:[...row.querySelectorAll('[data-relation-id]')].map(el=>el.dataset.relationId)})));
-  const directNames=await readRows(hoverCard);
   const unique=values=>[...new Set(values)];
   const thinking=new Set(atlas.nodes.filter(n=>n.domainId==='thinking').map(n=>n.id));
   const expectedRows=[
    {kind:'before',ids:unique(direct.filter(e=>e.strength==='hard'&&e.topicId===id).map(e=>e.prerequisiteId))},
    {kind:'after',ids:unique(direct.filter(e=>e.strength==='hard'&&e.prerequisiteId===id).map(e=>e.topicId))},
    {kind:'thinking',ids:unique(direct.map(e=>e.topicId===id?e.prerequisiteId:e.topicId).filter(other=>thinking.has(other)!==thinking.has(id)))}
-  ].map(row=>({kind:row.kind,count:row.ids.length,ids:row.ids.slice(0,3)}));
-  check(JSON.stringify(directNames)===JSON.stringify(expectedRows),'read-only hover card displays exact source-backed direct names and totals');
-  check(await hoverCard.locator('.star-cup-observation-state').textContent()==='正在观察'&&await hoverCard.locator('button,a,[data-upstream-count]').count()===0&&await lockCard.isHidden(),'hover is explicitly passive without upstream totals or actions');
+  ].filter(row=>row.kind!=='thinking'||row.ids.length).map(row=>({kind:row.kind,count:row.ids.length,ids:row.kind==='thinking'?row.ids.slice(0,3):row.ids}));
+  check(await page.evaluate(()=>mathSpace.relativeNavigation().hover.steps.some(([,step])=>step<-1)),'ordinary hover exposes real multi-hop prerequisite steps');
+  check(await hoverCard.isHidden()&&await lockCard.isHidden(),'ordinary hover shows only map route marks, not a competing detail card or actions');
   check(JSON.stringify(await page.evaluate(()=>({url:location.href,record:localStorage.getItem('math-explorer-v2')})))===JSON.stringify(untouched),'hover leaves URL and learning storage exactly unchanged');
-  const readEdges=()=>page.locator('.spatial-focus-links path[data-relation-depth="1"]').evaluateAll(paths=>paths.map(p=>({from:p.dataset.relationFrom,to:p.dataset.relationTo,width:Number(p.getAttribute('stroke-width')),opacity:Number(p.getAttribute('opacity'))})));
+  const readEdges=()=>page.locator('.spatial-focus-links path[data-relation-depth="1"]:not([data-relative-auxiliary])').evaluateAll(paths=>paths.map(p=>({from:p.dataset.relationFrom,to:p.dataset.relationTo,width:Number(p.getAttribute('stroke-width')),opacity:Number(p.getAttribute('opacity'))})));
   const hoverEdges=await readEdges();
   check(hoverEdges.length>0,'the real hover draws at least one source direct line');
   await page.screenshot({path:path.join(out,'star-cup-hover.png')});
@@ -70,9 +180,6 @@ async function checkDefaultStarCup(browser){
   await page.mouse.move(8,page.viewportSize().height-10);
   await page.waitForFunction(key=>mathSpace.snapshot().selected===key&&mathSpace.snapshot().cylinderLocked,candidate.key);
   const locked=await page.evaluate(()=>mathSpace.snapshot());
-  const upstream=new Set([id]);
-  for(const topic of upstream)for(const edge of atlas.edges)if(edge.topicId===topic&&edge.strength==='hard')upstream.add(edge.prerequisiteId);
-  const expectedLock=atlas.edges.filter(e=>direct.includes(e)||e.strength==='hard'&&upstream.has(e.prerequisiteId)&&upstream.has(e.topicId)).map(e=>edgeKey(e.prerequisiteId,e.topicId)).sort();
   check(JSON.stringify(locked.focusFilterEdges.map(e=>edgeKey(e.from,e.to)).sort())===JSON.stringify(expectedLock),'the lock retains all hard ancestors and direct relations after the pointer leaves');
   check(expectedLock.length>expectedDirect.length,'the exercised source really has indirect prerequisite edges');
   await page.waitForFunction(()=>mathSpace.cylinder().presentation.focusHaloStyle.state==='locked'&&mathSpace.cylinder().presentation.focusHaloStyle.visible);
@@ -80,11 +187,11 @@ async function checkDefaultStarCup(browser){
   check(lockHalo.radiusPx>hoverHalo.radiusPx&&lockHalo.strokePx>hoverHalo.strokePx&&lockHalo.opacity>hoverHalo.opacity,'the actual lock halo is larger, thicker and brighter than the actual hover halo');
   await lockCard.waitFor({state:'visible'});
   check(await hoverCard.isHidden()&&await lockCard.getAttribute('data-focus-presentation')==='locked'&&await lockCard.locator('.focus-heading .overline').textContent()==='已选中 · 知识点','one persistent information card replaces hover');
-  check(JSON.stringify(await readRows(lockCard))===JSON.stringify(directNames)&&Number(await lockCard.locator('[data-upstream-count]').getAttribute('data-upstream-count'))===upstream.size-1,'lock retains the same direct summary and adds exact unique hard ancestors');
-  check(await lockCard.locator('.star-cup-lock-progress').isVisible()&&await lockCard.locator('[data-action="open"]:visible').count()===1&&await lockCard.locator('#cylinder-node-details > summary').isVisible(),'only the locked card shows learning status, one learning action and additional details');
+  check(JSON.stringify(await readRows(lockCard))===JSON.stringify(expectedRows)&&Number(await lockCard.locator('[data-upstream-count]').getAttribute('data-upstream-count'))===upstream.size-1,'selected card presents all exact direct hard names and unique ancestors');
+  check(await lockCard.locator('.star-cup-lock-progress').isVisible()&&await lockCard.locator('[data-action="open"]:visible').count()===1&&await lockCard.locator('#cylinder-node-details > summary').isVisible(),'only the locked card shows learning status, one direct learning action and additional details');
   await page.locator('.spatial-focus-links path[data-relation-depth="1"]').first().waitFor({state:'attached'});
   const lockEdges=await readEdges();
-  check(hoverEdges.every(h=>lockEdges.some(l=>l.from===h.from&&l.to===h.to&&l.width>h.width&&l.opacity>h.opacity)),'same rendered direct edges strengthen on lock without changing source endpoints');
+  check(hoverEdges.every(h=>lockEdges.some(l=>l.from===h.from&&l.to===h.to&&l.width>h.width&&l.opacity>h.opacity)),'same rendered direct hard edges strengthen on lock without changing source endpoints');
   const originalRecord=await page.evaluate(()=>JSON.parse(localStorage.getItem('math-explorer-v2')||'{}').lessons||{});
   check(JSON.stringify(locked.positions)===JSON.stringify(initial.positions),'hover and lock preserve every world coordinate');
   for(const name of ['position','target']){
@@ -353,6 +460,7 @@ async function checkLegacyWorkspaceMigration(browser){
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
   await checkDefaultStarCup(browser);
+  await checkRelativeNavigation(browser);
   await checkStarCupGuide(browser);
   await checkLegacyWorkspaceMigration(browser);
   await page.goto(base+'?world=network&layout=53#atlas');
@@ -425,6 +533,7 @@ async function checkLegacyWorkspaceMigration(browser){
   for(const layout of [53,54]){
     await page.goto(base+'?world=network&layout='+layout+'#atlas');
     await page.waitForFunction(v=>window.mathSpace?.snapshot().networkVersion===v,layout);
+     check(await page.evaluate(()=>mathSpace.relativeNavigation())===null,'legacy V'+layout+' has no relative navigation changes');
     await page.locator('[data-action="menu"]').click();
     await page.locator('#menu-popover [data-action="formal-map"]').click();
     await page.waitForFunction(()=>window.mathSpace?.snapshot().networkVersion===55);

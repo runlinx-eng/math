@@ -6,7 +6,8 @@ import {buildRelationshipSpace,RELATIONSHIP_VERSION} from '../dist/spatial-relat
 import {restoreNetworkCoordinates} from '../dist/spatial-global.js';
 import {parseView,LAYOUT_VERSION,cylinderObservation,cylinderSessionPresentation,resolveMapVersion,reframePreviousMapView} from '../dist/spatial-model.js';
 import {cylinderReferenceLabelPlacement,placeCylinderReferenceCaption} from '../dist/spatial-cylinder-visuals.js';
-import {placePointLabel,overlaps} from '../dist/spatial-labels.js';
+import {placePointLabel,placePriorityPointLabel,overlaps} from '../dist/spatial-labels.js';
+import {buildRelativeNavigation,relativeStepText,relativeLabelPriority,relativeLabelPresentation,buildCylinderLock} from '../dist/spatial-focus-filter.js';
 const atlas=JSON.parse(fs.readFileSync(new URL('../dist/data/atlas.json',import.meta.url)));
 const grade=JSON.parse(fs.readFileSync(new URL('../dist/data/grade-panorama-lite.json',import.meta.url)));
 test('home and retired routes open the star cup; named old maps keep their own saved camera',()=>{
@@ -118,4 +119,58 @@ test('Mac stage 04: optional stage caption yields to real labels and overlays',(
  const edge=placeCylinderReferenceCaption({x:990,y:500,visible:true},1000,1200,w);
  assert.ok(edge.x>=12&&edge.x+edge.w<=988);
  assert.deepEqual(a,{x:600,y:400,visible:true});
+});
+
+test('relative navigation follows the complete hard ancestor graph, never global numbering',()=>{
+ const ids=new Set(atlas.nodes.map(n=>n.id)),source=JSON.stringify(atlas),nav=buildRelativeNavigation(atlas,new Set(),ids);
+ assert.ok(nav.entries.size<=5);
+ for(const n of atlas.nodes){
+   const s=nav.selection(n.id),lock=buildCylinderLock(atlas,ids,n.id);
+   assert.equal(s.steps.get(n.id),0);assert.equal(s.ancestors.length,lock.upstreamCount);
+   assert.deepEqual(new Set(s.successors),new Set(atlas.edges.filter(e=>e.strength==='hard'&&e.prerequisiteId===n.id).map(e=>e.topicId)));
+   for(const id of s.ancestors){assert.equal(s.steps.get(id),-lock.distances.get(id));assert.ok(s.steps.get(id)<0);}
+   for(const id of s.successors)assert.equal(s.steps.get(id),1);
+ }
+ const root='mt_WcfaSfVT33',count='mt_dmNvjroCPT',plus='mt_OvyoRo47K-',minus='mt_zuKAX6lcYR',merge='mt_PgsHGYJMH-';
+ const n=buildRelativeNavigation(atlas,new Set([root]),ids);
+ assert.equal(n.selection(merge).steps.get(root),-3);assert.equal(n.selection(merge).steps.get(count),-2);
+ assert.equal(n.selection(merge).steps.get(plus),-1);assert.equal(n.selection(merge).steps.get(minus),-1);
+ assert.ok(n.selection(root).successors.includes(count));assert.equal(n.selection(merge).preferred,count);
+ assert.equal(n.selection(merge).preferredReady,true);assert.ok(n.ready.has(count));
+ assert.equal(n.ready.has(merge),false);assert.equal(n.entries.has(root),false);
+ const blocked=buildRelativeNavigation(atlas,new Set(),new Set([merge]));
+ assert.equal(blocked.selection(merge).preferredReady,false);assert.equal(blocked.selection(merge).preferred,root);
+ assert.equal(relativeStepText(-3,true),'−3 ✓');assert.equal(relativeStepText(1),'+1');assert.equal(relativeStepText(0),'当前');assert.equal(relativeStepText(undefined),'');
+ assert.equal(JSON.stringify(atlas),source);
+});
+
+test('relative labels use an exclusive priority ladder and reserve ring clearance',()=>{
+ const pr=(step,options)=>relativeLabelPriority(step,options);
+ assert.deepEqual([pr(0),pr(-7,{preferred:true}),pr(-1),pr(1),pr(-4,{thinking:true}),pr(-2),pr(-7),pr(undefined,{auxiliary:true}),pr(undefined)],[500,400,300,300,200,148,143,20,0]);
+ const nav=buildRelativeNavigation(atlas,new Set(),new Set(atlas.nodes.map(n=>n.id))),s=nav.selection('mt_PgsHGYJMH-');
+ const label=(id,mode)=>relativeLabelPresentation(s,id,mode,'真实名称');
+ assert.deepEqual(label(s.preferred,'hover'),{step:-3,kind:'step',role:'remote',text:'−3',priority:147});
+ assert.deepEqual(label(s.preferred,'selected'),{step:-3,kind:'name',role:'recommended',text:'建议起点 · 真实名称',priority:400});
+ assert.equal(label(s.id,'hover').text,'真实名称');assert.equal(label(s.id,'selected').text,'真实名称');
+ assert.equal(label('mt_dmNvjroCPT','hover').text,'−2');assert.equal(label('mt_dmNvjroCPT','selected').text,'真实名称');
+ assert.equal(label('unknown','selected'),null);
+ for(const id of s.steps.keys()){
+   const hover=label(id,'hover'),selected=label(id,'selected');
+   assert.equal(hover.kind,id===s.id?'name':'step');
+   assert.equal(selected.kind,'name');assert.ok(!/[+−][0-9]/.test(selected.text));
+ }
+ for(const n of atlas.nodes)for(const aux of nav.selection(n.id).auxiliary){assert.ok(atlas.edges.some(e=>e.strength==='soft'&&(e.topicId===n.id&&e.prerequisiteId===aux||e.prerequisiteId===n.id&&e.topicId===aux)));assert.equal(nav.selection(n.id).steps.has(aux),false);}
+ const ring={x:284,y:184,w:32,h:32},occupied=[{x:316,y:100,w:154,h:190},{x:130,y:100,w:154,h:190}];
+ const args={x:300,y:200,w:110,h:28,viewport:{w:640,h:480,top:20,bottom:20},markers:[ring],occupied,gap:22};
+ const placed=placePriorityPointLabel(args);assert.ok(placed);
+ assert.ok(!overlaps(placed,ring,2)&&occupied.every(r=>!overlaps(placed,r,5)));
+ assert.equal(placePriorityPointLabel({...args,occupied:[{x:0,y:0,w:640,h:480}]}),null);
+});
+
+test('dense two-step equation separates its only hard prerequisite from rounding association',()=>{
+ const ids=new Set(atlas.nodes.map(n=>n.id)),s=buildRelativeNavigation(atlas,new Set(),ids).selection('mt_anAe11HAEH');
+ assert.equal(s.steps.get('mt_yTWxkzzoOZ'),-1);assert.ok(s.auxiliary.has('mt_NLSfvB9vUl'));
+ assert.equal(s.steps.has('mt_NLSfvB9vUl'),false);
+ assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-5));
+ assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-6));
 });
