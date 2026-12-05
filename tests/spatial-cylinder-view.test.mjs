@@ -157,3 +157,11 @@ test('relative labels use an exclusive priority ladder and reserve ring clearanc
  assert.ok(!overlaps(placed,ring,2)&&occupied.every(r=>!overlaps(placed,r,5)));
  assert.equal(placePriorityPointLabel({...args,occupied:[{x:0,y:0,w:640,h:480}]}),null);
 });
+
+test('dense two-step equation separates its only hard prerequisite from rounding association',()=>{
+ const ids=new Set(atlas.nodes.map(n=>n.id)),s=buildRelativeNavigation(atlas,new Set(),ids).selection('mt_anAe11HAEH');
+ assert.equal(s.steps.get('mt_yTWxkzzoOZ'),-1);assert.ok(s.auxiliary.has('mt_NLSfvB9vUl'));
+ assert.equal(s.steps.has('mt_NLSfvB9vUl'),false);
+ assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-5));
+ assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-6));
+});

@@ -41,6 +41,20 @@ async function checkRelativeNavigation(browser){
   check(await page.locator('#journey-surface').isHidden(),'upstream action locates instead of starting a lesson');
   await page.locator('#focus-card [data-action="deselect"]').click();await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
   check(await page.locator('.relative-waypoint:visible,.space-label[data-relative-step]:visible').count()===0,'clearing selection removes relative labels and waypoints');
+  // Regression from the reported dense view: the true −1 must not disappear
+  // behind distant ancestors; its purely soft rounding association is not a next step.
+  await page.mouse.move(1,1);url.hash='#space/node/mt_anAe11HAEH';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.selection?.id==='mt_anAe11HAEH'&&document.querySelector('.space-label[data-relative-step="0"]:not([hidden])'));
+  const dense=await page.evaluate(()=>mathSpace.relativeNavigation().selection);
+  check(new Map(dense.steps).get('mt_yTWxkzzoOZ')===-1&&!new Map(dense.steps).has('mt_NLSfvB9vUl'),'two-step equation keeps two-step word problem as −1, not rounding association');
+  check(await page.locator('.space-label[data-key="node:mt_NLSfvB9vUl"]:visible').count()===0,'soft-only rounding title is hidden until explicitly inspected');
+  const direct=page.locator('.space-label[data-key="node:mt_yTWxkzzoOZ"][data-relative-step="-1"]:visible');
+  const projected=await page.evaluate(()=>mathSpace.project('node:mt_yTWxkzzoOZ'));
+  if(projected.visible&&projected.x>=0&&projected.x<=1440&&projected.y>=0&&projected.y<=900){
+    check(await direct.count()===1||await page.locator('.space-label[data-relative-priority]:visible').evaluateAll(els=>els.every(e=>Number(e.dataset.relativePriority)>=300)),'screen-visible −1 is placed before any nonessential remote label');
+  }
+  check(await page.locator('#focus-card [data-relation-id="mt_yTWxkzzoOZ"] [data-action="relative-locate"]').count()===1,'dense view retains the exact direct prerequisite as an actionable card fallback');
+  await page.screenshot({path:path.join(out,'relative-two-step-equation.png')});
   url.searchParams.delete('relative');url.hash='#atlas';await page.goto(url.href);
   await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
   check(await page.evaluate(()=>mathSpace.relativeNavigation())===null,'normal V55 remains the comparison view');

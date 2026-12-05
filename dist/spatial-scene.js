@@ -211,7 +211,7 @@ export class SpatialScene {
         el.addEventListener('pointerleave',event=>{
           if(event.pointerType==='touch')return;
           if(this.labelHoverAnchor?.key===object.key)this.labelHoverAnchor=null;
-          if(this.hoverMapKey===object.key)this.setMapHover(null);
+          if(this.hoverMapKey===object.key||this.relativeAuxHoverKey===object.key)this.setMapHover(null);
           if(this.hovered===object.key)this.hovered=null;
         });
       }
