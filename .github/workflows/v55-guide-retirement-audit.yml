@@ -478,11 +478,14 @@ jobs:
           cat > v55-layout-pair-probe.mjs <<'JS'
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
+          import {isDeepStrictEqual} from 'node:util';
           import {createHash} from 'node:crypto';
           import {performance} from 'node:perf_hooks';
-          import {buildCylinderLayout as before} from '/tmp/v55-before/dist/spatial-cylinder.js';
-          import {buildCylinderLayout as after} from './dist/spatial-cylinder.js';
+          import {serialize,deserialize} from 'node:v8';
+          import {spawnSync} from 'node:child_process';
+          import {fileURLToPath} from 'node:url';
           import {applyNavigationCopy} from './dist/navigation-copy.js';
+          const out='verification/v55-layout-pair-probe';
           const atlas=applyNavigationCopy(JSON.parse(fs.readFileSync('dist/data/atlas.json','utf8')));
           const grade=JSON.parse(fs.readFileSync('dist/data/grade-panorama-lite.json','utf8'));
           assert.equal(atlas.nodes.length,587);assert.equal(atlas.edges.length,1223);
@@ -494,31 +497,81 @@ jobs:
             y.nodeMappings.reverse();y.specialRisks.thinkingNodes.ids.reverse();
             return [x,y];
           }
-          const rows=[],timings=[];
-          for(const version of [54,55]){
-            for(const [name,a,g] of [['current',atlas,grade],['reversed',...reversed(atlas,grade)]]){
-              const inputDigest=digest([a,g]);
-              const expected=before(a,g),actual=after(a,g);
-              assert.deepStrictEqual(actual,expected,'complete layout mismatch '+version+' '+name);
-              assert.equal(digest([a,g]),inputDigest,'source inputs mutated');
-              assert.equal(actual.diagnostics.collisions,0);
-              rows.push({version,fixture:name,nodes:actual.nodes.length,edges:actual.diagnostics.edgeCount,rounds:actual.diagnostics.rounds,sha256:digest(actual),diagnostics:actual.diagnostics});
+          function delta(a,b){
+            let numeric=0,other=0,maxAbs=0;const examples=[];
+            function walk(x,y,path){
+              if(Object.is(x,y))return;
+              if(typeof x==='number'&&typeof y==='number'){
+                numeric++;maxAbs=Math.max(maxAbs,Math.abs(x-y));
+              }else if(x&&y&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){
+                const keys=Object.keys(x),otherKeys=Object.keys(y);
+                if(!isDeepStrictEqual(keys,otherKeys)){other++;if(examples.length<8)examples.push({path,keysDiffer:true});}
+                for(const k of new Set([...keys,...otherKeys]))walk(x[k],y[k],path+'.'+k);
+                return;
+              }else other++;
+              if(examples.length<8)examples.push({path,before:x,after:y});
             }
-            for(let round=1;round<=7;round++){
-              const order=round%2?[['before',before],['after',after]]:[['after',after],['before',before]];
-              for(const [name,fn] of order){
-                const start=performance.now(),result=fn(atlas,grade,version),ms=performance.now()-start;
-                assert.equal(digest(result),rows.find(r=>r.version===version&&r.fixture==='current').sha256);
-                timings.push({version,round,name,ms});
+            walk(a,b,'layout');
+            return {numeric,other,maxAbs,examples};
+          }
+          if(process.argv[2]==='worker'){
+            const [, , , variant, versionText, fixture, repetitionsText, file]=process.argv;
+            const version=Number(versionText),repetitions=Number(repetitionsText);
+            assert.ok(['before','after'].includes(variant));
+            const {buildCylinderLayout:fn}=await import(variant==='before'?'/tmp/v55-before/dist/spatial-cylinder.js':'./dist/spatial-cylinder.js');
+            const [a,g]=fixture==='reversed'?reversed(atlas,grade):[atlas,grade];
+            const inputDigest=digest([a,g]),results=[];
+            for(let i=0;i<repetitions;i++){
+              const start=performance.now(),layout=fn(a,g,version),ms=performance.now()-start;
+              assert.equal(digest([a,g]),inputDigest,'source inputs mutated');
+              assert.equal(layout.nodes.length,587);assert.equal(layout.diagnostics.edgeCount,1223);assert.equal(layout.diagnostics.collisions,0);
+              results.push({layout,ms,sha256:digest(layout)});
+            }
+            const invalid=structuredClone(a);invalid.nodes.push(invalid.nodes[0]);
+            assert.throws(()=>fn(invalid,g,version),/duplicate or unexpected source groups/);
+            fs.writeFileSync(file,serialize(results));
+          }else{
+            const comparisons=[],runs=[],timings=[];
+            function compare(label,a,b){
+              const exact=isDeepStrictEqual(a.layout,b.layout);
+              const row={label,exact,beforeHash:a.sha256,afterHash:b.sha256,...(exact?{}:{delta:delta(a.layout,b.layout)})};
+              comparisons.push(row);console.log('V55_LAYOUT_COMPARE '+JSON.stringify(row));
+            }
+            for(const mode of ['normal','jitless']){
+              for(const version of [54,55]){
+                for(const fixture of ['current','reversed']){
+                  const repetitions=fixture==='current'?(mode==='normal'?7:2):1;
+                  const results={};
+                  // Alternate variant process order; all workers start in fresh V8 processes.
+                  for(const variant of version===54?['before','after']:['after','before']){
+                    const file=out+'/'+mode+'-'+version+'-'+fixture+'-'+variant+'.v8';
+                    const args=[...(mode==='jitless'?['--jitless']:[]),fileURLToPath(import.meta.url),'worker',variant,String(version),fixture,String(repetitions),file];
+                    const p=spawnSync(process.execPath,args,{stdio:'inherit',timeout:180000});
+                    assert.equal(p.status,0,'worker failed '+[mode,version,fixture,variant,p.error||''].join(' '));
+                    results[variant]=deserialize(fs.readFileSync(file));
+                    const row={mode,version,fixture,variant,samples:results[variant].map(({ms,sha256})=>({ms,sha256}))};
+                    runs.push(row);console.log('V55_LAYOUT_WORKER '+JSON.stringify(row));
+                  }
+                  for(let i=0;i<repetitions;i++){
+                    compare([mode,version,fixture,'cross',i+1].join('/'),results.before[i],results.after[i]);
+                    if(i>0)for(const variant of ['before','after']){
+                      compare([mode,version,fixture,variant+'-self',i+1].join('/'),results[variant][0],results[variant][i]);
+                    }
+                    if(mode==='normal'&&fixture==='current')for(const variant of ['before','after'])timings.push({version,variant,round:i+1,ms:results[variant][i].ms});
+                  }
+                }
               }
             }
-            const invalid=structuredClone(atlas);invalid.nodes.push(invalid.nodes[0]);
-            for(const fn of [before,after])assert.throws(()=>fn(invalid,grade,version),/duplicate or unexpected source groups/);
+            const median=xs=>xs.slice().sort((a,b)=>a-b)[Math.floor(xs.length/2)];
+            const summary=[54,55].map(version=>({version,before:median(timings.filter(r=>r.version===version&&r.variant==='before').map(r=>r.ms)),after:median(timings.filter(r=>r.version===version&&r.variant==='after').map(r=>r.ms))}));
+            const failed=comparisons.filter(r=>!r.exact);
+            const strict=failed.length===0;
+            const result={node:process.version,v8:process.versions.v8,strict,comparisons,runs,summary,limitations:['Node worker timings are diagnostic, not browser speed','JITless is a control, not the normal production runtime','no tolerance is applied; any difference blocks the strict gate']};
+            fs.writeFileSync(out+'/exact-equality.json',JSON.stringify(result,null,2));
+            console.log('V55_LAYOUT_CONTROL_RESULT '+JSON.stringify({strict,checks:comparisons.length,failed:failed.length,failedLabels:failed.map(r=>r.label),summary}));
+            // Do not abort before gathering independent real-browser evidence. A separate
+            // final gate below still fails this diagnostic if any exact check fails.
           }
-          const median=xs=>xs.sort((a,b)=>a-b)[Math.floor(xs.length/2)];
-          const summary=[54,55].map(version=>({version,before:median(timings.filter(r=>r.version===version&&r.name==='before').map(r=>r.ms)),after:median(timings.filter(r=>r.version===version&&r.name==='after').map(r=>r.ms))}));
-          fs.writeFileSync('verification/v55-layout-pair-probe/exact-equality.json',JSON.stringify({rows,timings,summary},null,2));
-          console.log('V55_LAYOUT_EXACT_OK '+JSON.stringify({rows:rows.map(({version,fixture,nodes,edges,rounds,sha256})=>({version,fixture,nodes,edges,rounds,sha256})),summary}));
           JS
           node v55-layout-pair-probe.mjs
       - name: Install the pinned browser stack
@@ -543,40 +596,71 @@ jobs:
           done
           cat > v55-layout-browser-probe.cjs <<'JS'
           const fs=require('node:fs'),assert=require('node:assert/strict');
+          const {isDeepStrictEqual}=require('node:util'),{createHash}=require('node:crypto');
           const {chromium}=require('playwright');
           const {newDesktopContext}=require('./tests/helpers/standard-desktop-viewport.cjs');
+          const out='verification/v55-layout-pair-probe';
+          const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
           (async()=>{
             const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             const result=[];
             try{
               for(const version of [54,55]){
-                const snapshots=[];
-                for(const port of [43828,43827]){
-                  const ctx=await newDesktopContext(browser,{serviceWorkers:'block',reducedMotion:'reduce'});
-                  try{
-                    const page=await ctx.newPage(),errors=[];
-                    page.on('pageerror',e=>errors.push(String(e)));
-                    const response=await page.goto('http://127.0.0.1:'+port+'/?world=network&layout='+version+'#space');
-                    assert.ok(response?.ok());
-                    await page.waitForFunction(v=>document.querySelector('#space-app.ready')&&window.mathSpace?.snapshot()?.networkVersion===v,version,{timeout:90000});
-                    const snap=await page.evaluate(()=>{
-                      const s=window.mathSpace.snapshot(),c=window.mathSpace.cylinder(),n=window.mathSpace.relativeNavigation();
-                      return {version:s.networkVersion,positions:s.positions,counts:s.counts,sectors:c.sectors,spines:c.spines,bridges:c.bridges,thinking:c.thinking,domainCounts:c.domainCounts,milestones:c.milestones,entries:n?.entries??null,ready:n?.ready??null};
-                    });
-                    assert.equal(snap.counts.nodes,587);assert.equal(snap.counts.edges,1223);assert.deepEqual(errors,[]);
-                    snapshots.push(snap);
-                  }finally{await ctx.close();}
+                const groups={fresh:{before:[],after:[]},reload:{before:[],after:[]}};
+                for(let round=1;round<=3;round++){
+                  const order=round%2?[['before',43828],['after',43827]]:[['after',43827],['before',43828]];
+                  for(const [variant,port] of order){
+                    const ctx=await newDesktopContext(browser,{serviceWorkers:'block',reducedMotion:'reduce'});
+                    try{
+                      const page=await ctx.newPage(),errors=[];
+                      page.on('pageerror',e=>errors.push(String(e)));
+                      for(const scenario of ['fresh','reload']){
+                        const response=scenario==='fresh'?await page.goto('http://127.0.0.1:'+port+'/?world=network&layout='+version+'#space'):await page.reload();
+                        assert.ok(response?.ok());
+                        await page.waitForFunction(v=>document.querySelector('#space-app.ready')&&window.mathSpace?.snapshot()?.networkVersion===v,version,{timeout:90000});
+                        const snap=await page.evaluate(()=>{
+                          const s=window.mathSpace.snapshot(),c=window.mathSpace.cylinder(),n=window.mathSpace.relativeNavigation();
+                          return {version:s.networkVersion,positions:s.positions,counts:s.counts,sectors:c.sectors,spines:c.spines,bridges:c.bridges,thinking:c.thinking,domainCounts:c.domainCounts,milestones:c.milestones,entries:n?.entries??null,ready:n?.ready??null};
+                        });
+                        assert.equal(snap.counts.nodes,587);assert.equal(snap.counts.edges,1223);assert.deepEqual(errors,[]);
+                        groups[scenario][variant].push(snap);
+                      }
+                    }finally{await ctx.close();}
+                  }
                 }
-                assert.deepStrictEqual(snapshots[1],snapshots[0],'actual browser map mismatch '+version);
-                result.push({version,objects:snapshots[0].positions.length,counts:snapshots[0].counts,exact:true});
+                fs.writeFileSync(out+'/browser-'+version+'-snapshots.json',JSON.stringify(groups,null,2));
+                for(const [scenario,group] of Object.entries(groups)){
+                  const compare=(label,a,b)=>{
+                    const exact=isDeepStrictEqual(a,b);
+                    let maxCoordinateDelta=0,changedObjects=0;
+                    if(!exact&&a.positions.length===b.positions.length){
+                      for(let i=0;i<a.positions.length;i++){
+                        const p=a.positions[i],q=b.positions[i];
+                        if(!isDeepStrictEqual(p,q))changedObjects++;
+                        if(p.key===q.key&&p.position.length===q.position.length)for(let j=0;j<p.position.length;j++)maxCoordinateDelta=Math.max(maxCoordinateDelta,Math.abs(p.position[j]-q.position[j]));
+                      }
+                    }
+                    const row={version,scenario,label,objects:a.positions.length,counts:a.counts,exact,beforeHash:digest(a),afterHash:digest(b),changedObjects,maxCoordinateDelta};
+                    result.push(row);console.log('V55_LAYOUT_BROWSER_COMPARE '+JSON.stringify(row));
+                  };
+                  for(let i=0;i<3;i++){
+                    compare('cross-'+(i+1),group.before[i],group.after[i]);
+                    if(i)for(const variant of ['before','after'])compare(variant+'-self-'+(i+1),group[variant][0],group[variant][i]);
+                  }
+                }
               }
-              fs.writeFileSync('verification/v55-layout-pair-probe/browser-equivalence.json',JSON.stringify(result,null,2));
-              console.log('V55_LAYOUT_BROWSER_EXACT_OK '+JSON.stringify(result));
+              const strict=result.every(r=>r.exact);
+              fs.writeFileSync(out+'/browser-equivalence.json',JSON.stringify({strict,result},null,2));
+              console.log('V55_LAYOUT_BROWSER_RESULT '+JSON.stringify({strict,checks:result.length,failed:result.filter(r=>!r.exact)}));
+              assert.ok(strict,'actual browser map differs; no A/B or product promotion');
             }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exitCode=1;});
           JS
           node v55-layout-browser-probe.cjs
           node scripts/benchmark-v55-startup.cjs
+      - name: Enforce the original exact-equivalence gate after collecting evidence
+        run: |
+          node -e "const assert=require('node:assert/strict'); const n=require('./verification/v55-layout-pair-probe/exact-equality.json'); const b=require('./verification/v55-layout-pair-probe/browser-equivalence.json'); assert.ok(n.strict && b.strict, 'Exact layout gate failed; no promotion')"
       - name: Retain temporary patch, equality receipts and raw timings
         if: always()
         uses: actions/upload-artifact@v4
@@ -585,4 +669,3 @@ jobs:
           path: verification/v55-layout-pair-probe/
           retention-days: 7
           if-no-files-found: error
-
