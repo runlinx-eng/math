@@ -39,6 +39,14 @@ async function checkRelativeNavigation(browser){
    check(preview.hover.steps.some(([,step])=>step<-1)&&await page.locator('#cylinder-hover-inspector').isHidden()&&await page.locator('#focus-card').isHidden(),'hover uses full upstream route without a competing detail card');
    check(await page.locator('.space-label[data-relative-mode="hover"]:visible').evaluateAll(els=>els.every(e=>e.dataset.relativeRole==='current'?!e.querySelector('.relative-step-badge'):e.querySelector('span').textContent===e.querySelector('.relative-step-badge')?.textContent&&/^(−[1-9][0-9]*|\+1)$/.test(e.querySelector('span').textContent))),'hover shows one actual name and only numbers on other related labels');
    check(JSON.stringify(await page.evaluate(()=>({url:location.href,record:localStorage.getItem('math-explorer-v2'),camera:mathSpace.snapshot().position,target:mathSpace.snapshot().target,zoom:mathSpace.snapshot().cameraZoom})))===JSON.stringify(untouched),'hover leaves camera, URL and learner record untouched');
+   const checkStraight=async(label)=>{
+     await page.waitForFunction(()=>document.querySelector('.spatial-focus-links path[data-relation-from]'));
+     const paths=await page.locator('.spatial-focus-links path[data-relation-from],.spatial-focus-links path.cylinder-link-flow').evaluateAll(els=>els.map(e=>({d:e.getAttribute('d'),from:e.dataset.relationFrom,to:e.dataset.relationTo})));
+     check(paths.length>0&&paths.every(p=>/^M -?\\d+\\.\\d+ -?\\d+\\.\\d+ L -?\\d+\\.\\d+ -?\\d+\\.\\d+$/.test(p.d)),label+' renders only straight relation segments');
+     const actual=await page.evaluate(async()=>{const {edges}=await(await fetch('./data/atlas.json')).json();return edges.map(e=>e.prerequisiteId+'>'+e.topicId);});
+     check(paths.filter(p=>p.from).every(p=>actual.includes(decodeURIComponent(p.from)+'>'+decodeURIComponent(p.to))),label+' retains real source edges');
+   };
+   await checkStraight('V55 hover');
    await page.screenshot({path:path.join(out,'relative-hover.png')});
    await page.mouse.move(8,8);
    await page.waitForFunction(()=>!mathSpace.relativeNavigation().hover&&!document.querySelector('.space-label[data-relative-mode]:not([hidden])'));
@@ -47,6 +55,7 @@ async function checkRelativeNavigation(browser){
    await page.mouse.click(candidate.x,candidate.y);await page.mouse.move(8,8);
    await page.waitForFunction(k=>mathSpace.relativeNavigation()?.selection?.id===k.slice(5)&&document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'),candidate.key);
    const locked=await page.evaluate(()=>({selection:mathSpace.relativeNavigation().selection,edges:mathSpace.snapshot().focusFilterEdges,position:mathSpace.snapshot().position,target:mathSpace.snapshot().target,zoom:mathSpace.snapshot().cameraZoom}));
+   await checkStraight('V55 selection');
    const edgeKeys=edges=>edges.map(e=>e.from.replace(/^node:/,'')+'>'+e.to.replace(/^node:/,'')).sort();
    check(JSON.stringify(preview.hover.steps)===JSON.stringify(locked.selection.steps)&&JSON.stringify(edgeKeys(preview.edges))===JSON.stringify(edgeKeys(locked.edges)),'click keeps exactly the same source route as hover');
    check(JSON.stringify(locked.position)===JSON.stringify(untouched.camera)&&JSON.stringify(locked.target)===JSON.stringify(untouched.target)&&locked.zoom===untouched.zoom,'click replaces expression without moving the camera');
