@@ -26,9 +26,10 @@ function relatedOpacityAttribute(mesh){
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute float relatedNodeOpacity;\nvarying float vRelatedNodeOpacity;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRelatedNodeOpacity = relatedNodeOpacity;');
+    mesh.userData.relatedOpacityShaderCompiled=true;
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nvarying float vRelatedNodeOpacity;')
-      .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a *= vRelatedNodeOpacity;');
+      .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a *= vRelatedNodeOpacity;\nif (vRelatedNodeOpacity <= 0.001) discard;');
   };
   return {mesh,alpha,originalTransparent:mesh.material.transparent};
 }
@@ -86,6 +87,16 @@ export class SpatialScene {
     if(this.cylinderMap&&this.networkVersion===STAR_CUP_VERSION){
       const cv=this.cylinderVisuals;
       this.relatedOpacityPreview=[this.nodeMesh,cv.thinkingMesh,cv.glowMesh,cv.milestoneMesh].map(relatedOpacityAttribute);
+      this.relatedOpacityValue=.5;
+      const panel=document.createElement('div');
+      panel.id='related-opacity-experiment';
+      panel.style.cssText='position:fixed;top:100px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;gap:5px;align-items:center;padding:6px 9px;border:1px solid #536a86;border-radius:9px;background:#111a29;color:#dbe8fa;font:12px system-ui;white-space:nowrap';
+      panel.innerHTML='<span>关联节点试验</span>'+[1,.5,.25,0].map(n=>'<button type="button" data-alpha="'+n+'" style="padding:3px 7px;border-radius:5px;border:1px solid #61748c;background:#1b2940;color:#dbe8fa;cursor:pointer">'+Math.round(n*100)+'%</button>').join('')+'<span data-status>等待悬停或选中</span>';
+      const updateButtons=()=>{for(const button of panel.querySelectorAll('[data-alpha]')){const current=Number(button.dataset.alpha)===this.relatedOpacityValue;button.setAttribute('aria-pressed',String(current));button.style.background=current?'#4c6487':'#1b2940';}};
+      panel.addEventListener('click',event=>{const button=event.target.closest('[data-alpha]');if(!button)return;this.relatedOpacityValue=Number(button.dataset.alpha);updateButtons();this.dirty=true;});
+      updateButtons();
+      this.relatedOpacityStatus=panel.querySelector('[data-status]');
+      document.body.append(panel);
     }
     // Tier 3: a clear double-ring light. Tier 2: only a quiet thin ring.
     // Neither ring changes coordinates, name labels or pointer hit targets.
@@ -676,13 +687,15 @@ export class SpatialScene {
     const opacityPrimary=this.relatedOpacityPreview&&this.starCupOrdinaryFocus&&!taskWorkspace&&!entryPreview
       ?(this.cylinderLocked&&selected?.kind==='node'?selected:!selected&&hoverObject?.kind==='node'?hoverObject:null):null;
     const opacityRelated=opacityPrimary?(this.cylinderLocked?this.related:this.hoverRelatedKeys):null;
-    let hasTranslucentNodes=false;
+    let hasTranslucentNodes=false,opacityCount=0;
     const cameraDepth=this.camera.position.distanceTo(this.controls.target);
     const cap=this.relationshipMap?Math.min(1,7/(5*pixelsPerUnit)):1;
     for(let i=0;i<this.nodeList.length;i++){
       const o=this.nodeList[i],s=this.states?.[i]||{progress:'unseen',evidence:'none'},d=this.camera.position.distanceTo(V(o.position))/(this.global?this.camera.zoom:1),focus=emphasis(o);
       if(this.relatedOpacityPreview){
-         const alpha=opacityPrimary&&o.key!==opacityPrimary.key&&opacityRelated?.has(o.key) ? 0.5 : 1;
+         const related=!!(opacityPrimary&&o.key!==opacityPrimary.key&&opacityRelated?.has(o.key));
+         if(related)opacityCount++;
+         const alpha=related?this.relatedOpacityValue:1;
          if(alpha<1)hasTranslucentNodes=true;
          for(const layer of this.relatedOpacityPreview)layer.alpha.setX(i,alpha);
        }
@@ -770,6 +783,12 @@ export class SpatialScene {
     }
     for(const [id,core]of this.packMeshes){const o=this.space.packs.get(id);core.visible=this.network?!this.relationshipMap&&(this.global||this.networkView!=='relations')&&!!selected&&(selected.kind==='theme'?o.themeId===selected.id:o.id===selected.packId||o.id===selected.id):this.showAllNodes||!!selected&&(selected.kind==='theme'?o.themeId===selected.id:o.id===selected.packId||o.id===selected.id);core.material.color.set(o.color).lerp(paper,1-emphasis(o)*.9);}
     for(const field of this.fields){const o=field.userData.object;field.visible=!this.network&&(o.kind==='theme'||this.showAllNodes);field.material.opacity=(o.kind==='theme'?.035:.025)*emphasis(o);}
+    if(this.relatedOpacityStatus){
+      const state=opacityPrimary?(this.cylinderLocked?'选中':'悬停'):'未触发';
+      const compiled=this.relatedOpacityPreview.filter(layer=>layer.mesh.userData.relatedOpacityShaderCompiled).length;
+      const label=state+' · '+opacityCount+' 个关联节点 · '+Math.round(this.relatedOpacityValue*100)+'% · shader '+compiled+'/4';
+      if(this.relatedOpacityStatus.textContent!==label)this.relatedOpacityStatus.textContent=label;
+    }
     if(this.relatedOpacityPreview)for(const layer of this.relatedOpacityPreview){
       layer.alpha.needsUpdate=true;
       const transparent=layer.originalTransparent||hasTranslucentNodes;
