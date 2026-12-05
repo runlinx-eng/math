@@ -621,7 +621,7 @@ export class SpatialScene {
   basis(){const right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion);return {right,up,direction:this.camera.position.clone().sub(this.controls.target).normalize()};}
   refresh(stateFor,filter=this.filter){this.stateFor=stateFor;this.filter=filter;this.states=this.nodeList.map(o=>stateFor(o.id));this.completedNodes=new Set(this.nodeList.filter((o,i)=>this.states[i].tier===3).map(o=>o.id));
     const available=new Set(topicIds);
-    if(this.space.relativeNavigationPreview)this.relativeNavigator=buildRelativeNavigation(this.space.atlas,this.completedNodes,available,id=>this.space.cylinderById.get(id)?.y??0);
+    if(this.space.relativeNavigationPreview)this.relativeNavigator=buildRelativeNavigation(this.space.atlas,this.completedNodes,available,id=>(this.space.cylinderById.get(id)?.originalY??this.space.cylinderById.get(id)?.y)??0);
     for(const {object,el}of this.labels){
       if(object.kind==='node'){const tier=stateFor(object.id).tier||1,name=this.network?(this.space.knowledgeNames?.get(object.id)||object.title):(routeStep(object.id)?.title||object.title);el.dataset.progress='tier-'+tier;el.classList.remove('has-evidence');el.setAttribute('aria-label',`${name}${available.has(object.id)?'，'+(['未学习','学习中','核心完成'][tier-1]):''}`);}
       else {const ids=(object.kind==='pack'?object.nodeIds:this.nodeList.filter(n=>n.themeId===object.id&&(!this.cylinderMap||n.domainId!=='thinking')).map(n=>n.id)).filter(id=>available.has(id)),completed=ids.filter(id=>stateFor(id).tier===3).length;

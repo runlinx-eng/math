@@ -174,3 +174,23 @@ test('dense two-step equation separates its only hard prerequisite from rounding
  assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-5));
  assert.ok(relativeLabelPriority(-1)>relativeLabelPriority(-6));
 });
+
+test('V55 relative height preview changes only Y with bounded motion and preserves all real relations and clearance',()=>{
+ const base=buildCylinderSpace(atlas,grade,55),candidate=buildCylinderSpace(atlas,grade,55,{relativeHeight:true}),summary=candidate.cylinderLayout.diagnostics.relativeHeight;
+ const old=base.cylinderById,next=candidate.cylinderById;
+ assert.equal(summary.before.count,851);assert.ok(summary.after.rmsFromTarget<summary.before.rmsFromTarget);assert.ok(summary.after.p90<summary.before.p90);
+ assert.ok(summary.maxMove<=42+1e-7&&summary.moved>0);assert.ok(summary.minClearance>=-1e-7);
+ assert.equal(candidate.cylinderOffset,base.cylinderOffset);assert.deepEqual(candidate.cylinderOriginPosition,base.cylinderOriginPosition);
+ assert.deepEqual(candidate.cylinderLayout.sectors,base.cylinderLayout.sectors);assert.deepEqual(candidate.cylinderLayout.spines,base.cylinderLayout.spines);assert.deepEqual(candidate.cylinderLayout.bridges,base.cylinderLayout.bridges);
+ assert.deepEqual(candidate.cylinderMilestoneIds,base.cylinderMilestoneIds);
+ for(const [id,p] of old){const q=next.get(id);assert.equal(q.originalY,p.y);assert.equal(q.position[0],p.position[0]);assert.equal(q.position[2],p.position[2]);assert.equal(q.anchorStage,p.anchorStage);assert.equal(q.nodeRadius,p.nodeRadius);}
+ for(const e of atlas.edges)assert.ok(next.get(e.topicId).y-next.get(e.prerequisiteId).y>=(e.strength==='hard'?14:9)*.96-1e-7);
+ for(const o of base.objects){const q=candidate.byKey.get(o.key);assert.equal(q.position[0],o.position[0]);assert.equal(q.position[2],o.position[2]);}
+ const ns=[...next.values()];for(let i=0;i<ns.length;i++)for(let j=i+1;j<ns.length;j++){
+   const a=ns[i],b=ns[j];assert.ok(Math.hypot(...a.position.map((v,k)=>v-b.position[k]))>=a.nodeRadius+b.nodeRadius+8.5-1e-7);
+ }
+ const all=new Set(atlas.nodes.map(n=>n.id)),nav1=buildRelativeNavigation(atlas,new Set(),all,id=>old.get(id).y),nav2=buildRelativeNavigation(atlas,new Set(),all,id=>next.get(id).originalY??next.get(id).y);
+ assert.deepEqual(nav1.entries,nav2.entries);for(const id of all)assert.deepEqual(nav1.selection(id),nav2.selection(id));
+ const repeat=buildCylinderSpace(atlas,grade,55,{relativeHeight:true});assert.deepEqual(repeat.relationshipPositions,candidate.relationshipPositions);
+ assert.deepEqual(buildCylinderSpace(atlas,grade,54,{relativeHeight:true}).relationshipPositions,buildCylinderSpace(atlas,grade,54).relationshipPositions);
+});

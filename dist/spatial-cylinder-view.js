@@ -1,12 +1,12 @@
 // The star cup and the legacy cylinder share the real relationship workspace.
 import {buildRelationshipSpace} from './spatial-relationship.js';
-import {buildCylinderLayout,cylinderDomainRadiusBounds} from './spatial-cylinder.js';
+import {buildCylinderLayout,cylinderDomainRadiusBounds,relativeHeightLayout} from './spatial-cylinder.js';
 import {STAR_CUP_VERSION} from './spatial-model.js';
 export {CYLINDER_VIEW_KEY} from './spatial-model.js';
 export const CYLINDER_VERSION=54;
 const PALETTE={numbers:'#4e8cff',space:'#5ecbff',measure:'#f26d85',patterns:'#a78bfa',data:'#f5c451'};
-export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION){
- const space=buildRelationshipSpace(atlas),layout=buildCylinderLayout(atlas,grade,version);
+export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION,{relativeHeight=false}={}){
+ const space=buildRelationshipSpace(atlas),original=buildCylinderLayout(atlas,grade,version),layout=version===STAR_CUP_VERSION&&relativeHeight?relativeHeightLayout(original,atlas):original;
  const starCup=version===STAR_CUP_VERSION,minY=Math.min(...layout.nodes.map(n=>n.y)),maxY=Math.max(...layout.nodes.map(n=>n.y));
  const offset=(maxY+(starCup?minY:0))/2;
  space.cylinderLayout=layout;space.cylinderOffset=offset;
@@ -25,10 +25,11 @@ export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION){
  // actual height rather than by synthetic names or graph rearrangement.
  space.cylinderMilestoneIds=new Set();
  for(const s of layout.spines.filter(s=>s.index===0)){
-   const ids=s.nodeIds,base=space.cylinderById.get(ids[0]).y,tip=space.cylinderById.get(ids.at(-1)).y;
+   const ids=s.nodeIds,base=original.nodes.find(n=>n.id===ids[0]).y,tip=original.nodes.find(n=>n.id===ids.at(-1)).y;
    for(const part of [.32,.82]){
      const target=base+(tip-base)*part;
-     const id=ids.reduce((best,id)=>Math.abs(space.cylinderById.get(id).y-target)<Math.abs(space.cylinderById.get(best).y-target)?id:best,ids[0]);
+     const oldY=id=>{const p=space.cylinderById.get(id);return p.originalY??p.y;};
+     const id=ids.reduce((best,id)=>Math.abs(oldY(id)-target)<Math.abs(oldY(best)-target)?id:best,ids[0]);
      space.cylinderMilestoneIds.add(id);
    }
  }
@@ -45,7 +46,8 @@ export function buildCylinderSpace(atlas,grade,version=CYLINDER_VERSION){
    // Decorative sector name, not a source node.
    const ys=children.map(n=>n.y).sort((a,b)=>a-b);
    const y=starCup?ys.at(-1)+26:Math.min(2*offset-18,ys[Math.floor((ys.length-1)*.90)]+26);
-   const r=starCup?cylinderDomainRadiusBounds(y,version)[1]*layout.diagnostics.radialScale*.92:Math.max(...children.map(n=>n.r))*.94;
+   const originalTop=Math.max(...children.map(n=>n.originalY??n.y))+26;
+   const r=starCup?cylinderDomainRadiusBounds(originalTop,version)[1]*layout.diagnostics.radialScale*.92:Math.max(...children.map(n=>n.r))*.94;
    t.position=[Math.cos(sector.center)*r,y-offset,Math.sin(sector.center)*r];t.color=PALETTE[t.id];
  }
  space.relationshipPositions=new Map(space.objects.map(o=>[o.key,[...o.position]]));

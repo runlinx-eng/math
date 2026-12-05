@@ -103,9 +103,24 @@ async function checkRelativeNavigation(browser){
   }
   check(await page.locator('#focus-card [data-relation-id="mt_yTWxkzzoOZ"] [data-action="relative-locate"]').count()===1,'dense view retains the exact direct prerequisite as an actionable card fallback');
   await page.screenshot({path:path.join(out,'relative-two-step-equation.png')});
-  url.searchParams.delete('relative');url.hash='#atlas';await page.goto(url.href);
+  const denseBaseline=await page.evaluate(()=>({selection:mathSpace.relativeNavigation().selection,positions:mathSpace.snapshot().positions,entries:mathSpace.relativeNavigation().entries}));
+  url.searchParams.set('height','1');await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeHeight?.()&&mathSpace.relativeNavigation()?.selection?.id==='mt_anAe11HAEH'&&document.querySelector('.space-label[data-relative-mode="selected"][data-relative-role="current"]:not([hidden])'));
+  const height=await page.evaluate(()=>({summary:mathSpace.relativeHeight(),selection:mathSpace.relativeNavigation().selection,positions:mathSpace.snapshot().positions,entries:mathSpace.relativeNavigation().entries}));
+  const originalByKey=new Map(denseBaseline.positions.map(o=>[o.key,o.position]));
+  check(height.positions.filter(o=>o.key.startsWith('node:')).length===587&&height.positions.every(o=>o.position[0]===originalByKey.get(o.key)[0]&&o.position[2]===originalByKey.get(o.key)[2])&&height.positions.some(o=>o.key.startsWith('node:')&&Math.abs(o.position[1]-originalByKey.get(o.key)[1])>1e-6),'height preview moves only vertical coordinates of the actual same source map');
+  check(height.summary.after.count===851&&height.summary.after.rmsFromTarget<height.summary.before.rmsFromTarget&&height.summary.minClearance>=-1e-7&&height.summary.maxMove<=42+1e-7,'height preview preserves valid geometry and improves direct hard gap objective');
+  check(JSON.stringify(height.selection)===JSON.stringify(denseBaseline.selection)&&JSON.stringify(height.entries)===JSON.stringify(denseBaseline.entries),'height preview retains exact phase-one navigation and recommendation');
+  check(await page.locator('#focus-card [data-relation-kind="before"] b').textContent()==='需要先学'&&await page.locator('#focus-card [data-action="open"]').count()===1,'height preview keeps accepted information card and learning entry');
+  await page.screenshot({path:path.join(out,'relative-height-two-step-equation.png')});
+  await page.locator('#focus-card [data-action="deselect"]').click();await page.waitForFunction(()=>mathSpace.snapshot().selected===null);
+  await page.screenshot({path:path.join(out,'relative-height-panorama.png')});
+  url.searchParams.delete('height');url.hash='#atlas';await page.goto(url.href);
+  await page.waitForFunction(()=>window.mathSpace?.relativeNavigation()?.entries.length>0&&document.querySelector('#space-app.ready'));
+  check(await page.evaluate(()=>mathSpace.relativeHeight()===null&&JSON.stringify(mathSpace.snapshot().positions))===positions,'removing height restores the original phase-one coordinates');
+  url.searchParams.set('height','1');url.searchParams.delete('relative');url.hash='#atlas';await page.goto(url.href);
   await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
-  check(await page.evaluate(()=>mathSpace.relativeNavigation())===null,'normal V55 remains the comparison view');
+  check(await page.evaluate(()=>mathSpace.relativeNavigation()===null&&mathSpace.relativeHeight()===null),'normal V55 remains the comparison view even with height parameter alone');
  }finally{await context.close();}
 }
 

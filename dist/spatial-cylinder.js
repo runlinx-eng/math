@@ -350,3 +350,81 @@ export function buildCylinderLayout(atlas, grade, version = 54) {
     diagnostics:{nodeCount:ids.length,edgeCount:edges.length,roots,maxDepth:Math.max(...depth.values()),adjacentCrossEdges:adjacentScore(themeOrder),
       unanchoredIds:unanchored,unresolvedId:grade.specialRisks?.unresolvedNode?.id??null,rounds,radialScale,...spacing}};
 }
+
+// V55 phase two, opt-in only: keep the actual cup footprint and source graph.
+// Optimize hard-edge vertical gaps, not global layer numbers or difficulty.
+// The original feasible layout is a fixed reference and the experiment never
+// changes X/Z, source topology, curriculum mappings, or learning evidence.
+export function relativeHeightLayout(layout,atlas){
+  if(layout.version!==55)throw Error('relative height requires V55');
+  const target=24,anchorWeight=1,maxShift=42,eps=1e-7;
+  const ns=layout.nodes,n=ns.length,ids=new Map(ns.map((p,i)=>[p.id,i]));
+  const original=ns.map(p=>p.y),y=original.slice(),bottom=Math.min(...y),top=Math.max(...y),scale=layout.diagnostics.radialScale;
+  const [inner,outer]=cylinderDomainRadiusBounds(0,55),[inner1,outer1]=cylinderDomainRadiusBounds(1,55);
+  // Preserve original radial envelope and total height. The two extremes are
+  // fixed, so the world-centering offset stays identical to phase one.
+  const lo=ns.map((p,i)=>Math.max(bottom,original[i]-maxShift,p.thinking?bottom:(p.r/scale-outer)/(outer1-outer)-eps));
+  const hi=ns.map((p,i)=>Math.min(top,original[i]+maxShift,p.thinking?top:(p.r/scale-inner)/(inner1-inner)+eps));
+  for(let i=0;i<n;i++)if(original[i]===bottom||original[i]===top)lo[i]=hi[i]=original[i];
+  const incoming=ns.map(()=>[]),outgoing=ns.map(()=>[]),hard=ns.map(()=>[]);
+  function constrain(a,b,min){
+    // Keep the already-validated source position feasible to floating precision.
+    if(original[b]-original[a]<min-eps)throw Error('invalid baseline clearance');
+    min=Math.min(min,original[b]-original[a]);
+    incoming[b].push([a,min]);outgoing[a].push([b,min]);
+  }
+  const geometry=compositions[55];
+  for(const e of atlas.edges){
+    const a=ids.get(e.prerequisiteId),b=ids.get(e.topicId),required=(e.strength==='hard'?geometry.hardGap:geometry.softGap)*geometry.constraintScale;
+    constrain(a,b,required);
+    if(e.strength==='hard'){hard[a].push([b,-target]);hard[b].push([a,target]);}
+  }
+  // Near pairs with overlapping horizontal exclusion radii must keep their
+  // original vertical ordering and enough separation for their true radii.
+  // These are geometry constraints, not extra knowledge relations.
+  let clearancePairs=0;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    const a=ns[i],b=ns[j],required=a.nodeRadius+b.nodeRadius+geometry.clearance;
+    const horizontal=Math.hypot(a.position[0]-b.position[0],a.position[2]-b.position[2]);
+    if(horizontal>=required)continue;
+    const dy=Math.sqrt(Math.max(0,required*required-horizontal*horizontal));
+    if(original[i]<=original[j])constrain(i,j,dy);else constrain(j,i,dy);
+    clearancePairs++;
+  }
+  // Bounded deterministic coordinate descent from the original feasible
+  // positions. Every update respects all currently incident constraints.
+  let sweeps=0;
+  for(;sweeps<160;sweeps++){
+    let move=0;
+    for(let k=0;k<n;k++){
+      const i=sweeps%2?n-1-k:k;
+      let lower=lo[i],upper=hi[i];
+      for(const [j,g] of incoming[i])lower=Math.max(lower,y[j]+g);
+      for(const [j,g] of outgoing[i])upper=Math.min(upper,y[j]-g);
+      if(lower>upper+eps)throw Error('relative height infeasible interval');
+      const goal=(anchorWeight*original[i]+hard[i].reduce((sum,[j,delta])=>sum+y[j]+delta,0))/(anchorWeight+hard[i].length);
+      const next=Math.max(lower,Math.min(upper,goal));
+      move=Math.max(move,Math.abs(next-y[i]));y[i]=next;
+    }
+    if(move<1e-6)break;
+  }
+  let minCenterDistance=Infinity,minClearance=Infinity;
+  for(let i=0;i<n;i++){
+    if(!Number.isFinite(y[i])||y[i]<lo[i]-eps||y[i]>hi[i]+eps)throw Error('relative height bounds');
+    for(const [j,g] of incoming[i])if(y[i]-y[j]<g-eps)throw Error('relative height ordering');
+    for(let j=i+1;j<n;j++){
+      const a=ns[i],b=ns[j],d=Math.hypot(a.position[0]-b.position[0],a.position[2]-b.position[2],y[i]-y[j]);
+      minCenterDistance=Math.min(minCenterDistance,d);minClearance=Math.min(minClearance,d-a.nodeRadius-b.nodeRadius-geometry.clearance);
+    }
+  }
+  if(minClearance<-eps)throw Error('relative height collision');
+  const sourceHard=atlas.edges.filter(e=>e.strength==='hard');
+  const summarize=values=>{
+    const sorted=sourceHard.map(e=>values[ids.get(e.topicId)]-values[ids.get(e.prerequisiteId)]).sort((a,b)=>a-b);
+    return {count:sorted.length,min:sorted[0],median:sorted[Math.floor(sorted.length/2)],p90:sorted[Math.floor(sorted.length*.9)],max:sorted.at(-1),rmsFromTarget:Math.sqrt(sorted.reduce((s,v)=>s+(v-target)**2,0)/sorted.length)};
+  };
+  const before=summarize(original),after=summarize(y),moves=y.map((v,i)=>Math.abs(v-original[i]));
+  const relativeHeight={target,maxShift,anchorWeight,sweeps,clearancePairs,before,after,moved:moves.filter(v=>v>eps).length,maxMove:Math.max(...moves),meanMove:moves.reduce((s,v)=>s+v,0)/n,minClearance};
+  if(after.rmsFromTarget>before.rmsFromTarget+eps||!relativeHeight.moved)throw Error('relative height failed to improve the target');
+  return {...layout,nodes:ns.map((p,i)=>({...p,originalY:p.y,y:y[i],position:[p.position[0],y[i],p.position[2]]})),diagnostics:{...layout.diagnostics,minCenterDistance,minClearance,collisions:0,relativeHeight}};
+}
