@@ -1647,7 +1647,8 @@ async function boot(){try {
     const [{buildCylinderSpace},grade]=await Promise.all([import('./spatial-cylinder-view.js'),ensureGradePanoramaData()]);
     activeMapViewKey=starCup?STAR_CUP_VIEW_KEY:CYLINDER_VIEW_KEY;
     space=buildCylinderSpace(atlas,grade,chosenNetworkVersion);
-    if(starCup&&canonical.searchParams.get('relative')==='1'){
+    // Accepted phase-one navigation is the ordinary V55 default. Old preview URLs remain valid.
+    if(starCup){
       space.relativeNavigationPreview=true;document.body.dataset.relativeNavigationPreview='true';
     }
     document.body.setAttribute('data-cylinder-map','');
