@@ -194,5 +194,18 @@ class ManagedInstallTests(unittest.TestCase):
             self.assertEqual(i.read(), (None, None))
 
 
+
+    def test_managed_loopback_does_not_require_reverse_dns(self):
+        # The real server module is loaded in the child process. If its
+        # managed bind accidentally falls back to HTTPServer.server_bind,
+        # this injected resolver failure must prevent activation.
+        blocked_dns = b"\nimport socket\n\ndef forbidden_dns(*args, **kwargs):\n    raise RuntimeError('unexpected reverse DNS lookup')\n\nsocket.getfqdn = forbidden_dns\nsocket.gethostbyaddr = forbidden_dns\n"
+        with self.install as i, Supervisor(i, free_port()) as s:
+            version = self.stage(i, OLD, b"no-dns", server=SERVER + blocked_dns)
+            s.activate(version)
+            self.assertEqual(s.running, version)
+            self.assertEqual(self.fetch(s, "marker.txt"), b"no-dns")
+
+
 if __name__ == "__main__":
     unittest.main()

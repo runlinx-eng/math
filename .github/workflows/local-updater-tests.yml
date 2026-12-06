@@ -33,7 +33,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Diagnose real loopback and unchanged server startup
+        run: python scripts/updater_diagnostics.py
       - run: python -m unittest discover -s tests -p 'test_updater*.py' -v
+        env:
+          MATH_UPDATER_DIAGNOSTIC: '1'
       - name: Build and stage actual checkout candidate (not published)
         if: runner.os == 'Linux'
         shell: bash

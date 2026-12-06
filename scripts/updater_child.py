@@ -1,7 +1,9 @@
 """Stable child runner with private ownership proof and parent EOF watchdog."""
+import faulthandler
 import importlib.util
 import os
 import socket
+import socketserver
 import sys
 import threading
 
@@ -13,10 +15,47 @@ def watch_parent():
         os._exit(0)
 
 
+def configure_listener(cls):
+    """The managed listener binds a numeric IPv4 loopback address only.
+
+    HTTPServer.server_bind also calls socket.getfqdn after TCP bind.
+    No DNS lookup is needed for this application. Preserve TCPServer's
+    binding semantics and the HTTPServer attributes without that lookup.
+    """
+    if os.name == "nt":
+        # Windows SO_REUSEADDR can permit overlapping listeners.
+        cls.allow_reuse_address = False
+        cls.allow_reuse_port = False
+
+    def managed_bind(instance):
+        if instance.server_address[0] != "127.0.0.1":
+            raise ValueError("managed server must bind numeric loopback")
+        print("managed child TCP bind begin", flush=True)
+        if os.name == "nt":
+            instance.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        socketserver.TCPServer.server_bind(instance)
+        instance.server_name = "127.0.0.1"
+        instance.server_port = instance.server_address[1]
+        print("managed child TCP bind complete (no reverse DNS)", flush=True)
+
+    original_activate = cls.server_activate
+    def managed_activate(instance):
+        print("managed child listen begin", flush=True)
+        original_activate(instance)
+        print("managed child listen complete", flush=True)
+
+    cls.server_bind = managed_bind
+    cls.server_activate = managed_activate
+
+
 def main():
     if len(sys.argv) != 4:
         raise SystemExit("managed child requires server path, port and private probe")
     server, port, probe = sys.argv[1:]
+    faulthandler.enable()
+    diagnostic = os.environ.get("MATH_UPDATER_DIAGNOSTIC") == "1"
+    if diagnostic:
+        faulthandler.dump_traceback_later(3, repeat=True)
     threading.Thread(target=watch_parent, daemon=True).start()
     print("managed child loading server", flush=True)
     spec = importlib.util.spec_from_file_location("_managed_math_server", server)
@@ -31,20 +70,11 @@ def main():
         if (handler.path == "/health"
                 and handler.headers.get("X-Math-Managed-Probe") == probe):
             handler.send_header("X-Math-Managed-Child", probe)
+            if diagnostic:
+                faulthandler.cancel_dump_traceback_later()
         original_headers(handler)
     module.Handler.end_headers = owned_headers
-
-    if os.name == "nt":
-        # Windows SO_REUSEADDR can allow two processes to bind the same port.
-        # Never adopt or replace an unrelated listener.
-        cls = module.LocalMathServer
-        cls.allow_reuse_address = False
-        cls.allow_reuse_port = False
-        original_bind = cls.server_bind
-        def exclusive_bind(instance):
-            instance.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            original_bind(instance)
-        cls.server_bind = exclusive_bind
+    configure_listener(module.LocalMathServer)
     sys.argv = [server, "--port", port]
     print("managed child entering server.main", flush=True)
     module.main()

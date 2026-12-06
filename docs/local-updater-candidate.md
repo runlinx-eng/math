@@ -35,3 +35,8 @@
 - e27f52d 的 Required 成功，Linux 25/25；Windows 5 项在尚未启动子进程的端口预探测 connect(timeout=0.3) 超时；macOS 5 项在子进程健康探测超时，原日志不足以确定根因。不能把这两平台算作通过。
 - 移除启动前的 connect 推断，让实际子进程绑定端口；Windows 托管子进程使用 SO_EXCLUSIVEADDRUSE，拒绝与已有 listener 共用端口。父控制器用直接数字 loopback HTTP，校验随机私有探测标记、原 app/version/root 与自身子进程状态；不能接受别的服务的普通 health。新增普通 health 不泄露探测标记及故障启动日志回归。
 - 捕获子进程无缓冲日志及最后连接异常，失败收尾后保留有限尾部诊断；原有9项隔离回退用例保留，不延长测试期限或跳过真实服务器验收。macOS 原因仍待新 CI 证据；Windows 独占端口的重启兼容亦须实测。
+
+## 第三阶段第二轮跨平台定位与修复（待重验）
+- 15b63e1 的 Required 47614164233 成功，但 updater 47614164225 Linux 通过、macOS 和 Windows 各6项失败。两平台子进程日志均到达 server.main；Mac 仍 timeout，Windows 子进程退出码 3221225477（0xC0000005）。前一轮没有解决问题，不算通过。
+- Python HTTPServer.server_bind 会在 TCP bind 后调用 socket.getfqdn(host)，可能触发 socket.gethostbyaddr；本机固定 IPv4 loopback 并不需要此解析。托管路径改用 TCPServer.server_bind 并显式填写 HTTP server_name/server_port，保留 Windows 独占端口与私有探测标记验证。正常 server.py / 学习界面不改。故障原因仍须以新实机 CI 对照确认，不能把该疑点当成已证实的根因。
+- 新增实际 server 模块的禁止 reverse DNS 注入用例；继续保留所有27项测试。加入独立 updater_diagnostics.py 在各平台分别运行真实数值 TCP 子进程与未修改 server.py 的 getfqdn 前后诊断；为托管子进程补 bind/listen 阶段、原生异常 faulthandler 与启动期间线程栈。诊断不替换原门禁，不忽略原失败、不开启发布。
