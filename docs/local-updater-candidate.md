@@ -46,3 +46,11 @@
 - Windows 日志显示数字 TCP bind/listen 成功；原版 server.py 对照和托管子进程均在第74行打印中文启动信息时产生 cp1252 UnicodeEncodeError，托管退出还触发 _enter_buffered_busy（stdin BufferedReader 锁与 daemon watchdog），进程退出码 0xC0000005。数字 TCP echo 首次对照也未完整成功，不能据此宣称 Windows 网络已验证。
 - 托管子进程以 -X utf8 启动，显式把重定向 stdout/stderr 设为 UTF-8；watchdog 使用 os.read，不获取 BufferedReader 锁；专用子进程正常返回/异常路径记录诊断与明确退出码，再使用 os._exit 退出，避免和阻塞 watchdog 一起进入解释器 finalization。原版 server.py、学习数据与启动入口不改。
 - 新增实际中文启动日志、异常中文日志/退出码检查，保留全部28项现行用例（新增后30项）与 EOF 退出、独占端口、切换回退等断言。诊断数字 echo 处理 TCP 分段和提前断连，并增加 Windows 原版 server.py + UTF-8 对照，不改变诊断非门禁性质。不扩大既有启动测试时限。新 HEAD 尚未验证，Windows 同端口重绑及剩余连接行为待实证；不合并、不推进 UI、不发布。
+
+## 第四阶段：本机更新入口（候选，待验）
+- 92a15cc 的 Mac/Windows/Linux 30项测试（47615094541）及 Required（47615094516）均成功。启动和回退模块据此继续开发。
+- 新增独立托管控制器 updater_control.py 与极简维护页面 updater_ui.py。选择独立 loopback 端口承载页面和接口，学习应用仍在原 127.0.0.1:43827；这样更新期间页面仍能显示状态，不修改学习地图、SW、用户存储或原 Git 开发入口。维护页提供打开数学探索、当前/最新/上一版本、检查更新、立即更新、回退和明确结果；启动不联网。所有动作均需显式点击，更新/回退要求用户先保存、导出备份并关闭学习页面，不承诺自动保存未提交现场。
+- 严格 Host/Origin、随机每进程令牌、JSON POST、固定动作和目标版本、串行执行、无 CORS、CSP/防嵌入；网络错误和拒绝不会执行任意命令。只在独立托管模式有入口，不在 VPS 静态页面添加按钮。旧代码与学习浏览器 origin 保持不变。
+- 首装是候选工程命令，仅从可信本地包与可信完整 commit SHA 初始化空专用目录；复制稳定控制器及双击启动脚本到安装目录，运行实际版本并打开维护页。不会迁移或覆盖已有 Git 工作区。现有正常启动方式仍可用。维护页本身是托管版本的入口，不在学习地图上增加控件。旧服务占用43827时仍需用户明确退出旧服务。
+- 候选安装示例（仅在独立验收环境，未正式上线）：在已确认可信且含控制器代码的 checkout 根目录执行 python3 scripts/build_local_update.py --commit "$(git rev-parse HEAD)" --output /tmp/math-candidate-516，随后 python3 scripts/updater_control.py init --root "$HOME/math-install-candidate-516" --package-dir /tmp/math-candidate-516 --commit "$(git rev-parse HEAD)"。双击新目录中的启动数学探索.command 或 Start Math Explorer.cmd；默认保持原学习 origin，隔离测试时用 controller/updater_control.py run --port <独立端口> --open 与独立浏览器 profile。Python 3.11+。不得拿任意下载包作为可信首装。
+- 新增4组实际 HTTP 控制器测试：独立初始化、请求安全/拒绝、真实同端口旧新切换与回退、下载/启动失败保护，远端用合成 GitHub 响应，未做真实 Release 下载。现有30项均保留。实际浏览器学习数据、SW release 混用防护及正式发行包发布/真实性仍是生产门槛；不启动自动发布，不合并 Draft，不声称当前已有正式用户入口。
