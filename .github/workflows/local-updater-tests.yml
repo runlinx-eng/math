@@ -9,6 +9,7 @@ on:
       - 'tests/updater_browser_fixture.py'
       - 'tests/local-updater-browser.cjs'
       - '.github/workflows/local-updater-tests.yml'
+      - '.github/workflows/publish-local-update.yml'
   push:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - 'tests/updater_browser_fixture.py'
       - 'tests/local-updater-browser.cjs'
       - '.github/workflows/local-updater-tests.yml'
+      - '.github/workflows/publish-local-update.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +48,14 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: python scripts/build_local_update.py --commit "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/math-local-update-candidate"
+
+      - name: Retain verified candidate package for independent acceptance
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-update-candidate-package
+          path: ${{ runner.temp }}/math-local-update-candidate/
+          if-no-files-found: error
 
   browser:
     runs-on: ubuntu-24.04

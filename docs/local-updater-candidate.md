@@ -65,3 +65,10 @@
 - 348a4ba 的独立 updater run 47619887555 全部成功：三平台35项；Linux真实 Chromium 7个验收点（学习记录及备份升级前后同SHA、离线、回退均通过）。但 Required run 47619887558 的 targeted job 145988450417 在已完成正常升级及离线后，回退重开页面等待 /#space 超时；Required失败，不可发布。尚无法确认该次具体根因。
 - 托管交接页改为 /health?open=1&version=<SHA>，利用现有 worker 对 /health 路径的明确网络直通合同，避免缓存交接文档。版本化 /sw.js?release=... 请求仅允许当前槽位的离线版本名，拒绝旧 worker 自动更新 URL 获取当前槽位的不同版本脚本（409），正确版本直接返回无缓存脚本。普通 /health、学习地址和普通 Git 启动不变。
 - 在原90秒交接期限内处理旧 worker 自动更新与明确注册竞争；始终要求正确 worker URL、激活/控制状态和完整缓存，不清空学习数据/缓存、不减少断言。新增1项实际服务端交接及过期 worker URL拒绝测试，总36组；浏览器增加三次过期 worker 请求拒绝检查，实际地图 ready 断言及失败时 URL、worker state、缓存和页面文字诊断。独立与 Required 两条浏览器路径都保留。新 HEAD 尚未通过，不将上述风险修复冒充已定位原超时根因。
+
+## 第六阶段：正式发行包准备（待验）
+- d907866 的 Required 47620390745（含独立 targeted Chromium）和 updater 47620391152（三平台36项、独立真实 Chromium）均成功。此前回退超时未在这两次重验复现；不是对所有环境零故障的承诺。
+- 新增仅 main 人工确认触发的 Publish Math Explorer local update workflow。选择当前准确 SHA，要求同一 SHA 的正式 push Required 以及 local updater 的最近一次 main push 或手动检查全部成功（三平台和真实 Chromium）；构建并暂存验证精确 Git tree 包，创建唯一轻量 tag 与 draft Release，交叉核对两个上传资产的 GitHub digest/size 后重新核对 main 与检查，再公开。已有 tag 不移动、不覆盖资产、不自动删除失败草稿；失败需维护者核对。发布后以匿名客户端使用真实 HTTPS 查询、下载、校验并暂存同一 SHA，失败记录为失败而不是静默宣布发布成功。若发布时 main 已变化，客户端继续拒绝过期候选。只发布本机更新，VPS 和普通 Git 开发入口不变。
+- 采用固定公开仓库 GitHub HTTPS、仓库发布权限、准确 commit/tag/CI 与 GitHub asset SHA-256 作为 v1 信任边界；不宣称独立密码学签名，也不能抵御仓库权限被完全攻陷。客户端不存储或发送 token。发行流程令牌只供仓库维护 workflow 使用。
+- CI Linux 构建后保留未公开的候选包 artifact（仅验收用途；PR merge checkout SHA 不等于已授权 main 正式发行）。新增3项发布门禁/摘要/失败不写入测试，总39项，原36项和真实浏览器检查不减。该工作流尚未实际 dispatch，不能宣称真实发行成功。
+- 用户 Mac 实机验收应在独立 worktree/安装目录/浏览器 profile/端口上先确认维护页面和打开学习，不覆盖已有安装。参照 README；只有后续 main 正式包存在后才能实际测试从 GitHub 更新。当前 Draft 未合并，当前 GitHub 无 Releases。
