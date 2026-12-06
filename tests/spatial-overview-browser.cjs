@@ -195,7 +195,7 @@ async function checkCameraMotionBudget(browser){
   });
   const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
   const maxDragUpdates=Math.ceil(dragDuration/80)+2,maxInertiaUpdates=Math.ceil(inertiaDuration/80)+2;
-  console.log('CAMERA_MOTION_METRICS '+JSON.stringify({dragDuration,inertiaDuration,metrics,maxDragUpdates,maxInertiaUpdates}));
+  console.log('CAMERA_MOTION_METRICS '+JSON.stringify({dragDuration,inertiaDuration,before,released,inertiaSample,after:await page.evaluate(()=>mathSpace.motion()),metrics,maxDragUpdates,maxInertiaUpdates}));
   check(distance(before,released)>.1,'real pointer drag rotates the V55 camera');
   check(distance(released,inertiaSample)>.001,'camera continues moving after release, exercising OrbitControls inertia');
   check(metrics.labels.drag>0&&metrics.labels.drag<=maxDragUpdates,'label layout is refreshed at a bounded rate during manual rotation');
