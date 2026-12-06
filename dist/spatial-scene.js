@@ -37,7 +37,7 @@ function regionGeometry(theme,space){
 }
 export class SpatialScene {
   constructor(host,space,callbacks={}) {
-    this.host=host;this.space=space;this.network=space.layout==='network';this.networkVersion=space.networkVersion||48;this.defaultNetworkVersion=space.defaultNetworkVersion||GLOBAL_VERSION;this.networkView=this.network?(space.networkView||'map'):null;this.callbacks=callbacks;this.selected=null;this.hovered=null;this.previewKey=null;this.hoverThemeId=null;this.hoverMapKey=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.traceMode='direct';this.traceResult=null;this.edgeDisplay='outline';this.filter='all';this.gradeStageId='all';this.gradeStageIds=new Set();this.dirty=true;this.labels=[];this.relations=[];this.relationMode='off';this.taskWorkspaceActive=false;this.activeTargetKey=null;this.showAllNodes=this.network;this.explorationTrail=[];
+    this.host=host;this.space=space;this.network=space.layout==='network';this.networkVersion=space.networkVersion||48;this.defaultNetworkVersion=space.defaultNetworkVersion||GLOBAL_VERSION;this.networkView=this.network?(space.networkView||'map'):null;this.callbacks=callbacks;this.selected=null;this.hovered=null;this.previewKey=null;this.hoverThemeId=null;this.hoverMapKey=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.traceMode='direct';this.traceResult=null;this.edgeDisplay='outline';this.filter='all';this.gradeStageId='all';this.gradeStageIds=new Set();this.dirty=true;this.cameraWasMoving=false;this.labels=[];this.relations=[];this.relationMode='off';this.taskWorkspaceActive=false;this.activeTargetKey=null;this.showAllNodes=this.network;this.explorationTrail=[];
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));this.renderer.setClearColor(this.cylinderMap?0x07090f:0xf5f4ef,this.cylinderMap?0:1);
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -1108,7 +1108,7 @@ export class SpatialScene {
       if(time>=t.start+t.duration){this.viewTransition=null;this.rebuildRelations();this.dirty=true;}
     }
     if(this.cylinderMap)this.controls.autoRotate=this.cylinderOptions.orbit&&!this.down&&!this.tween&&!this.selected&&!this.cylinderThemeFilter&&!this.hoverThemeId&&!this.hoverMapKey&&!this.cylinderEntryPreview&&this.gradeStageId==='all'&&!this.taskWorkspaceActive&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const changed=this.controls.update(),bezelChanged=this.cylinderVisuals?.updateAstrolabe(this,time,this.dirty||changed||moving);if(!this.dirty&&!changed&&!moving){const flowDue=this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50;if(flowDue){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);}if(flowDue||bezelChanged)this.renderer.render(this.scene,this.camera);return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
+    const changed=this.controls.update(),bezelChanged=this.cylinderVisuals?.updateAstrolabe(this,time,this.dirty||changed||moving);const cameraMoving=!!changed||moving;if(this.cameraWasMoving&&!cameraMoving)this.callbacks.onSettled?.();this.cameraWasMoving=cameraMoving;if(!this.dirty&&!changed&&!moving){const flowDue=this.cylinderMap&&this.cylinderVisuals.flow.visible&&time-(this.lastCylinderFlow||0)>50;if(flowDue){this.lastCylinderFlow=time;this.cylinderVisuals.move(time);}if(flowDue||bezelChanged)this.renderer.render(this.scene,this.camera);return;}if(this.globalAxis)this.globalAxis.visible=this.global&&!this.relationshipMap&&this.controls.getPolarAngle()>=.02;
     const cap=this.relationshipMap?Math.min(1,7/(5*Math.max(.001,this.globalScale()))):1;for(const shape of this.edgesGroup.children)if(shape.userData.limitScreenScale)shape.scale.setScalar(cap);
     const primary=this.cylinderPrimary,o=primary||this.space.byKey.get(this.selected);
     const focusPresentation=this.starCupOrdinaryFocus&&primary?(this.cylinderLocked&&primary.key===this.selected?'locked':primary.key===this.hoverMapKey?'hover':null):null;
@@ -1126,7 +1126,7 @@ export class SpatialScene {
     // Pointer-independent overlays need not trigger a full DOM layout on every camera frame.
     // Keep WebGL movement and 3D relationship projections frequent; refresh labels/panels at
     // most about 10 times per second during animation, and always on the settled frame.
-    const isMoving=!!this.tween||!!this.viewTransition;
+    const isMoving=!!this.tween||!!this.viewTransition||!!changed;
     if(!isMoving||this.lastOverlayFrame===undefined||time-this.lastOverlayFrame>=95){
       this.exclusions=this.callbacks.onMove?.()||[];
       this.updateLabels();this.lastOverlayFrame=time;
