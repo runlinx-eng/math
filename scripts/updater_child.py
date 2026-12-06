@@ -6,11 +6,13 @@ import socket
 import socketserver
 import sys
 import threading
+import traceback
 
 
 def watch_parent():
     try:
-        sys.stdin.buffer.read(1)
+        # A raw OS read never takes the buffered stdin lock during shutdown.
+        os.read(sys.stdin.fileno(), 1)
     finally:
         os._exit(0)
 
@@ -49,6 +51,10 @@ def configure_listener(cls):
 
 
 def main():
+    # The child writes UTF-8 diagnostics to a redirected file, regardless of
+    # the Windows console's default code page or inherited locale.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     if len(sys.argv) != 4:
         raise SystemExit("managed child requires server path, port and private probe")
     server, port, probe = sys.argv[1:]
@@ -80,5 +86,32 @@ def main():
     module.main()
 
 
+def run_owned_child():
+    """Exit this dedicated subprocess without finalizing a blocked watchdog."""
+    code = 0
+    try:
+        main()
+    except SystemExit as exc:
+        if exc.code is None:
+            code = 0
+        elif isinstance(exc.code, int):
+            code = exc.code if 0 <= exc.code <= 255 else 1
+        else:
+            print(exc.code, file=sys.stderr, flush=True)
+            code = 1
+    except KeyboardInterrupt:
+        code = 130
+    except BaseException:
+        traceback.print_exc()
+        code = 1
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        # All handles of this worker are reclaimed by the OS. Do not enter
+        # interpreter finalization with the parent watchdog blocked on a pipe.
+        os._exit(code)
+
+
 if __name__ == "__main__":
-    main()
+    run_owned_child()

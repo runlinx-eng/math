@@ -40,3 +40,9 @@
 - 15b63e1 的 Required 47614164233 成功，但 updater 47614164225 Linux 通过、macOS 和 Windows 各6项失败。两平台子进程日志均到达 server.main；Mac 仍 timeout，Windows 子进程退出码 3221225477（0xC0000005）。前一轮没有解决问题，不算通过。
 - Python HTTPServer.server_bind 会在 TCP bind 后调用 socket.getfqdn(host)，可能触发 socket.gethostbyaddr；本机固定 IPv4 loopback 并不需要此解析。托管路径改用 TCPServer.server_bind 并显式填写 HTTP server_name/server_port，保留 Windows 独占端口与私有探测标记验证。正常 server.py / 学习界面不改。故障原因仍须以新实机 CI 对照确认，不能把该疑点当成已证实的根因。
 - 新增实际 server 模块的禁止 reverse DNS 注入用例；继续保留所有27项测试。加入独立 updater_diagnostics.py 在各平台分别运行真实数值 TCP 子进程与未修改 server.py 的 getfqdn 前后诊断；为托管子进程补 bind/listen 阶段、原生异常 faulthandler 与启动期间线程栈。诊断不替换原门禁，不忽略原失败、不开启发布。
+
+## 第三阶段第三轮：Windows 字符编码和退出故障（待重验）
+- 9b98b97 的 Required 47614646817 成功；updater 47614646881 的 macOS 28/28 与 Linux 28/28 通过，Windows 21/28（7 项失败）。Mac 原版 server.py 对照的线程栈明确停在 socket.getfqdn -> HTTPServer.server_bind；数字 TCP 对照成功，托管路径绕过 DNS 后测试通过，确认这轮 Mac 启动问题原因。
+- Windows 日志显示数字 TCP bind/listen 成功；原版 server.py 对照和托管子进程均在第74行打印中文启动信息时产生 cp1252 UnicodeEncodeError，托管退出还触发 _enter_buffered_busy（stdin BufferedReader 锁与 daemon watchdog），进程退出码 0xC0000005。数字 TCP echo 首次对照也未完整成功，不能据此宣称 Windows 网络已验证。
+- 托管子进程以 -X utf8 启动，显式把重定向 stdout/stderr 设为 UTF-8；watchdog 使用 os.read，不获取 BufferedReader 锁；专用子进程正常返回/异常路径记录诊断与明确退出码，再使用 os._exit 退出，避免和阻塞 watchdog 一起进入解释器 finalization。原版 server.py、学习数据与启动入口不改。
+- 新增实际中文启动日志、异常中文日志/退出码检查，保留全部28项现行用例（新增后30项）与 EOF 退出、独占端口、切换回退等断言。诊断数字 echo 处理 TCP 分段和提前断连，并增加 Windows 原版 server.py + UTF-8 对照，不改变诊断非门禁性质。不扩大既有启动测试时限。新 HEAD 尚未验证，Windows 同端口重绑及剩余连接行为待实证；不合并、不推进 UI、不发布。

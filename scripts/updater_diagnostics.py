@@ -44,12 +44,25 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
     print("numeric bind complete", flush=True)
     server.listen(4)
     print("numeric listen complete", flush=True)
-    conn, _ = server.accept()
-    with conn:
-        conn.settimeout(2)
-        data = conn.recv(16)
-        if data == b"math-probe":
-            conn.sendall(b"math-ok")
+    server.settimeout(8)
+    while True:
+        conn, _ = server.accept()
+        with conn:
+            conn.settimeout(2)
+            data = bytearray()
+            try:
+                while len(data) < len(b"math-probe"):
+                    block = conn.recv(len(b"math-probe") - len(data))
+                    if not block:
+                        break
+                    data.extend(block)
+                print("numeric request bytes", len(data), flush=True)
+                if data == b"math-probe":
+                    conn.sendall(b"math-ok")
+                    print("numeric response sent", flush=True)
+                    break
+            except OSError as exc:
+                print("numeric peer interrupted", repr(exc), flush=True)
 """
 
 
@@ -84,12 +97,12 @@ def http_probe(port):
         conn.close()
 
 
-def observe(label, code, args, probe):
+def observe(label, code, args, probe, flags=()):
     port = free_port()
     result = {"label": label, "healthy": False, "last_error": "no response"}
     with tempfile.TemporaryFile(mode="w+b") as log:
         child = subprocess.Popen(
-            [sys.executable, "-I", "-u", "-X", "faulthandler", "-c",
+            [sys.executable, "-I", "-u", "-X", "faulthandler", *flags, "-c",
              code, *args, str(port)], stdin=subprocess.DEVNULL,
             stdout=log, stderr=subprocess.STDOUT, close_fds=True)
         try:
@@ -127,6 +140,9 @@ def main():
     server = Path(__file__).resolve().with_name("server.py")
     observe("numeric TCP child", NUMERIC, [], numeric_probe)
     observe("unmodified server.py", BASELINE, [str(server)], http_probe)
+    if sys.platform == "win32":
+        observe("unmodified server.py with UTF-8", BASELINE, [str(server)], http_probe,
+                flags=("-X", "utf8"))
 
 
 if __name__ == "__main__":

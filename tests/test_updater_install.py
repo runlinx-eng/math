@@ -191,6 +191,8 @@ class ManagedInstallTests(unittest.TestCase):
                 s.activate(broken)
             self.assertIn("fixture-startup-failure", str(error.exception.__cause__))
             self.assertIn("fixture-startup-failure", s.last_child_log)
+            self.assertIn("exited (code 7)", str(error.exception.__cause__))
+            self.assertNotIn("Fatal Python error", s.last_child_log)
             self.assertEqual(i.read(), (None, None))
 
 
@@ -205,6 +207,33 @@ class ManagedInstallTests(unittest.TestCase):
             s.activate(version)
             self.assertEqual(s.running, version)
             self.assertEqual(self.fetch(s, "marker.txt"), b"no-dns")
+
+
+
+    def test_managed_startup_logs_utf8_under_legacy_code_page(self):
+        # -I ignores inherited Python settings; the managed child must choose
+        # UTF-8 explicitly, even on English-language Windows runners.
+        import os
+        fixture = SERVER + b"\nimport sys\nassert sys.flags.utf8_mode == 1\nassert sys.stdout.encoding.lower() == 'utf-8'\n"
+        with self.install as i, Supervisor(i, free_port()) as s:
+            old = self.stage(i, OLD, b"old", server=fixture)
+            with patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
+                s.activate(old)
+            self.assertEqual(self.fetch(s, "marker.txt"), b"old")
+            s.stop()
+            self.assertIn("数学探索已启动", s.last_child_log)
+            self.assertNotIn("UnicodeEncodeError", s.last_child_log)
+
+    def test_child_exception_reports_utf8_without_fatal_shutdown(self):
+        with self.install as i, Supervisor(i, free_port()) as s:
+            bad_server = "raise RuntimeError('中文启动故障')\n".encode("utf-8")
+            bad = self.stage(i, BAD, b"bad", server=bad_server)
+            with self.assertRaises(u.UpdateError) as error:
+                s.activate(bad)
+            self.assertIn("exited (code 1)", str(error.exception.__cause__))
+            self.assertIn("RuntimeError: 中文启动故障", s.last_child_log)
+            self.assertNotIn("Fatal Python error", s.last_child_log)
+            self.assertEqual(i.read(), (None, None))
 
 
 if __name__ == "__main__":

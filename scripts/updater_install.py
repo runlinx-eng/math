@@ -253,7 +253,7 @@ class Supervisor:
         self._log = tempfile.TemporaryFile(mode="w+b")
         try:
             self.child = subprocess.Popen(
-                [sys.executable, "-I", "-u", str(CHILD),
+                [sys.executable, "-I", "-u", "-X", "utf8", str(CHILD),
                  str(root / "scripts/server.py"), str(self.port), probe],
                 cwd=root, stdin=subprocess.PIPE, stdout=self._log,
                 stderr=subprocess.STDOUT, close_fds=True)
