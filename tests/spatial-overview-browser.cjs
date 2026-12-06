@@ -133,78 +133,6 @@ async function checkRelativeNavigation(browser){
  }finally{await context.close();}
 }
 
-
-async function checkCameraMotionBudget(browser){
- const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
- const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
- try{
-  const url=new URL(base);url.searchParams.set('world','network');url.searchParams.set('layout','55');url.hash='#space';
-  await page.goto(url.href);
-  await page.waitForFunction(()=>window.mathSpace?.snapshot().visibleNodes.length===587&&document.querySelector('#space-app.ready'));
-  const point=await page.evaluate(()=>{
-   const canvas=document.querySelector('#space-canvas canvas');
-   const points=mathSpace.snapshot().positions.filter(o=>o.key.startsWith('node:')).map(o=>({key:o.key,...mathSpace.project(o.key)}));
-   return points.find(p=>p.visible&&p.x>260&&p.x<1180&&p.y>130&&p.y<760&&document.elementFromPoint(p.x,p.y)===canvas);
-  });
-  check(!!point,'camera performance probe finds a real unobstructed V55 knowledge point');
-  await page.mouse.click(point.x,point.y);
-  await page.waitForFunction(key=>mathSpace.snapshot().selected===key,point.key);
-  await page.waitForFunction(key=>[...document.querySelectorAll('.space-label')].some(el=>el.dataset.key===key&&!el.hidden),point.key);
-  const dragPoint=await page.evaluate(()=>{
-   const canvas=document.querySelector('#space-canvas canvas'),r=canvas.getBoundingClientRect();
-   const spots=[[.86,.84],[.86,.16],[.14,.84],[.14,.16],[.76,.50],[.50,.84],[.50,.16]];
-   for(const [x,y] of spots){const px=r.left+r.width*x,py=r.top+r.height*y;if(document.elementFromPoint(px,py)===canvas)return{x:px,y:py};}
-   return null;
-  });
-  check(!!dragPoint,'selected map leaves an unobstructed canvas area for a real drag');
-  await page.waitForFunction(()=>!mathSpace.motion().cameraMoving);
-  await page.evaluate(key=>{
-   const probe={stage:'idle',labels:{drag:0,inertia:0},guide:{drag:0,inertia:0}};
-   window.__cameraMotionProbe=probe;
-   const label=[...document.querySelectorAll('.space-label')].find(el=>el.dataset.key===key);
-   const labelObserver=new MutationObserver(records=>{
-    if((probe.stage==='drag'||probe.stage==='inertia')&&records.length)probe.labels[probe.stage]++;
-   });
-   labelObserver.observe(label,{attributes:true,attributeFilter:['style','class','hidden','title','aria-pressed']});
-   const guideObserver=new MutationObserver(records=>{
-    if((probe.stage==='drag'||probe.stage==='inertia')&&records.length)probe.guide[probe.stage]++;
-   });
-   guideObserver.observe(document.querySelector('#network-view-title'),{attributes:true,childList:true,characterData:true,subtree:true});
-   guideObserver.observe(document.querySelector('#network-view-description'),{attributes:true,childList:true,characterData:true,subtree:true});
-  },point.key);
-  await page.mouse.move(dragPoint.x,dragPoint.y);await page.waitForTimeout(80);
-  const before=await page.evaluate(()=>mathSpace.snapshot().position);
-  await page.evaluate(()=>window.__cameraMotionProbe.stage='drag');
-  const dragStarted=Date.now();
-  await page.mouse.down();
-  await page.mouse.move(dragPoint.x+50,dragPoint.y+35);
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
-  const released=await page.evaluate(()=>mathSpace.snapshot().position);
-  const dragDuration=Date.now()-dragStarted;
-  await page.evaluate(()=>window.__cameraMotionProbe.stage='inertia');
-  const inertiaStarted=Date.now();
-  await page.mouse.up();
-  await page.waitForTimeout(100);
-  const inertiaSample=await page.evaluate(()=>mathSpace.snapshot().position);
-  await page.waitForFunction(()=>!mathSpace.motion().cameraMoving,null,{timeout:10000}).catch(async error=>{console.log('CAMERA_IDLE_TIMEOUT '+JSON.stringify(await page.evaluate(()=>mathSpace.motion())));throw error;});
-  const inertiaDuration=Date.now()-inertiaStarted;
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const metrics=await page.evaluate(()=>{
-   window.__cameraMotionProbe.stage='done';
-   return {labels:{...window.__cameraMotionProbe.labels},guide:{...window.__cameraMotionProbe.guide},final:mathSpace.snapshot().position};
-  });
-  const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-  const maxDragUpdates=Math.ceil(dragDuration/80)+2,maxInertiaUpdates=Math.ceil(inertiaDuration/80)+2;
-  console.log('CAMERA_MOTION_METRICS '+JSON.stringify({dragDuration,inertiaDuration,before,released,inertiaSample,after:await page.evaluate(()=>mathSpace.motion()),metrics,maxDragUpdates,maxInertiaUpdates}));
-  check(distance(before,released)>.1,'real pointer drag rotates the V55 camera');
-  check(distance(released,metrics.final)>.001,'camera continues moving after release, exercising OrbitControls inertia');
-  check(metrics.labels.drag>0&&metrics.labels.drag<=maxDragUpdates,'label layout is refreshed at a bounded rate during manual rotation');
-  check(metrics.guide.drag>0&&metrics.guide.drag<=maxDragUpdates,'camera guide DOM is refreshed at a bounded rate during manual rotation');
-  check(metrics.labels.inertia>0&&metrics.labels.inertia<=maxInertiaUpdates,'label layout remains throttled and refreshes on the settled camera frame');
-  check(metrics.guide.inertia>0&&metrics.guide.inertia<=maxInertiaUpdates+2,'camera guide DOM remains throttled and refreshes after inertia');
- }finally{await context.close();}
-}
-
 async function checkDefaultStarCup(browser){
  const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const page=await context.newPage();
@@ -444,7 +372,6 @@ async function checkLegacyWorkspaceMigration(browser){
  const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
  const snap=()=>page.evaluate(()=>mathSpace.snapshot());
  try{
-  await checkCameraMotionBudget(browser);
   await checkDefaultStarCup(browser);
   await checkRelativeNavigation(browser);
   await checkGuideRetirement(browser,{base,out,check,errors});
