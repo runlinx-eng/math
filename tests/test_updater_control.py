@@ -150,6 +150,38 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.state()["current"], OLD)
         self.assertIn("上一版本", self.state()["message"])
 
+    def test_handoff_and_worker_response_match_active_slot(self):
+        def get(path):
+            conn = http.client.HTTPConnection("127.0.0.1", self.supervisor.port, timeout=3)
+            try:
+                conn.request("GET", path)
+                r = conn.getresponse()
+                return r.status, r.read()
+            finally:
+                conn.close()
+
+        old_release = "math-explorer-fixture-" + hashlib.sha256(b"old").hexdigest()[:12]
+        new_release = "math-explorer-fixture-" + hashlib.sha256(b"new").hexdigest()[:12]
+        self.assertEqual(get("/health")[0], 200)
+        self.assertEqual(get("/health?open=1&version=" + OLD)[0], 200)
+        self.assertEqual(get("/health?open=1&version=" + NEW)[0], 409)
+        self.assertEqual(get("/sw.js?release=" + old_release)[0], 200)
+        self.assertEqual(get("/sw.js?release=" + new_release)[0], 409)
+        self.assertEqual(get("/sw.js?release=" + old_release + "&release=" + new_release)[0], 409)
+        self.assertEqual(self.submit("check")[0], 202)
+        self.controller.run_one()
+        self.assertEqual(self.submit("update", NEW)[0], 202)
+        self.controller.run_one()
+        self.assertEqual(get("/sw.js?release=" + old_release)[0], 409)
+        self.assertEqual(get("/sw.js?release=" + new_release)[0], 200)
+        self.assertEqual(get("/health?open=1&version=" + OLD)[0], 409)
+        self.assertEqual(get("/health?open=1&version=" + NEW)[0], 200)
+        self.assertEqual(self.submit("rollback", OLD)[0], 202)
+        self.controller.run_one()
+        self.assertEqual(get("/sw.js?release=" + new_release)[0], 409)
+        self.assertEqual(get("/sw.js?release=" + old_release)[0], 200)
+        self.assertEqual(get("/health?open=1&version=" + OLD)[0], 200)
+
     def test_identical_release_id_rejects_changed_dist(self):
         a, b = self.root / "a", self.root / "b"
         for directory in [a, b]:

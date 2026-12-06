@@ -42,7 +42,12 @@ const out=path.join(root,'verification/local-updater-browser');
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   context=await newDesktopContext(browser,{acceptDownloads:true,serviceWorkers:'allow',reducedMotion:'reduce'});
   await context.addInitScript(()=>{try{window.__beforeApp=localStorage.getItem('math-explorer-v2');}catch{}});
-  context.on('page',p=>{p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',dialog=>dialog.accept());});
+  context.on('page',p=>{
+   p.on('pageerror',e=>errors.push(String(e)));
+   p.on('dialog',dialog=>dialog.accept());
+   p.on('console',message=>{if(message.text().startsWith('MATH_UPDATER_HANDOFF '))console.log(message.text());});
+  });
+  context.on('serviceworker',worker=>console.log('UPDATER_WORKER '+worker.url()));
   maintenance=await context.newPage();
   await maintenance.goto(ready.origin+'/');
   const current=async commit=>poll(async()=>await maintenance.locator('#current').innerText()===commit&&
@@ -52,14 +57,30 @@ const out=path.join(root,'verification/local-updater-browser');
    const pagePromise=context.waitForEvent('page',{timeout:15000});
    await maintenance.locator('#open').click();
    const p=learning=await pagePromise;
-   await p.waitForURL(ready.learning+'/#space',{timeout:110000});
+   try{
+    await p.waitForURL(ready.learning+'/#space',{waitUntil:'commit',timeout:110000});
+    await p.locator('#space-app.ready').waitFor({timeout:30000});
+   }catch(error){
+    console.error('UPDATER_HANDOFF_FAILURE '+JSON.stringify({commit,url:p.url(),detail:await p.evaluate(async()=>{
+     const reg=await navigator.serviceWorker.getRegistration('/');
+     const describe=w=>w?{url:w.scriptURL,state:w.state}:null;
+     return {text:document.body?.innerText?.slice(0,500),controller:describe(navigator.serviceWorker.controller),
+      active:describe(reg?.active),installing:describe(reg?.installing),waiting:describe(reg?.waiting),keys:await caches.keys()};
+    }).catch(e=>({error:String(e)}))}));
+    throw error;
+   }
    const expected=ready.learning+'/sw.js?release='+encodeURIComponent(release(commit));
    await poll(()=>p.evaluate(async expected=>{
     const reg=await navigator.serviceWorker.getRegistration();
     const worker=navigator.serviceWorker.controller;
     return !!(worker&&worker.scriptURL===expected&&worker.state==='activated'&&worker===reg?.active&&!reg.installing&&!reg.waiting);
    },expected),'exact worker controller '+commit);
-   record('actual learning entry and matching Service Worker',{commit,release:release(commit)});
+   const other=commit===OLD?NEW:OLD;
+   // Direct API requests deliberately bypass SW to exercise the real
+   // managed server's rejection of stale worker update URLs.
+   const stale=await context.request.get(ready.learning+'/sw.js?release='+encodeURIComponent(release(other)));
+   assert.equal(stale.status(),409,'outgoing worker URL must not serve current release bytes');
+   record('actual learning entry and matching Service Worker',{commit,release:release(commit),staleWorkerRejected:true});
    return p;
   };
   const lesson=async(p,id)=>{

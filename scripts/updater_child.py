@@ -75,6 +75,16 @@ const expected=CONFIG_PLACEHOLDER;
 const status=document.getElementById('message');
 const retry=document.getElementById('retry');
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
+let lastTrace='';
+function trace(step,detail={}){
+  const text=JSON.stringify({step,...detail});
+  if(text!==lastTrace){console.info('MATH_UPDATER_HANDOFF '+text);lastTrace=text;}
+}
+const describe=worker=>worker?{url:worker.scriptURL,state:worker.state}:null;
+function describeRegistration(registration){
+  return {controller:describe(navigator.serviceWorker.controller),active:describe(registration?.active),
+          installing:describe(registration?.installing),waiting:describe(registration?.waiting)};
+}
 const workerStatus=worker=>new Promise(resolve=>{
   const ch=new MessageChannel();
   const finish=value=>{clearTimeout(timer);ch.port1.close();resolve(value);};
@@ -95,24 +105,43 @@ async function start(){
     await verifyServer();
     if(!navigator.serviceWorker)throw Error('service worker unavailable');
     const url=new URL('/sw.js?release='+encodeURIComponent(expected.release),location.origin).href;
-    const registration=await navigator.serviceWorker.register(url,{updateViaCache:'none'});
     const until=Date.now()+90000;
+    let registration=null,nextAttempt=0;
     while(Date.now()<until){
+      registration=await navigator.serviceWorker.getRegistration('/');
       const worker=navigator.serviceWorker.controller;
-      if(worker&&worker.scriptURL===url&&worker.state==='activated'&&registration.active===worker&&!registration.installing&&!registration.waiting){
+      const snapshot=describeRegistration(registration);
+      if(worker&&worker.scriptURL===url&&worker.state==='activated'&&registration?.active===worker&&!registration.installing&&!registration.waiting){
         const report=await workerStatus(worker);
+        trace('cache-status',{...snapshot,report});
         if(report?.type==='math-explorer:cache-status'&&report.cache===expected.release&&
            report.complete===true&&Number.isInteger(report.total)&&report.total>0&&report.total===report.cached&&
            registration.active===worker&&navigator.serviceWorker.controller===worker&&!registration.installing&&!registration.waiting){
           await verifyServer();
           if(registration.active!==worker||navigator.serviceWorker.controller!==worker)throw Error('worker changed');
+          trace('ready',{release:expected.release});
           location.replace('/#space');return;
         }
+      }else{
+        trace('waiting',snapshot);
+      }
+      // A browser navigation can start an automatic update of the outgoing
+      // worker before this page registers the selected release. Do not race an
+      // in-progress installation. If a stale attempt failed, register again
+      // within the original deadline, never bypass the exact cache gate.
+      if(Date.now()>=nextAttempt&&!registration?.installing&&!registration?.waiting){
+        nextAttempt=Date.now()+3000;
+        try{
+          registration=await navigator.serviceWorker.register(url,{updateViaCache:'none'});
+          if(registration.active?.scriptURL===url&&!registration.installing&&!registration.waiting)
+            await registration.update();
+        }catch(error){trace('registration-error',{message:String(error)});}
       }
       await pause(250);
     }
     throw Error('offline resources incomplete');
-  }catch{
+  }catch(error){
+    trace('failed',{message:String(error),registration:describeRegistration(await navigator.serviceWorker?.getRegistration('/').catch(()=>null))});
     status.textContent='暂时无法确认当前版本的离线资源。学习记录没有被清除。请确认本机服务正在运行后重试。';
     retry.hidden=false;
   }
@@ -127,19 +156,38 @@ def attach_handoff(module, port):
 
     def managed_get(handler):
         url = urlsplit(handler.path)
-        if url.path != "/_math-local-open":
+        # All supported release workers bypass /health, including its query.
+        # The transition document must come from the running process, never
+        # from the outgoing worker's network-first document fallback.
+        query = parse_qs(url.query, keep_blank_values=True)
+        handoff = url.path == "/health" and "open" in query
+        versioned_worker = url.path == "/sw.js" and "release" in query
+        if not handoff and not versioned_worker:
             return original_get(handler)
         if handler.headers.get_all("Host") != ["127.0.0.1:" + str(port)]:
             return handler.send_error(403)
         root = Path(module.ROOT)
         commit = root.name.split("-", 1)[0]
-        if (not re.fullmatch(r"[0-9a-f]{40}", commit)
-                or parse_qs(url.query) != {"version": [commit]}):
-            return handler.send_error(409, "Return to the local maintenance page")
         try:
             release = release_name(root)
         except (OSError, ValueError):
             return handler.send_error(503, "Offline release identity unavailable")
+        if versioned_worker:
+            # An automatic update of an outgoing registration must not install
+            # this slot's worker under the outgoing release's script URL.
+            if query != {"release": [release]}:
+                return handler.send_error(409, "Offline release no longer installed")
+            body = (root / "dist/sw.js").read_bytes()
+            handler.send_response(200)
+            handler.send_header("Content-Type", "text/javascript; charset=utf-8")
+            handler.send_header("Content-Length", str(len(body)))
+            handler.send_header("Cache-Control", "no-store")
+            handler.end_headers()
+            handler.wfile.write(body)
+            return
+        if (not re.fullmatch(r"[0-9a-f]{40}", commit)
+                or query != {"open": ["1"], "version": [commit]}):
+            return handler.send_error(409, "Return to the local maintenance page")
         nonce = secrets.token_hex(16)
         config = json.dumps(dict(root=str(root), commit=commit, release=release),
                             ensure_ascii=True).replace("<", "\\u003c")

@@ -30,7 +30,7 @@ a:not(.button){color:#205943}#open[aria-disabled=true]{pointer-events:none;opaci
 </head>
 <body><main>
 <h1>数学探索</h1><p class="subtitle">本机软件更新</p>
-<a id="open" class="button primary" href="http://127.0.0.1:LEARNING_PORT/_math-local-open" target="_blank" rel="noopener noreferrer" aria-disabled="true">打开数学探索</a>
+<a id="open" class="button primary" href="http://127.0.0.1:LEARNING_PORT/health?open=1" target="_blank" rel="noopener noreferrer" aria-disabled="true">打开数学探索</a>
 <section class="panel" aria-label="软件更新">
 <dl><dt>当前版本</dt><dd id="current">—</dd><dt>GitHub 版本</dt><dd id="latest">—</dd><dt>上一版本</dt><dd id="previous">—</dd></dl>
 <p id="status" role="status" aria-live="polite">正在读取本机状态…</p>
