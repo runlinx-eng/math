@@ -54,3 +54,9 @@
 - 首装是候选工程命令，仅从可信本地包与可信完整 commit SHA 初始化空专用目录；复制稳定控制器及双击启动脚本到安装目录，运行实际版本并打开维护页。不会迁移或覆盖已有 Git 工作区。现有正常启动方式仍可用。维护页本身是托管版本的入口，不在学习地图上增加控件。旧服务占用43827时仍需用户明确退出旧服务。
 - 候选安装示例（仅在独立验收环境，未正式上线）：在已确认可信且含控制器代码的 checkout 根目录执行 python3 scripts/build_local_update.py --commit "$(git rev-parse HEAD)" --output /tmp/math-candidate-516，随后 python3 scripts/updater_control.py init --root "$HOME/math-install-candidate-516" --package-dir /tmp/math-candidate-516 --commit "$(git rev-parse HEAD)"。双击新目录中的启动数学探索.command 或 Start Math Explorer.cmd；默认保持原学习 origin，隔离测试时用 controller/updater_control.py run --port <独立端口> --open 与独立浏览器 profile。Python 3.11+。不得拿任意下载包作为可信首装。
 - 新增4组实际 HTTP 控制器测试：独立初始化、请求安全/拒绝、真实同端口旧新切换与回退、下载/启动失败保护，远端用合成 GitHub 响应，未做真实 Release 下载。现有30项均保留。实际浏览器学习数据、SW release 混用防护及正式发行包发布/真实性仍是生产门槛；不启动自动发布，不合并 Draft，不声称当前已有正式用户入口。
+
+## 第五阶段：真实浏览器整体验收（待验）
+- 849e647 的三平台34项及 Required 47619354702 / 47619354632 成功。
+- 维护页“打开数学探索”先进入同一学习 origin 的只读版本交接页面，校验实际 server /health、版本槽位、预期 release worker 激活且完整，再进入原 #space。避免更新后旧 Service Worker 把缓存中的旧 JS 和新页面混合；交接失败显示重试，不清除学习记录或强制清空 SW/缓存。仅托管启动新增路由，原 server.py/数学页面/学习记录不改。相同离线标识只允许 dist 内容完全一致，防止缓存身份复用。更新和回退仍要求先关闭学习页。
+- 新增同 release 不同 dist 拒绝测试（Python 三平台共35组），新增 Linux Chromium 集成：以 d97de314 / bdcb1e3c 两个确切历史 Git commit 生成真实 ZIP、通过模拟 GitHub 响应进行实际维护按钮点击、真实进程同端口切换、真实 SW、原生学习尝试/保存解释/草稿/导出备份逐值比较、离线重新加载及回退。仅模拟远端 API/资产传输，没有模拟包内容、学习交互或 SW。保留此前全部检查；不声称通过，最新 HEAD CI 待验。
+- GitHub 尚未建立正式 release，真实 HTTPS 下载、正式发布策略及用户 Mac/Windows 实际安装尚未验收。候选控制器仍在独立 Draft，不修改正式启动或主线。

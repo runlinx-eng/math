@@ -1,12 +1,17 @@
 """Stable child runner with private ownership proof and parent EOF watchdog."""
 import faulthandler
 import importlib.util
+import json
 import os
+from pathlib import Path
+import re
+import secrets
 import socket
 import socketserver
 import sys
 import threading
 import traceback
+from urllib.parse import parse_qs, urlsplit
 
 
 def watch_parent():
@@ -50,6 +55,111 @@ def configure_listener(cls):
     cls.server_activate = managed_activate
 
 
+
+def release_name(root):
+    source = (Path(root) / "dist/sw.js").read_text(encoding="utf-8")
+    names = re.findall(r"^const CACHE\s*=\s*'(math-explorer-[a-z0-9][a-z0-9-]{3,120})';\s*$",
+                       source, flags=re.M)
+    if len(names) != 1:
+        raise ValueError("missing or ambiguous offline release identity")
+    return names[0]
+
+
+HANDOFF = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数学探索 · 正在打开</title>
+<style>body{font:16px system-ui,sans-serif;background:#f6f7f5;color:#24322f;max-width:540px;margin:12vh auto;padding:24px}p{line-height:1.7}button{font:inherit;padding:8px 16px}</style>
+</head><body><h1>正在打开数学探索</h1><p id="message" role="status" aria-live="polite">正在确认当前版本的离线资源…</p><button id="retry" hidden>重试</button>
+<script nonce="NONCE_PLACEHOLDER">
+const expected=CONFIG_PLACEHOLDER;
+const status=document.getElementById('message');
+const retry=document.getElementById('retry');
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const workerStatus=worker=>new Promise(resolve=>{
+  const ch=new MessageChannel();
+  const finish=value=>{clearTimeout(timer);ch.port1.close();resolve(value);};
+  const timer=setTimeout(()=>finish(null),1200);
+  ch.port1.onmessage=e=>finish(e.data);
+  try{worker.postMessage({type:'math-explorer:cache-status'},[ch.port2]);}catch{finish(null);}
+});
+async function verifyServer(){
+  const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  const data=await r.json();
+  if(!r.ok||data.app!=='local-math-explorer'||data.project_root!==expected.root||
+     new URL(location.href).searchParams.get('version')!==expected.commit)
+    throw Error('installed version changed');
+}
+async function start(){
+  retry.hidden=true;status.textContent='正在确认当前版本的离线资源…';
+  try{
+    await verifyServer();
+    if(!navigator.serviceWorker)throw Error('service worker unavailable');
+    const url=new URL('/sw.js?release='+encodeURIComponent(expected.release),location.origin).href;
+    const registration=await navigator.serviceWorker.register(url,{updateViaCache:'none'});
+    const until=Date.now()+90000;
+    while(Date.now()<until){
+      const worker=navigator.serviceWorker.controller;
+      if(worker&&worker.scriptURL===url&&worker.state==='activated'&&registration.active===worker&&!registration.installing&&!registration.waiting){
+        const report=await workerStatus(worker);
+        if(report?.type==='math-explorer:cache-status'&&report.cache===expected.release&&
+           report.complete===true&&Number.isInteger(report.total)&&report.total>0&&report.total===report.cached&&
+           registration.active===worker&&navigator.serviceWorker.controller===worker&&!registration.installing&&!registration.waiting){
+          await verifyServer();
+          if(registration.active!==worker||navigator.serviceWorker.controller!==worker)throw Error('worker changed');
+          location.replace('/#space');return;
+        }
+      }
+      await pause(250);
+    }
+    throw Error('offline resources incomplete');
+  }catch{
+    status.textContent='暂时无法确认当前版本的离线资源。学习记录没有被清除。请确认本机服务正在运行后重试。';
+    retry.hidden=false;
+  }
+}
+retry.addEventListener('click',start);start();
+</script></body></html>"""
+
+
+def attach_handoff(module, port):
+    """Read-only same-origin transition page; never changes learner storage."""
+    original_get = module.Handler.do_GET
+
+    def managed_get(handler):
+        url = urlsplit(handler.path)
+        if url.path != "/_math-local-open":
+            return original_get(handler)
+        if handler.headers.get_all("Host") != ["127.0.0.1:" + str(port)]:
+            return handler.send_error(403)
+        root = Path(module.ROOT)
+        commit = root.name.split("-", 1)[0]
+        if (not re.fullmatch(r"[0-9a-f]{40}", commit)
+                or parse_qs(url.query) != {"version": [commit]}):
+            return handler.send_error(409, "Return to the local maintenance page")
+        try:
+            release = release_name(root)
+        except (OSError, ValueError):
+            return handler.send_error(503, "Offline release identity unavailable")
+        nonce = secrets.token_hex(16)
+        config = json.dumps(dict(root=str(root), commit=commit, release=release),
+                            ensure_ascii=True).replace("<", "\\u003c")
+        body = HANDOFF.replace("NONCE_PLACEHOLDER", nonce).replace(
+            "CONFIG_PLACEHOLDER", config).encode("utf-8")
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/html; charset=utf-8")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.send_header("Cache-Control", "no-store")
+        handler.send_header("X-Frame-Options", "DENY")
+        handler.send_header("Content-Security-Policy",
+                            "default-src 'none'; script-src 'nonce-" + nonce +
+                            "'; style-src 'unsafe-inline'; connect-src 'self'; "
+                            "worker-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        handler.end_headers()
+        handler.wfile.write(body)
+
+    module.Handler.do_GET = managed_get
+
+
 def main():
     # The child writes UTF-8 diagnostics to a redirected file, regardless of
     # the Windows console's default code page or inherited locale.
@@ -81,6 +191,7 @@ def main():
         original_headers(handler)
     module.Handler.end_headers = owned_headers
     configure_listener(module.LocalMathServer)
+    attach_handoff(module, port)
     sys.argv = [server, "--port", port]
     print("managed child entering server.main", flush=True)
     module.main()

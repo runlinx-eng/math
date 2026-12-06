@@ -11,7 +11,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import updater as u
-from updater_control import Controller, MaintenanceServer, bootstrap, CONTROLLER_FILES
+from updater_control import Controller, MaintenanceServer, bootstrap, CONTROLLER_FILES, verify_transition
 from updater_install import Install, Supervisor
 from updater_remote import MANIFEST, PACKAGE
 from test_updater_install import SERVER, free_port
@@ -22,7 +22,10 @@ def package(content, server=SERVER):
     raw = io.BytesIO()
     with zipfile.ZipFile(raw, "w") as z:
         for name in sorted(u.REQUIRED):
-            z.writestr(name, server if name == "scripts/server.py" else content)
+            value = server if name == "scripts/server.py" else content
+            if name == "dist/sw.js":
+                value = "const CACHE = 'math-explorer-fixture-" + hashlib.sha256(content).hexdigest()[:12] + "';\n"
+            z.writestr(name, value)
         z.writestr("dist/marker.txt", content)
     return raw.getvalue()
 
@@ -146,6 +149,17 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.marker(), b"old")
         self.assertEqual(self.state()["current"], OLD)
         self.assertIn("上一版本", self.state()["message"])
+
+    def test_identical_release_id_rejects_changed_dist(self):
+        a, b = self.root / "a", self.root / "b"
+        for directory in [a, b]:
+            (directory / "dist").mkdir(parents=True)
+            (directory / "dist/sw.js").write_text("const CACHE = 'math-explorer-fixture-same';\n")
+            (directory / "dist/marker.txt").write_text("old")
+        verify_transition(a, b)
+        (b / "dist/marker.txt").write_text("new")
+        with self.assertRaises(u.UpdateError):
+            verify_transition(a, b)
 
     def test_download_and_candidate_startup_failure_keep_old_service(self):
         self.assertEqual(self.submit("check")[0], 202)

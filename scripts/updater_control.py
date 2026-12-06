@@ -5,6 +5,7 @@ separate installation. Its copied controller lives outside version payloads.
 The maintenance origin stays alive while the learning child restarts.
 """
 import argparse
+import hashlib
 import hmac
 import http.server
 import json
@@ -21,6 +22,7 @@ import webbrowser
 
 from updater import Manifest, UpdateError, _hex, stage_package
 from updater_install import Install, Supervisor
+from updater_child import release_name
 from updater_remote import check_update, download_update, MANIFEST, PACKAGE
 from updater_ui import page, SCRIPT
 
@@ -33,6 +35,23 @@ CANDIDATE_MESSAGES = {
     "blocked": "版本不是当前安装的后续版本，已阻止更新。",
     "waiting": "最新版本尚未通过检查或尚未发布更新包。",
 }
+
+
+def dist_signature(root):
+    root = Path(root) / "dist"
+    result = {}
+    for file in sorted(root.rglob("*")):
+        if file.is_file():
+            with file.open("rb") as stream:
+                result[file.relative_to(root).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return result
+
+
+def verify_transition(old_root, new_root):
+    """Never reuse an offline release identity for changed frontend bytes."""
+    old_release, new_release = release_name(old_root), release_name(new_root)
+    if old_release == new_release and dist_signature(old_root) != dist_signature(new_root):
+        raise UpdateError("changed application reuses an existing offline release identity")
 
 
 class Controller:
@@ -89,6 +108,7 @@ class Controller:
         try:
             action, target, candidate = self.tasks.get(timeout=timeout)
         except queue.Empty:
+            self.refresh()
             return False
         message = ""
         latest = None
@@ -105,6 +125,7 @@ class Controller:
             elif action == "update":
                 payload = download_update(active.commit, candidate, self.install.staging,
                                           self.transport)
+                verify_transition(self.install.path(active), payload)
                 version = self.install.adopt(payload, candidate.manifest)
                 with self.lock:
                     self.state["message"] = "下载验证完成，正在启动新版本…"
@@ -114,6 +135,7 @@ class Controller:
             else:
                 if previous is None or previous.commit != target:
                     raise UpdateError("previous version changed")
+                verify_transition(self.install.path(active), self.install.path(previous))
                 self.supervisor.rollback()
                 message = "已回到上一版本。请重新打开数学探索。"
         except Exception as exc:
@@ -124,7 +146,10 @@ class Controller:
         finally:
             if payload is not None:
                 try:
-                    payload.parent.rmdir()  # empty staging directory after adoption
+                    if payload.exists():
+                        shutil.rmtree(payload.parent)  # rejected, unadopted staging result
+                    else:
+                        payload.parent.rmdir()
                 except OSError:
                     pass
             self.refresh()
@@ -256,6 +281,7 @@ def bootstrap(root, package_dir, expected_commit):
     install = Install.create(root)
     with install:
         payload = stage_package(package_dir / PACKAGE, manifest, expected_commit, install.staging)
+        release_name(payload)
         version = install.adopt(payload, manifest)
         payload.parent.rmdir()
         # No existing installation is replaced. Actual activation is verified
