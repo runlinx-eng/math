@@ -179,7 +179,7 @@ async function checkCameraMotionBudget(browser){
   await page.mouse.down();
   for(let i=0;i<16;i++){
    const progress=(i+1)/16;
-   await page.mouse.move(dragPoint.x+32*progress,dragPoint.y+24*progress);
+   await page.mouse.move(dragPoint.x+8*progress,dragPoint.y+6*progress);
    await page.waitForTimeout(35);
   }
   const released=await page.evaluate(()=>mathSpace.snapshot().position);
