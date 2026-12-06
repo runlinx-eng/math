@@ -1,0 +1,32 @@
+name: Local updater isolation tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/updater.py'
+      - 'tests/test_updater.py'
+      - '.github/workflows/local-updater-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/updater.py'
+      - 'tests/test_updater.py'
+      - '.github/workflows/local-updater-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p test_updater.py -v
