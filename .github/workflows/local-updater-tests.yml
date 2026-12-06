@@ -1,0 +1,85 @@
+name: Local updater isolation tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/updater*.py'
+      - 'scripts/build_local_update.py'
+      - 'scripts/server.py'
+      - 'tests/test_updater*.py'
+      - 'tests/updater_browser_fixture.py'
+      - 'tests/local-updater-browser.cjs'
+      - '.github/workflows/local-updater-tests.yml'
+      - '.github/workflows/publish-local-update.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/updater*.py'
+      - 'scripts/build_local_update.py'
+      - 'scripts/server.py'
+      - 'tests/test_updater*.py'
+      - 'tests/updater_browser_fixture.py'
+      - 'tests/local-updater-browser.cjs'
+      - '.github/workflows/local-updater-tests.yml'
+      - '.github/workflows/publish-local-update.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Diagnose real loopback and unchanged server startup
+        run: python scripts/updater_diagnostics.py
+      - run: python -m unittest discover -s tests -p 'test_updater*.py' -v
+        env:
+          MATH_UPDATER_DIAGNOSTIC: '1'
+      - name: Build and stage actual checkout candidate (not published)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python scripts/build_local_update.py --commit "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/math-local-update-candidate"
+
+      - name: Retain verified candidate package for independent acceptance
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-update-candidate-package
+          path: ${{ runner.temp }}/math-local-update-candidate/
+          if-no-files-found: error
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install genuine Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Test actual maintenance UI, two Git releases, offline and backup
+        run: node tests/local-updater-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-updater-browser-evidence
+          path: verification/local-updater-browser/
+          if-no-files-found: warn

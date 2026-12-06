@@ -1,0 +1,64 @@
+name: Publish Math Explorer local update
+
+# Manual, exact main only. Not a VPS deployment or automatic release.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Exact current main SHA that passed Required and local updater tests
+        type: string
+        required: true
+      confirm_publish:
+        description: Confirm publication of this local update package
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: math-local-update-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ github.repository == 'runlinx-eng/math' && github.ref == 'refs/heads/main' && inputs.confirm_publish == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RELEASE_SHA: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require exact checked current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$RELEASE_SHA" = "$GITHUB_SHA"
+          test "$RELEASE_SHA" = "$(git rev-parse HEAD)"
+          python scripts/updater_publish.py gate --commit "$RELEASE_SHA"
+      - name: Build exact package and validate staging
+        run: python scripts/build_local_update.py --commit "$RELEASE_SHA" --output "$RUNNER_TEMP/math-local-release"
+      - name: Publish only after verifying draft asset digests and rechecking gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/updater_publish.py publish --commit "$RELEASE_SHA" --package-dir "$RUNNER_TEMP/math-local-release"
+      - name: Real public HTTPS client download (no repository credentials)
+        shell: bash
+        run: |
+          unset GH_TOKEN GITHUB_TOKEN
+          python scripts/updater_publish.py smoke --commit "$RELEASE_SHA" --installed "$(git rev-parse HEAD^)"
