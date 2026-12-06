@@ -166,5 +166,33 @@ class ManagedInstallTests(unittest.TestCase):
             s.stop()
 
 
+    def test_ordinary_health_does_not_expose_child_probe(self):
+        from http.client import HTTPConnection
+        with self.install as i, Supervisor(i, free_port()) as s:
+            old = self.stage(i, OLD, b"old")
+            s.activate(old)
+            for headers in [{}, {"X-Math-Managed-Probe": "wrong"}]:
+                conn = HTTPConnection("127.0.0.1", s.port, timeout=3)
+                try:
+                    conn.request("GET", "/health", headers=headers)
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertIsNone(response.getheader("X-Math-Managed-Child"))
+                    self.assertEqual(json.loads(response.read())["project_root"],
+                                     str(i.path(old)))
+                finally:
+                    conn.close()
+
+    def test_failed_child_reports_startup_log(self):
+        with self.install as i, Supervisor(i, free_port()) as s:
+            broken = self.stage(i, BAD, b"broken",
+                                server=b"print('fixture-startup-failure', flush=True)\nraise SystemExit(7)\n")
+            with self.assertRaises(u.UpdateError) as error:
+                s.activate(broken)
+            self.assertIn("fixture-startup-failure", str(error.exception.__cause__))
+            self.assertIn("fixture-startup-failure", s.last_child_log)
+            self.assertEqual(i.read(), (None, None))
+
+
 if __name__ == "__main__":
     unittest.main()

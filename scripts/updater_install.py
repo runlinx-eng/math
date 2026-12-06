@@ -4,18 +4,16 @@ Trusted controller only. No browser endpoint, network download or production
 launcher calls this module yet. Keep the supervisor outside version payloads.
 """
 from dataclasses import asdict, dataclass
+import http.client
 import json
 import os
 from pathlib import Path
 import re
-import socket
 import stat
 import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import URLError
-from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 import uuid
 
 from updater import REQUIRED, UpdateError, _hex
@@ -225,13 +223,8 @@ class Install:
         return record
 
 
-class _NoHealthRedirects(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise UpdateError("health check must not redirect")
-
-
 class Supervisor:
-    """Own only our child process, switch after exact-root health verification."""
+    """Own only our child process, switch after exact-root/child health verification."""
     def __init__(self, install, port=43827, startup_timeout=12):
         if type(port) is not int or not 1 <= port <= 65535:
             raise UpdateError("invalid local port")
@@ -240,7 +233,8 @@ class Supervisor:
         self.startup_timeout = startup_timeout
         self.child = None
         self.running = None
-        self.opener = build_opener(ProxyHandler({}), _NoHealthRedirects())
+        self._log = None
+        self.last_child_log = ""
 
     def __enter__(self):
         return self
@@ -252,26 +246,33 @@ class Supervisor:
         if self.child is not None:
             raise UpdateError("controller already owns a child")
         root = self.install.path(record)
-        # Do not start/stop any unrelated listener or silently reuse a server.
+        # Only the child binds the listener. A timed-out connection to an
+        # unused port (observed on Windows) is not a valid availability test.
+        probe = uuid.uuid4().hex
+        self.last_child_log = ""
+        self._log = tempfile.TemporaryFile(mode="w+b")
         try:
-            with socket.create_connection(("127.0.0.1", self.port), timeout=0.3):
-                raise UpdateError("local port already occupied")
-        except ConnectionRefusedError:
-            pass
-        self.child = subprocess.Popen(
-            [sys.executable, "-I", str(CHILD), str(root / "scripts/server.py"),
-             str(self.port)], cwd=root, stdin=subprocess.PIPE, close_fds=True)
-        try:
+            self.child = subprocess.Popen(
+                [sys.executable, "-I", "-u", str(CHILD),
+                 str(root / "scripts/server.py"), str(self.port), probe],
+                cwd=root, stdin=subprocess.PIPE, stdout=self._log,
+                stderr=subprocess.STDOUT, close_fds=True)
             end = time.monotonic() + self.startup_timeout
-            url = "http://127.0.0.1:%d/health" % self.port
+            last_error = "no response"
             while time.monotonic() < end:
                 if self.child.poll() is not None:
-                    raise UpdateError("candidate server exited before health check")
+                    raise UpdateError("candidate server exited (code %s)" % self.child.returncode)
+                # Direct numeric loopback HTTP; no proxy, redirects or
+                # inference from another process's ordinary /health response.
+                conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=0.5)
                 try:
-                    with self.opener.open(url, timeout=0.5) as response:
-                        if response.geturl() != url or response.status != 200:
-                            raise UpdateError("unexpected health response")
-                        raw = response.read(STATE_LIMIT + 1)
+                    conn.request("GET", "/health", headers={
+                        "Connection": "close", "X-Math-Managed-Probe": probe})
+                    response = conn.getresponse()
+                    if (response.status != 200
+                            or response.getheader("X-Math-Managed-Child") != probe):
+                        raise UpdateError("listener is not the newly started child")
+                    raw = response.read(STATE_LIMIT + 1)
                     data = json.loads(raw)
                     if (len(raw) > STATE_LIMIT or not isinstance(data, dict)
                             or data.get("app") != APP or data.get("version") != 1
@@ -281,31 +282,44 @@ class Supervisor:
                         raise UpdateError("candidate server exited")
                     self.running = record
                     return
-                except (URLError, TimeoutError, ConnectionError):
-                    time.sleep(0.05)
-            raise UpdateError("candidate server did not become healthy")
-        except BaseException:
+                except (OSError, http.client.HTTPException) as exc:
+                    last_error = "%s: %s" % (type(exc).__name__, exc)
+                finally:
+                    conn.close()
+                time.sleep(0.05)
+            raise UpdateError("candidate server did not become healthy; last probe: " + last_error)
+        except BaseException as exc:
             self.stop()
+            if isinstance(exc, Exception):
+                raise UpdateError("%s; child log: %s" %
+                                  (exc, self.last_child_log or "(empty)")) from exc
             raise
 
     def stop(self):
         child = self.child
-        if child is None:
-            return
-        # Closing the watchdog pipe also makes a child exit if the parent dies.
-        if child.stdin is not None:
-            child.stdin.close()
-        try:
-            child.wait(timeout=4)
-        except subprocess.TimeoutExpired:
-            child.terminate()
+        if child is not None:
+            # Closing the watchdog pipe also makes a child exit if the parent dies.
+            if child.stdin is not None:
+                child.stdin.close()
             try:
-                child.wait(timeout=3)
+                child.wait(timeout=4)
             except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait(timeout=3)
-        self.child = None
-        self.running = None
+                child.terminate()
+                try:
+                    child.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait(timeout=3)
+            self.child = None
+            self.running = None
+        if self._log is not None:
+            try:
+                size = self._log.seek(0, os.SEEK_END)
+                self._log.seek(max(0, size - 4096))
+                self.last_child_log = self._log.read(4096).decode("utf-8", errors="replace")
+            finally:
+                self._log.close()
+                self._log = None
 
     def start(self):
         active, previous = self.install.read()
