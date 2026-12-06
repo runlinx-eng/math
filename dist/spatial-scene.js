@@ -37,7 +37,7 @@ function regionGeometry(theme,space){
 }
 export class SpatialScene {
   constructor(host,space,callbacks={}) {
-    this.host=host;this.space=space;this.network=space.layout==='network';this.networkVersion=space.networkVersion||48;this.defaultNetworkVersion=space.defaultNetworkVersion||GLOBAL_VERSION;this.networkView=this.network?(space.networkView||'map'):null;this.callbacks=callbacks;this.selected=null;this.hovered=null;this.previewKey=null;this.hoverThemeId=null;this.hoverMapKey=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.traceMode='direct';this.traceResult=null;this.edgeDisplay='outline';this.filter='all';this.gradeStageId='all';this.gradeStageIds=new Set();this.dirty=true;this.labels=[];this.relations=[];this.relationMode='off';this.taskWorkspaceActive=false;this.activeTargetKey=null;this.showAllNodes=this.network;this.explorationTrail=[];
+    this.host=host;this.space=space;this.network=space.layout==='network';this.networkVersion=space.networkVersion||48;this.defaultNetworkVersion=space.defaultNetworkVersion||GLOBAL_VERSION;this.networkView=this.network?(space.networkView||'map'):null;this.callbacks=callbacks;this.selected=null;this.hovered=null;this.previewKey=null;this.hoverThemeId=null;this.hoverMapKey=null;this.hoverRelatedKeys=new Set();this.hoverVisualLinks=[];this.traceMode='direct';this.traceResult=null;this.edgeDisplay='outline';this.filter='all';this.gradeStageId='all';this.gradeStageIds=new Set();this.dirty=true;this.cameraWasMoving=false;this.cameraIdleTimer=null;this.labels=[];this.relations=[];this.relationMode='off';this.taskWorkspaceActive=false;this.activeTargetKey=null;this.showAllNodes=this.network;this.explorationTrail=[];
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));this.renderer.setClearColor(this.cylinderMap?0x07090f:0xf5f4ef,this.cylinderMap?0:1);
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -52,7 +52,7 @@ export class SpatialScene {
     this.controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
     this.controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_ROTATE};
     this.controls.minPolarAngle=this.network?.0001:.04;this.controls.maxPolarAngle=Math.PI-.04;this.controls.listenToKeyEvents(this.canvas);
-    this.controls.addEventListener('change',()=>{this.dirty=true;callbacks.onCameraChange?.();});
+    this.controls.addEventListener('change',()=>{this.cameraWasMoving=true;clearTimeout(this.cameraIdleTimer);this.cameraIdleTimer=setTimeout(()=>{this.cameraIdleTimer=null;if(!this.cameraWasMoving)return;this.cameraWasMoving=false;this.dirty=true;this.callbacks.onSettled?.();},180);this.dirty=true;callbacks.onCameraChange?.();});
     this.controls.addEventListener('start',()=>{this.tween=null;callbacks.onStart?.();});
     this.controls.addEventListener('end',()=>callbacks.onSettled?.());
     this.scene.add(new THREE.HemisphereLight(0xffffff,0x8e9c91,2));
@@ -1126,7 +1126,7 @@ export class SpatialScene {
     // Pointer-independent overlays need not trigger a full DOM layout on every camera frame.
     // Keep WebGL movement and 3D relationship projections frequent; refresh labels/panels at
     // most about 10 times per second during animation, and always on the settled frame.
-    const isMoving=!!this.tween||!!this.viewTransition;
+    const isMoving=!!this.tween||!!this.viewTransition||this.cameraWasMoving;
     if(!isMoving||this.lastOverlayFrame===undefined||time-this.lastOverlayFrame>=95){
       this.exclusions=this.callbacks.onMove?.()||[];
       this.updateLabels();this.lastOverlayFrame=time;
