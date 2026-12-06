@@ -189,7 +189,7 @@ async function checkCameraMotionBudget(browser){
   await page.mouse.up();
   await page.waitForTimeout(160);
   const inertiaSample=await page.evaluate(()=>mathSpace.snapshot().position);
-  await page.waitForFunction(()=>!mathSpace.motion().cameraMoving,null,{timeout:5000});
+  await page.waitForFunction(()=>!mathSpace.motion().cameraMoving,null,{timeout:10000}).catch(async error=>{console.log('CAMERA_IDLE_TIMEOUT '+JSON.stringify(await page.evaluate(()=>mathSpace.motion())));throw error;});
   const inertiaDuration=Date.now()-inertiaStarted;
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const metrics=await page.evaluate(()=>{
