@@ -157,6 +157,7 @@ async function checkCameraMotionBudget(browser){
    return null;
   });
   check(!!dragPoint,'selected map leaves an unobstructed canvas area for a real drag');
+  await page.waitForFunction(()=>!mathSpace.motion().cameraMoving);
   await page.evaluate(key=>{
    const probe={stage:'idle',frames:{drag:0,inertia:0},labels:{drag:0,inertia:0},guide:{drag:0,inertia:0}};
    window.__cameraMotionProbe=probe;
@@ -190,7 +191,7 @@ async function checkCameraMotionBudget(browser){
   await page.mouse.up();
   await page.waitForTimeout(160);
   const inertiaSample=await page.evaluate(()=>mathSpace.snapshot().position);
-  await page.waitForTimeout(900);
+  await page.waitForFunction(()=>!mathSpace.motion().cameraMoving,null,{timeout:5000});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const metrics=await page.evaluate(()=>{
    window.__cameraMotionProbe.stage='done';
@@ -202,8 +203,8 @@ async function checkCameraMotionBudget(browser){
   check(metrics.frames.drag>=15&&metrics.frames.inertia>=10,'probe observes both active dragging and inertial animation frames');
   check(metrics.labels.drag>0&&metrics.labels.drag<=Math.ceil(metrics.frames.drag/2),'label layout is refreshed at a bounded rate during manual rotation');
   check(metrics.guide.drag>0&&metrics.guide.drag<=Math.ceil(metrics.frames.drag/2),'camera guide DOM is refreshed at a bounded rate during manual rotation');
-  check(metrics.labels.inertia<=Math.ceil(metrics.frames.inertia/2),'label layout remains throttled during post-release inertia');
-  check(metrics.guide.inertia<=Math.ceil(metrics.frames.inertia/2),'camera guide DOM remains throttled during post-release inertia');
+  check(metrics.labels.inertia>0&&metrics.labels.inertia<=Math.ceil(metrics.frames.inertia/2),'label layout remains throttled and refreshes on the settled camera frame');
+  check(metrics.guide.inertia>0&&metrics.guide.inertia<=Math.ceil(metrics.frames.inertia/2),'camera guide DOM remains throttled and refreshes after inertia');
  }finally{await context.close();}
 }
 
