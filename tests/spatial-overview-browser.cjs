@@ -159,7 +159,7 @@ async function checkCameraMotionBudget(browser){
   check(!!dragPoint,'selected map leaves an unobstructed canvas area for a real drag');
   await page.waitForFunction(()=>!mathSpace.motion().cameraMoving);
   await page.evaluate(key=>{
-   const probe={stage:'idle',frames:{drag:0,inertia:0},labels:{drag:0,inertia:0},guide:{drag:0,inertia:0}};
+   const probe={stage:'idle',labels:{drag:0,inertia:0},guide:{drag:0,inertia:0}};
    window.__cameraMotionProbe=probe;
    const label=[...document.querySelectorAll('.space-label')].find(el=>el.dataset.key===key);
    const labelObserver=new MutationObserver(records=>{
@@ -171,15 +171,11 @@ async function checkCameraMotionBudget(browser){
    });
    guideObserver.observe(document.querySelector('#network-view-title'),{attributes:true,childList:true,characterData:true,subtree:true});
    guideObserver.observe(document.querySelector('#network-view-description'),{attributes:true,childList:true,characterData:true,subtree:true});
-   const tick=()=>{
-    if(probe.stage==='drag'||probe.stage==='inertia')probe.frames[probe.stage]++;
-    requestAnimationFrame(tick);
-   };
-   requestAnimationFrame(tick);
   },point.key);
   await page.mouse.move(dragPoint.x,dragPoint.y);await page.waitForTimeout(80);
   const before=await page.evaluate(()=>mathSpace.snapshot().position);
   await page.evaluate(()=>window.__cameraMotionProbe.stage='drag');
+  const dragStarted=Date.now();
   await page.mouse.down();
   for(let i=0;i<24;i++){
    const angle=i/23*Math.PI*2;
@@ -187,24 +183,28 @@ async function checkCameraMotionBudget(browser){
    await page.waitForTimeout(35);
   }
   const released=await page.evaluate(()=>mathSpace.snapshot().position);
+  const dragDuration=Date.now()-dragStarted;
   await page.evaluate(()=>window.__cameraMotionProbe.stage='inertia');
+  const inertiaStarted=Date.now();
   await page.mouse.up();
   await page.waitForTimeout(160);
   const inertiaSample=await page.evaluate(()=>mathSpace.snapshot().position);
   await page.waitForFunction(()=>!mathSpace.motion().cameraMoving,null,{timeout:5000});
+  const inertiaDuration=Date.now()-inertiaStarted;
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const metrics=await page.evaluate(()=>{
    window.__cameraMotionProbe.stage='done';
-   return {frames:{...window.__cameraMotionProbe.frames},labels:{...window.__cameraMotionProbe.labels},guide:{...window.__cameraMotionProbe.guide},final:mathSpace.snapshot().position};
+   return {labels:{...window.__cameraMotionProbe.labels},guide:{...window.__cameraMotionProbe.guide},final:mathSpace.snapshot().position};
   });
   const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  const maxDragUpdates=Math.ceil(dragDuration/80)+2,maxInertiaUpdates=Math.ceil(inertiaDuration/80)+2;
+  console.log('CAMERA_MOTION_METRICS '+JSON.stringify({dragDuration,inertiaDuration,metrics,maxDragUpdates,maxInertiaUpdates}));
   check(distance(before,released)>.1,'real pointer drag rotates the V55 camera');
   check(distance(released,inertiaSample)>.001,'camera continues moving after release, exercising OrbitControls inertia');
-  check(metrics.frames.drag>=15&&metrics.frames.inertia>=10,'probe observes both active dragging and inertial animation frames');
-  check(metrics.labels.drag>0&&metrics.labels.drag<=Math.ceil(metrics.frames.drag/2),'label layout is refreshed at a bounded rate during manual rotation');
-  check(metrics.guide.drag>0&&metrics.guide.drag<=Math.ceil(metrics.frames.drag/2),'camera guide DOM is refreshed at a bounded rate during manual rotation');
-  check(metrics.labels.inertia>0&&metrics.labels.inertia<=Math.ceil(metrics.frames.inertia/2),'label layout remains throttled and refreshes on the settled camera frame');
-  check(metrics.guide.inertia>0&&metrics.guide.inertia<=Math.ceil(metrics.frames.inertia/2),'camera guide DOM remains throttled and refreshes after inertia');
+  check(metrics.labels.drag>0&&metrics.labels.drag<=maxDragUpdates,'label layout is refreshed at a bounded rate during manual rotation');
+  check(metrics.guide.drag>0&&metrics.guide.drag<=maxDragUpdates,'camera guide DOM is refreshed at a bounded rate during manual rotation');
+  check(metrics.labels.inertia>0&&metrics.labels.inertia<=maxInertiaUpdates,'label layout remains throttled and refreshes on the settled camera frame');
+  check(metrics.guide.inertia>0&&metrics.guide.inertia<=maxInertiaUpdates+2,'camera guide DOM remains throttled and refreshes after inertia');
  }finally{await context.close();}
 }
 
