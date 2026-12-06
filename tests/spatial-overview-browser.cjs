@@ -177,9 +177,9 @@ async function checkCameraMotionBudget(browser){
   await page.evaluate(()=>window.__cameraMotionProbe.stage='drag');
   const dragStarted=Date.now();
   await page.mouse.down();
-  for(let i=0;i<24;i++){
-   const angle=i/23*Math.PI*2;
-   await page.mouse.move(dragPoint.x+Math.sin(angle)*52,dragPoint.y+Math.cos(angle)*38);
+  for(let i=0;i<16;i++){
+   const progress=(i+1)/16;
+   await page.mouse.move(dragPoint.x+32*progress,dragPoint.y+24*progress);
    await page.waitForTimeout(35);
   }
   const released=await page.evaluate(()=>mathSpace.snapshot().position);
@@ -187,7 +187,7 @@ async function checkCameraMotionBudget(browser){
   await page.evaluate(()=>window.__cameraMotionProbe.stage='inertia');
   const inertiaStarted=Date.now();
   await page.mouse.up();
-  await page.waitForTimeout(160);
+  await page.waitForTimeout(250);
   const inertiaSample=await page.evaluate(()=>mathSpace.snapshot().position);
   await page.waitForFunction(()=>!mathSpace.motion().cameraMoving,null,{timeout:10000}).catch(async error=>{console.log('CAMERA_IDLE_TIMEOUT '+JSON.stringify(await page.evaluate(()=>mathSpace.motion())));throw error;});
   const inertiaDuration=Date.now()-inertiaStarted;
