@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/updater*.py'
       - 'scripts/build_local_update.py'
+      - 'scripts/server.py'
       - 'tests/test_updater*.py'
       - '.github/workflows/local-updater-tests.yml'
   push:
@@ -11,6 +12,7 @@ on:
     paths:
       - 'scripts/updater*.py'
       - 'scripts/build_local_update.py'
+      - 'scripts/server.py'
       - 'tests/test_updater*.py'
       - '.github/workflows/local-updater-tests.yml'
   workflow_dispatch:

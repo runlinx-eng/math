@@ -1,6 +1,6 @@
 # Issue #516 — 本机更新隔离基础（候选）
 
-当前阶段仅实现纯版本判定及更新包暂存；未接入运行中的本地服务、设置界面、下载或安装。原启动方式、学习数据及 VPS 不变。
+候选已增加版本判定、固定来源下载、隔离暂存及托管版本切换。尚未接入现有启动入口、生产更新界面或正式发布。原启动方式、学习数据及 VPS 不变。
 
 ## 包合同 v1（候选）
 - JSON 清单字段仅 schema=1、repository=runlinx-eng/math、commit（40 位小写十六进制 SHA）、size（正整数）、sha256（64 位小写十六进制）。清单由未来的可信发布解析层提供；SHA-256 校验完整性，不等同签名或真实性证明。
@@ -16,10 +16,17 @@
 4. 本机维护入口及同源授权请求；真实 Chromium 的同一 origin/profile、SW 更新及旧记录/备份保全。
 5. 通过适用 Required 和独立实机验收后才可正式启用。当前代码不构成可更新的软件。
 
-## 第二阶段：固定 GitHub 来源与候选包（待验）
+## 第二阶段：固定 GitHub 来源与候选包（ce0039d5 三平台与 Required 通过）
 - 新增 updater_remote.py：固定仓库 API，查询 main、比较已安装 SHA 的前向祖先关系，核对当前 main 的 Required push workflow 及实际 required-checks job。拒绝旧 SHA、失败/未完成最新 run、分叉/降级、缺失验证。网络/限流异常由未来界面处理，不能阻断学习启动。
 - 正式候选包约定为非 draft、非 prerelease 的 GitHub Release，tag 为 local-update-<完整 SHA>，必须是指向当前已验证 main 的轻量 tag；仅接受 manifest.json、math-explorer.zip，要求 GitHub API 返回 uploaded、精确 size 和 sha256 digest，并与清单交叉验证。没有对应 release 显示等待发布。本阶段不创建 release、不变更仓库发布权限，也不声称 SHA256 等同独立签名。信任边界仍为 GitHub HTTPS 与仓库发布权限；生产启用前须决定签名/防回退/发布授权。
 - Transport 不接受外部输入 URL、token、任意跳转或 HTTP。API 禁重定向；release 下载仅可转至预设 GitHub CDN。限制 JSON、包字节数、socket timeout 与读循环 deadline（非硬实时绝对上限）；失败清理私有临时文件。重新检查 release 后仅调用隔离暂存，不执行程序或替换安装。
 - build_local_update.py 从精确 Git commit 导出所有已跟踪 dist/ 与 scripts/server.py，拒绝非普通文件及遗漏，忽略 dirty/untracked 工作区，生成包和清单并实测暂存。CI 三平台跑合成测试、Linux 额外构建真实 checkout 候选；未正式发布。完整资源依赖、实际 Mac/Windows 安装、签名及发布权限仍待核验。
 - 手工候选构建（仅本地文件）：python3 scripts/build_local_update.py --commit <40位SHA> --output <新的输出目录>。运行测试：python3 -m unittest discover -s tests -p 'test_updater*.py' -v。
 - 下一阶段：正式候选发布决策与发行包来源实证、独立安装目录/稳定监管/回退；之后接本机 UI 和真实浏览器数据保全。当前模块尚未用于运行中的产品。
+
+## 第三阶段：独立托管版本及回退（待验）
+- updater_install.py / updater_child.py 是独立稳定控制层候选，保持在发行 payload 外。没有接入当前启动脚本或浏览器 API。初始化仅允许 Git 工作树外的空专用目录。versions/ 为独立槽位，staging/ 为专用暂存，state.json 以同目录临时文件、fsync、原子 replace 保存 active/previous；不原地覆盖运行目录或访问浏览器数据。禁止另一个控制器同时持有安装锁。
+- 仅信任同一控制器的已校验暂存结果，adopt 不接受外部任意目录。启动实际版本的 scripts/server.py，校验本机 /health 的 app、version、精确 project_root 及自有进程仍活着，成功才提交版本指针。保持同一端口，绝不停止其他监听程序。版本启动失败或指针写入失败重启旧版；当前版本下次启动失败时尝试保留的上一版本；手工回退也须重新验证健康。
+- 子进程使用私有 stdin 管道监控控制器，EOF 退出；控制器仅可结束自身创建的进程。旧槽位保留，暂不实现自动删除。原子状态替换和管道监控不是任意断电、磁盘损坏或恶意本机进程的完整防护；尚未验证真实浏览器资源/SW 同版本与持续学习现场、启动后的长期稳定性，不以 /health 代替产品验收。
+- 测试用合成包、真实 server.py 子进程及临时端口，覆盖重复控制器、开发目录拒绝、外部 payload 拒绝、真实同端口切换和手动回退、候选启动失败、状态写入失败、重启恢复、端口冲突、管道 EOF 退出；未涉及真实用户数据。CI 继续三平台运行，不改变 Required。
+- 后续：确定正式发布/真实性政策及稳定控制器首装与更新兼容规则，接入受授权的本机维护入口与安全的后台执行队列，浏览器更新前保存现场、切换后验证准确资源 release 及同一 origin/profile 记录逐值保全。现有本机启动方式及 VPS 不变。
