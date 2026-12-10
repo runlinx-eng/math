@@ -40,7 +40,7 @@ a:not(.button){color:#205943}#open[aria-disabled=true]{pointer-events:none;opaci
 <button id="rollback" type="button" disabled>回退上一版本</button>
 </div>
 <p><a id="changes" href="https://github.com/runlinx-eng/math" target="_blank" rel="noopener noreferrer">查看 GitHub 版本</a></p>
-<p class="quiet">更新或回退前，请保存当前学习现场、导出学习备份，并关闭其他数学探索页面。更新不会主动清除浏览器学习记录。完成后重新打开数学探索。</p>
+<p class="quiet">更新或回退前，请关闭其他数学探索页面。测试阶段不要求备份学习数据。完成后重新打开数学探索。</p>
 </section>
 <p class="quiet">没有网络时可以继续使用本机版本。检查更新不会自动安装。</p>
 </main></body></html>
@@ -80,7 +80,7 @@ async function refresh(){
 async function act(action){
   if(!state||pending||state.busy)return;
   const target=action==='update'?state.latest:action==='rollback'?state.previous:null;
-  if(action!=='check'&&(!sha(target)||!confirm('确认已保存学习现场、导出备份并关闭其他学习页面？操作将重新启动本机数学探索。')))return;
+  if(action!=='check'&&(!sha(target)||!confirm('确认已关闭其他数学探索页面？操作将重新启动本机数学探索。')))return;
   pending=true;draw(state);
   try{
     const r=await fetch('/action',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Math-Update-Token':token},body:JSON.stringify({action,target})});

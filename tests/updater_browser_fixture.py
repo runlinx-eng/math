@@ -28,12 +28,9 @@ def main():
         build(repo, NEW, root / "new")
         managed = bootstrap(root / "managed", root / "old", OLD)
         remote_fixture.OLD, remote_fixture.NEW = OLD, NEW
-        remote_fixture.TAG = remote_fixture.r.tag_for(NEW)
         remote = remote_fixture.FakeTransport()
         remote.main = NEW
-        remote.tag_sha = NEW
         remote.package = (root / "new" / PACKAGE).read_bytes()
-        remote.manifest = (root / "new" / MANIFEST).read_bytes()
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]

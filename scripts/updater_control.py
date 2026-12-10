@@ -17,13 +17,14 @@ import shutil
 import socket
 import socketserver
 import sys
+import tempfile
 import threading
 import webbrowser
 
 from updater import Manifest, UpdateError, _hex, stage_package
 from updater_install import Install, Supervisor
 from updater_child import release_name
-from updater_remote import check_update, download_update, MANIFEST, PACKAGE
+from updater_remote import check_update, download_package, download_update, MANIFEST, PACKAGE
 from updater_ui import page, SCRIPT
 
 CONTROLLER_FILES = ("updater.py", "updater_remote.py", "updater_install.py",
@@ -33,7 +34,7 @@ CANDIDATE_MESSAGES = {
     "current": "当前已是最新版本。",
     "available": "有通过检查的更新，可以下载并安装。",
     "blocked": "版本不是当前安装的后续版本，已阻止更新。",
-    "waiting": "最新版本尚未通过检查或尚未发布更新包。",
+    "waiting": "最新主线尚未通过检查，请继续使用当前版本。",
 }
 
 
@@ -123,10 +124,10 @@ class Controller:
                 latest = result.main
                 message = CANDIDATE_MESSAGES[result.status]
             elif action == "update":
-                payload = download_update(active.commit, candidate, self.install.staging,
-                                          self.transport)
+                payload, manifest = download_update(active.commit, candidate, self.install.staging,
+                                                    self.transport)
                 verify_transition(self.install.path(active), payload)
-                version = self.install.adopt(payload, candidate.manifest)
+                version = self.install.adopt(payload, manifest)
                 with self.lock:
                     self.state["message"] = "下载验证完成，正在启动新版本…"
                 self.supervisor.activate(version)
@@ -311,6 +312,16 @@ def bootstrap(root, package_dir, expected_commit):
     return install.root
 
 
+def install_from_main(root, transport=None):
+    """One-time install from a trusted copy of the controller, without Git."""
+    candidate = check_update(None, transport)
+    if candidate.status != "available":
+        raise UpdateError("latest main has not passed Required")
+    with tempfile.TemporaryDirectory(prefix="math-install-") as tmp:
+        download_package(None, candidate, tmp, transport)
+        return bootstrap(root, tmp, candidate.main)
+
+
 def run(root, port=43827, open_browser=False):
     with Install(root) as install, Supervisor(install, port) as supervisor:
         supervisor.start()
@@ -343,12 +354,16 @@ def main():
     init.add_argument("--root", type=Path, required=True)
     init.add_argument("--package-dir", type=Path, required=True)
     init.add_argument("--commit", required=True)
+    first = sub.add_parser("install")
+    first.add_argument("--root", type=Path, required=True)
     start = sub.add_parser("run")
     start.add_argument("--port", type=int, default=43827)
     start.add_argument("--open", action="store_true")
     args = parser.parse_args()
     if args.command == "init":
         print("初始化完成：" + str(bootstrap(args.root, args.package_dir, args.commit)))
+    elif args.command == "install":
+        print("初始化完成：" + str(install_from_main(args.root)))
     else:
         root = Path(__file__).resolve().parent.parent
         if Path(__file__).resolve().parent.name != "controller":

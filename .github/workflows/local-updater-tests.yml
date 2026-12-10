@@ -9,7 +9,6 @@ on:
       - 'tests/updater_browser_fixture.py'
       - 'tests/local-updater-browser.cjs'
       - '.github/workflows/local-updater-tests.yml'
-      - '.github/workflows/publish-local-update.yml'
   push:
     branches: [main]
     paths:
@@ -20,7 +19,6 @@ on:
       - 'tests/updater_browser_fixture.py'
       - 'tests/local-updater-browser.cjs'
       - '.github/workflows/local-updater-tests.yml'
-      - '.github/workflows/publish-local-update.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -48,6 +47,39 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: python scripts/build_local_update.py --commit "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/math-local-update-candidate"
+
+      - name: Verify real public GitHub source ZIP against exact checkout
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tempfile
+          import os
+          from pathlib import Path
+          import zipfile
+
+          sys.path.insert(0, "scripts")
+          from updater_remote import Transport, package_source, PACKAGE
+          from updater import stage_package
+
+          sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          expected = Path(os.environ["RUNNER_TEMP"]) / "math-local-update-candidate" / PACKAGE
+          with tempfile.TemporaryDirectory() as temp:
+              root = Path(temp)
+              source, package = root / "source.zip", root / PACKAGE
+              with source.open("xb") as out:
+                  Transport().archive(sha, out)
+              manifest = package_source(source, package, sha)
+              with zipfile.ZipFile(expected) as a, zipfile.ZipFile(package) as b:
+                  assert sorted(a.namelist()) == sorted(b.namelist())
+                  for name in a.namelist():
+                      assert a.read(name) == b.read(name), name
+                  count = len(a.namelist())
+              stage_package(package, manifest, sha, root / "stage")
+              print(f"LOCAL_SOURCE_HTTPS_OK {sha} files={count} source_bytes={source.stat().st_size}")
+          PY
 
       - name: Retain verified candidate package for independent acceptance
         if: runner.os == 'Linux'
