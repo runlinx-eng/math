@@ -8,8 +8,8 @@
 
 | 操作 | Mac | Windows |
 | --- | --- | --- |
-| 启动现有本地版本 | 启动数学探索.command | Start Math Explorer.cmd |
-| 更新并启动 | 更新并启动数学探索.command | Update and Start Math Explorer.cmd |
+| 启动现有本地版本 | 启动数学探索.command | Start-Math-Explorer.cmd |
+| 更新并启动 | Update-and-Start.command | Update and Start-Math-Explorer.cmd |
 
 需要 Git（更新时）和 Python 3。第一次取得新入口只需在原 Git 仓库执行普通 Git 更新，前提是当前 main、工作区干净、已关闭旧学习页面及启动窗口。ZIP 解压目录可直接启动，但不是 Git clone，不能执行一键 Git 更新。
 

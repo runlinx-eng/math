@@ -140,7 +140,7 @@ class GitUpdateTests(unittest.TestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", self.port))
             s.listen()
-            with self.assertRaises(UpdateError):
+            with self.assertRaisesRegex(UpdateError, "仍在使用端口"):
                 self.run_update()
         self.unchanged()
         self.assertEqual(self.run_update(), (self.old, target))

@@ -19,7 +19,7 @@ VPS 在线预览部署说明见 [云端预览部署](docs/deployment/vps.md)。�
 
 ## 打开
 
-Mac 双击 **启动数学探索.command**，Windows 双击 **Start Math Explorer.cmd**，或在本目录运行：
+Mac 双击 **启动数学探索.command**，Windows 双击 **Start-Math-Explorer.cmd**，或在本目录运行：
 
 ```sh
 python3 scripts/server.py --open
@@ -31,7 +31,7 @@ python3 scripts/server.py --open
 
 ## 本机软件更新（#516）
 
-使用原本地 Git 仓库即可，不需要独立安装。Mac 双击「更新并启动数学探索.command」，Windows 双击「Update and Start Math Explorer.cmd」；更新仅在当前 main 且工作区干净时获取 origin/main 并快进，不会强制覆盖本地工作。关闭旧学习页面与启动窗口后再更新。继续使用同一浏览器、同一配置和原地址，保留学习记录及备份恢复。正式学习时不得主动清除学习数据；长期持久化与跨版本兼容需在正式学习前验收。详见[本机启动与更新说明](docs/local-updater-candidate.md)。
+使用原本地 Git 仓库即可，不需要独立安装。Mac 双击「Update-and-Start.command」，Windows 双击「Update and Start-Math-Explorer.cmd」；更新仅在当前 main 且工作区干净时获取 origin/main 并快进，不会强制覆盖本地工作。关闭旧学习页面与启动窗口后再更新。继续使用同一浏览器、同一配置和原地址，保留学习记录及备份恢复。正式学习时不得主动清除学习数据；长期持久化与跨版本兼容需在正式学习前验收。详见[本机启动与更新说明](docs/local-updater-candidate.md)。
 
 ## 这一版怎样使用
 

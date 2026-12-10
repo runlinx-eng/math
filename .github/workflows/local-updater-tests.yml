@@ -6,9 +6,9 @@ on:
       - 'scripts/server.py'
       - 'tests/test_git_update.py'
       - '启动数学探索.command'
-      - '更新并启动数学探索.command'
-      - 'Start Math Explorer.cmd'
-      - 'Update and Start Math Explorer.cmd'
+      - 'Update-and-Start.command'
+      - 'Start-Math-Explorer.cmd'
+      - 'Update and Start-Math-Explorer.cmd'
       - '.github/workflows/local-updater-tests.yml'
   push:
     branches: [main]
@@ -17,9 +17,9 @@ on:
       - 'scripts/server.py'
       - 'tests/test_git_update.py'
       - '启动数学探索.command'
-      - '更新并启动数学探索.command'
-      - 'Start Math Explorer.cmd'
-      - 'Update and Start Math Explorer.cmd'
+      - 'Update-and-Start.command'
+      - 'Start-Math-Explorer.cmd'
+      - 'Update and Start-Math-Explorer.cmd'
       - '.github/workflows/local-updater-tests.yml'
   workflow_dispatch:
 permissions:

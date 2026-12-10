@@ -46,14 +46,17 @@ def clean_main(root):
 
 
 def require_stopped(port):
+    # Probe actual bind availability. A Windows connect to an unused port can
+    # time out rather than return ECONNREFUSED. Never share an occupied port.
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=1):
-            pass
-    except ConnectionRefusedError:
-        return
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            if os.name == "nt":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            else:
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind(("127.0.0.1", port))
     except OSError as exc:
-        raise UpdateError("无法确认本机服务已经关闭。") from exc
-    raise UpdateError("本机数学探索或其他程序仍在使用端口。请先关闭原启动窗口。")
+        raise UpdateError("本机数学探索或其他程序仍在使用端口，或端口无法绑定。请先关闭原启动窗口。") from exc
 
 
 def update(root=ROOT, port=PORT):
