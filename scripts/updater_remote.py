@@ -1,38 +1,32 @@
-"""Candidate GitHub release resolver and bounded HTTPS downloader (#516).
+"""Download an exact Required-verified main commit directly from GitHub (#516).
 
-Trust boundary: fixed public repository, HTTPS, exact main/CI/tag/asset
-identity. No credentials, shell commands, installation or UI entrypoints.
-A repository compromise is not addressed by digest checking alone.
+No Release, publication workflow, Git executable or repository credentials.
+HTTPS and the immutable commit URL are the source trust boundary; the local
+package digest protects staging integrity, not an independent signature.
 """
 from dataclasses import dataclass
+from copy import copy
 import hashlib
 import io
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import (Request, HTTPRedirectHandler, build_opener,
-                            ProxyHandler)
+from urllib.request import Request, HTTPRedirectHandler, build_opener, ProxyHandler
+import zipfile
 
-from updater import (Manifest, UpdateError, REPOSITORY, MAX_ARCHIVE,
-                     CHUNK, _hex, stage_package)
+from updater import (Manifest, UpdateError, REPOSITORY, MAX_ARCHIVE, MAX_EXPANDED,
+                     MAX_FILES, MAX_FILE, CHUNK, _hex, _path, _inventory, stage_package)
 
 API = "https://api.github.com/repos/" + REPOSITORY
-WEB = "https://github.com/" + REPOSITORY
+SOURCE = "https://codeload.github.com/" + REPOSITORY + "/zip/"
 REQUIRED_WORKFLOW = ".github/workflows/pull-request-baseline.yml"
 PACKAGE = "math-explorer.zip"
 MANIFEST = "manifest.json"
 MAX_JSON = 4 * 1024 * 1024
-MAX_MANIFEST = 16 * 1024
-CDN = {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
-
-
-def tag_for(sha):
-    if not _hex(sha, 40):
-        raise UpdateError("invalid release commit")
-    return "local-update-" + sha
 
 
 def _https_host(url):
@@ -58,7 +52,7 @@ class Transport:
     """Fixed endpoints; bounded response bytes and time checks per read."""
     def __init__(self):
         self.api = build_opener(ProxyHandler({}), _Redirects(set()))
-        self.assets = build_opener(ProxyHandler({}), _Redirects(CDN))
+        self.source = build_opener(ProxyHandler({}), _Redirects(set()))
 
     def _copy(self, opener, url, out, limit, deadline, hosts):
         if _https_host(url) not in hosts:
@@ -110,22 +104,17 @@ class Transport:
             raise UpdateError("invalid GitHub API response")
         return value
 
-    def asset(self, sha, name, size, digest, out):
-        if (name not in (MANIFEST, PACKAGE) or type(size) is not int
-                or not 0 < size <= (MAX_MANIFEST if name == MANIFEST else MAX_ARCHIVE)
-                or not _hex(digest, 64)):
-            raise UpdateError("invalid release asset")
-        url = WEB + "/releases/download/" + tag_for(sha) + "/" + name
-        actual = self._copy(self.assets, url, out, size, 300, {"github.com"} | CDN)
-        if actual != (size, digest):
-            raise UpdateError("release asset size or digest mismatch")
+    def archive(self, sha, out):
+        if not _hex(sha, 40):
+            raise UpdateError("invalid source commit")
+        self._copy(self.source, SOURCE + sha, out, MAX_ARCHIVE, 300,
+                   {"codeload.github.com"})
 
 
 @dataclass(frozen=True)
 class Candidate:
     status: str
     main: str
-    manifest: Manifest | None = None
     reason: str = ""
 
 
@@ -171,77 +160,92 @@ def _ci_ok(transport, sha):
             and required[0].get("conclusion") == "success")
 
 
-def _asset_meta(release, name):
-    assets = release.get("assets")
-    if not isinstance(assets, list):
-        raise UpdateError("invalid release assets")
-    matches = [a for a in assets if a.get("name") == name]
-    if len(matches) != 1:
-        raise UpdateError("missing or ambiguous release asset")
-    a = matches[0]
-    digest = a.get("digest")
-    size = a.get("size")
-    if (a.get("state") != "uploaded" or not isinstance(digest, str)
-            or not digest.startswith("sha256:") or not _hex(digest[7:], 64)
-            or type(size) is not int
-            or not 0 < size <= (MAX_MANIFEST if name == MANIFEST else MAX_ARCHIVE)):
-        raise UpdateError("unverified release asset metadata")
-    return size, digest[7:]
-
-
 def check_update(installed, transport=None):
-    """Network errors propagate; callers display them and leave installed code alone."""
-    if not _hex(installed, 40):
+    """None means an explicit first installation, not an update or downgrade."""
+    if installed is not None and not _hex(installed, 40):
         raise UpdateError("invalid installed commit")
     t = transport if transport is not None else Transport()
     main = _main(t)
     if main == installed:
         return Candidate("current", main)
-    comparison = t.json("/compare/" + installed + "..." + main, missing_ok=True)
-    if (not comparison or comparison.get("status") != "ahead"
-            or comparison.get("merge_base_commit", {}).get("sha") != installed
-            or comparison.get("base_commit", {}).get("sha") != installed):
-        return Candidate("blocked", main, reason="not a forward update")
+    if installed is not None:
+        comparison = t.json("/compare/" + installed + "..." + main, missing_ok=True)
+        if (not comparison or comparison.get("status") != "ahead"
+                or comparison.get("merge_base_commit", {}).get("sha") != installed
+                or comparison.get("base_commit", {}).get("sha") != installed):
+            return Candidate("blocked", main, reason="not a forward update")
     if not _ci_ok(t, main):
         return Candidate("waiting", main, reason="main Required not verified")
-    tag = tag_for(main)
-    release = t.json("/releases/tags/" + tag, missing_ok=True)
-    if release is None:
-        return Candidate("waiting", main, reason="no published update package")
-    if (release.get("tag_name") != tag or release.get("draft") is not False
-            or release.get("prerelease") is not False):
-        raise UpdateError("unexpected release identity")
-    ref = t.json("/git/ref/tags/" + tag)
-    obj = ref.get("object", {})
-    if (ref.get("ref") != "refs/tags/" + tag or obj.get("type") != "commit"
-            or obj.get("sha") != main):
-        raise UpdateError("release tag not pinned to verified main")
-    msize, mdigest = _asset_meta(release, MANIFEST)
-    psize, pdigest = _asset_meta(release, PACKAGE)
-    raw = io.BytesIO()
-    t.asset(main, MANIFEST, msize, mdigest, raw)
-    manifest = Manifest.parse(json.loads(raw.getvalue()))
-    if (manifest.commit, manifest.size, manifest.sha256) != (main, psize, pdigest):
-        raise UpdateError("release manifest does not match GitHub asset metadata")
     if _main(t) != main:
         return Candidate("waiting", main, reason="main changed during check")
-    return Candidate("available", main, manifest)
+    return Candidate("available", main)
+
+
+def package_source(source, package, sha):
+    """Select only the runtime files from GitHub's commit ZIP; never extract the repo."""
+    if not _hex(sha, 40):
+        raise UpdateError("invalid source commit")
+    prefix = REPOSITORY.split("/")[-1] + "-" + sha + "/"
+    with zipfile.ZipFile(source) as src, zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as dst:
+        entries = src.infolist()
+        if len(entries) > MAX_FILES:
+            raise UpdateError("too many source entries")
+        total = 0
+        seen = set()
+        for info in entries:
+            if info.filename != info.orig_filename or not info.filename.startswith(prefix):
+                raise UpdateError("source archive does not match selected commit")
+            name = info.filename[len(prefix):]
+            if info.is_dir() or not (name.startswith("dist/") or name == "scripts/server.py"):
+                continue
+            member = copy(info)
+            member.filename = member.orig_filename = name
+            _path(member)
+            total += info.file_size
+            if (name in seen or info.file_size > MAX_FILE or total > MAX_EXPANDED):
+                raise UpdateError("duplicate or oversized source entry")
+            seen.add(name)
+            with src.open(info) as a, dst.open(name, "w") as b:
+                shutil.copyfileobj(a, b, CHUNK)
+    with zipfile.ZipFile(package) as archive:
+        _inventory(archive)
+    size = package.stat().st_size
+    with package.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    manifest = Manifest(sha, size, digest)
+    manifest.validate()
+    return manifest
+
+
+def download_package(installed, candidate, folder, transport=None):
+    """Download the selected source and build a local staging package."""
+    t = transport if transport is not None else Transport()
+    if candidate.status != "available" or check_update(installed, t) != candidate:
+        raise UpdateError("selected main is no longer available")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="source-", dir=folder) as tmp:
+        source = Path(tmp) / "source.zip"
+        package = Path(tmp) / PACKAGE
+        with source.open("xb") as out:
+            t.archive(candidate.main, out)
+        manifest = package_source(source, package, candidate.main)
+        if check_update(installed, t) != candidate:
+            raise UpdateError("main changed during download")
+        data = dict(schema=1, repository=REPOSITORY, commit=manifest.commit,
+                    size=manifest.size, sha256=manifest.sha256)
+        if (folder / PACKAGE).exists() or (folder / MANIFEST).exists():
+            raise UpdateError("package destination is not empty")
+        package.rename(folder / PACKAGE)
+        (folder / MANIFEST).write_text(json.dumps(data), encoding="utf-8")
+        return manifest
 
 
 def download_update(installed, candidate, staging_root, transport=None):
-    """Recheck release before and after download; stage only, never activate."""
-    t = transport if transport is not None else Transport()
-    fresh = check_update(installed, t)
-    if (candidate.status != "available" or fresh.status != "available"
-            or candidate.main != fresh.main or candidate.manifest != fresh.manifest):
-        raise UpdateError("selected release is no longer available")
-    m = fresh.manifest
+    """Stage an exact checked commit without modifying the active version."""
     root = Path(staging_root)
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="download-", dir=root) as tmp:
-        archive = Path(tmp) / PACKAGE
-        with archive.open("xb") as out:
-            t.asset(m.commit, PACKAGE, m.size, m.sha256, out)
-        if check_update(installed, t) != fresh:
-            raise UpdateError("release changed during download")
-        return stage_package(archive, m, fresh.main, root)
+        folder = Path(tmp)
+        manifest = download_package(installed, candidate, folder, transport)
+        return stage_package(folder / PACKAGE, manifest, candidate.main, root), manifest

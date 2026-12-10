@@ -9,7 +9,6 @@ on:
       - 'tests/updater_browser_fixture.py'
       - 'tests/local-updater-browser.cjs'
       - '.github/workflows/local-updater-tests.yml'
-      - '.github/workflows/publish-local-update.yml'
   push:
     branches: [main]
     paths:
@@ -20,7 +19,6 @@ on:
       - 'tests/updater_browser_fixture.py'
       - 'tests/local-updater-browser.cjs'
       - '.github/workflows/local-updater-tests.yml'
-      - '.github/workflows/publish-local-update.yml'
   workflow_dispatch:
 permissions:
   contents: read

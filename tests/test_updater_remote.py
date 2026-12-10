@@ -1,6 +1,5 @@
 import hashlib
 import io
-import json
 from pathlib import Path
 import subprocess
 import sys
@@ -15,11 +14,6 @@ import updater_remote as r
 from build_local_update import build
 
 OLD, NEW = "a" * 40, "b" * 40
-TAG = r.tag_for(NEW)
-
-
-def digest(raw):
-    return hashlib.sha256(raw).hexdigest()
 
 
 class FakeTransport:
@@ -29,19 +23,14 @@ class FakeTransport:
             for path in sorted(u.REQUIRED):
                 z.writestr(path, "new")
         self.package = buffer.getvalue()
-        self.manifest = json.dumps(dict(schema=1, repository=u.REPOSITORY,
-                                        commit=NEW, size=len(self.package),
-                                        sha256=digest(self.package))).encode()
         self.main = NEW
         self.forward = True
-        self.release = True
-        self.tag_sha = NEW
-        self.draft = False
         self.run_status = "success"
         self.required_status = "success"
         self.newer_failed = False
-        self.bad_digest = False
         self.bad_asset = False
+        self.bad_root = False
+        self.bad_member = False
         self.change_during_download = False
         self.calls = []
         self.assets = []
@@ -66,44 +55,39 @@ class FakeTransport:
         if path == "/actions/runs/42/attempts/1/jobs?per_page=100":
             return {"total_count": 1, "jobs": [dict(name="required-checks",
                     head_sha=NEW, status="completed", conclusion=self.required_status)]}
-        if path == "/releases/tags/" + TAG:
-            if not self.release:
-                return None
-            assets = [dict(name=name, state="uploaded", size=len(raw),
-                           digest="sha256:" + digest(raw))
-                      for name, raw in [(r.MANIFEST, self.manifest), (r.PACKAGE, self.package)]]
-            if self.bad_digest:
-                assets[1]["digest"] = None
-            if self.bad_asset:
-                assets[1]["digest"] = "sha256:" + "0" * 64
-            return dict(tag_name=TAG, draft=self.draft, prerelease=False, assets=assets)
-        if path == "/git/ref/tags/" + TAG:
-            return {"ref": "refs/tags/" + TAG, "object": {"type": "commit", "sha": self.tag_sha}}
         raise AssertionError(path)
 
-    def asset(self, sha, name, size, expected_digest, out):
+    def archive(self, sha, out):
         assert sha == NEW
-        self.assets.append(name)
-        raw = self.manifest if name == r.MANIFEST else self.package
-        if len(raw) != size or digest(raw) != expected_digest:
-            raise u.UpdateError("bad fake asset")
-        out.write(raw)
-        if name == r.PACKAGE and self.change_during_download:
+        self.assets.append(sha)
+        if self.bad_asset:
+            out.write(b"partial")
+            raise OSError("connection lost")
+        prefix = "math-" + (OLD if self.bad_root else sha) + "/"
+        with zipfile.ZipFile(io.BytesIO(self.package)) as src, zipfile.ZipFile(out, "w") as z:
+            z.writestr(prefix, b"")
+            z.writestr(prefix + "README.md", b"not installed")
+            for info in src.infolist():
+                z.writestr(prefix + info.filename, src.read(info))
+            if self.bad_member:
+                z.writestr(prefix + "dist/../escaped.txt", b"bad")
+        if self.change_during_download:
             self.main = "c" * 40
 
 
 class RemoteTests(unittest.TestCase):
-    def test_available_and_current(self):
+    def test_available_without_release_and_current(self):
         t = FakeTransport()
         c = r.check_update(OLD, t)
         self.assertEqual(c.status, "available")
-        self.assertEqual(c.manifest.sha256, digest(t.package))
+        self.assertEqual(c.main, NEW)
         self.assertEqual(r.check_update(NEW, t).status, "current")
-        self.assertEqual(t.assets, [r.MANIFEST])
+        self.assertEqual(t.assets, [])
+        self.assertFalse(any("/release" in x for x in t.calls))
 
-    def test_unverified_and_unpublished_never_fetch_assets(self):
+    def test_unverified_never_fetches_archive(self):
         for field, value in [("run_status", "failure"), ("required_status", "skipped"),
-                             ("newer_failed", True), ("release", False)]:
+                             ("newer_failed", True)]:
             t = FakeTransport()
             setattr(t, field, value)
             self.assertEqual(r.check_update(OLD, t).status, "waiting")
@@ -115,15 +99,17 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(r.check_update(OLD, t).status, "blocked")
         self.assertEqual(t.assets, [])
 
-    def test_release_identity_and_metadata_rejected(self):
-        for field, value in [("tag_sha", OLD), ("draft", True), ("bad_digest", True),
-                             ("bad_asset", True)]:
+    def test_wrong_commit_and_unsafe_member_rejected(self):
+        for field in ("bad_root", "bad_member"):
             t = FakeTransport()
-            setattr(t, field, value)
-            with self.subTest(field=field), self.assertRaises(u.UpdateError):
-                r.check_update(OLD, t)
+            setattr(t, field, True)
+            with tempfile.TemporaryDirectory() as tmp:
+                stage = Path(tmp) / "stage"
+                with self.subTest(field=field), self.assertRaises(u.UpdateError):
+                    r.download_update(OLD, r.check_update(OLD, t), stage, t)
+                self.assertEqual(list(stage.iterdir()), [])
 
-    def test_download_only_stages_and_rechecks(self):
+    def test_download_only_stages_runtime_and_rechecks(self):
         t = FakeTransport()
         c = r.check_update(OLD, t)
         with tempfile.TemporaryDirectory() as tmp:
@@ -131,12 +117,25 @@ class RemoteTests(unittest.TestCase):
             installed = root / "installed"
             installed.mkdir()
             (installed / "sentinel").write_text("old")
-            dest = r.download_update(OLD, c, root / "stage", t)
+            dest, manifest = r.download_update(OLD, c, root / "stage", t)
+            self.assertEqual(manifest.commit, NEW)
             self.assertEqual((dest / "dist/index.html").read_text(), "new")
+            self.assertFalse((dest / "README.md").exists())
             self.assertEqual((installed / "sentinel").read_text(), "old")
             self.assertEqual(list((root / "stage").iterdir()), [dest.parent])
 
-    def test_changed_release_and_failed_download_clean_up(self):
+    def test_first_install_package_without_release(self):
+        t = FakeTransport()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidate = r.check_update(None, t)
+            manifest = r.download_package(None, candidate, root, t)
+            self.assertEqual(manifest.commit, NEW)
+            self.assertEqual(manifest.sha256, hashlib.sha256((root / r.PACKAGE).read_bytes()).hexdigest())
+            self.assertTrue((root / r.MANIFEST).is_file())
+            self.assertFalse(any(x.startswith("/compare/") for x in t.calls))
+
+    def test_changed_main_and_failed_download_clean_up(self):
         t = FakeTransport()
         c = r.check_update(OLD, t)
         with tempfile.TemporaryDirectory() as tmp:
@@ -144,58 +143,48 @@ class RemoteTests(unittest.TestCase):
             t.run_status = "failure"
             with self.assertRaises(u.UpdateError):
                 r.download_update(OLD, c, stage, t)
-            self.assertFalse(stage.exists())
+            self.assertEqual(list(stage.iterdir()), [])
             t.run_status = "success"
             t.change_during_download = True
-            # Main changes during asset fetch. Fake's run evidence stays bound to NEW.
-            with self.assertRaises((u.UpdateError, AssertionError)):
+            with self.assertRaises(u.UpdateError):
                 r.download_update(OLD, c, stage, t)
             self.assertEqual(list(stage.iterdir()), [])
             t.main = NEW
             t.change_during_download = False
-            original = t.asset
-            def fail(sha, name, size, dg, out):
-                if name == r.PACKAGE:
-                    out.write(b"partial")
-                    raise OSError("connection lost")
-                return original(sha, name, size, dg, out)
-            with patch.object(t, "asset", side_effect=fail), self.assertRaises(OSError):
+            t.bad_asset = True
+            with self.assertRaises(OSError):
                 r.download_update(OLD, c, stage, t)
             self.assertEqual(list(stage.iterdir()), [])
 
-    def test_redirects_reject_non_https_and_foreign_hosts(self):
-        from urllib.request import Request
-        h = r._Redirects(r.CDN)
-        req = Request(r.WEB)
-        for url in ["http://release-assets.githubusercontent.com/x",
-                    "https://example.com/x",
-                    "https://release-assets.githubusercontent.com.evil.test/x",
-                    "https://user@release-assets.githubusercontent.com/x",
-                    "https://release-assets.githubusercontent.com:444/x"]:
-            with self.subTest(url=url), self.assertRaises(u.UpdateError):
-                h.redirect_request(req, None, 302, "", {}, url)
-        self.assertEqual(h.redirect_request(req, None, 302, "", {},
-                         "https://release-assets.githubusercontent.com/x").full_url,
-                         "https://release-assets.githubusercontent.com/x")
-
-    def test_transport_enforces_digest_and_byte_limit(self):
+    def test_source_url_and_transfer_limit(self):
         class Response(io.BytesIO):
             status = 200
             headers = {}
             def geturl(self):
-                return r.WEB
+                return r.SOURCE + NEW
         class Opener:
             def open(self, req, timeout):
+                self.url = req.full_url
                 return Response(b"abc")
         t = r.Transport()
-        t.assets = Opener()
-        self.assertRaises(u.UpdateError, t.asset, NEW, r.PACKAGE, 2,
-                          digest(b"ab"), io.BytesIO())
-        self.assertRaises(u.UpdateError, t.asset, NEW, r.PACKAGE, 3,
-                          "0" * 64, io.BytesIO())
+        t.source = Opener()
         out = io.BytesIO()
-        t.asset(NEW, r.PACKAGE, 3, digest(b"abc"), out)
+        t.archive(NEW, out)
+        self.assertEqual(t.source.url, r.SOURCE + NEW)
         self.assertEqual(out.getvalue(), b"abc")
+        with patch.object(r, "MAX_ARCHIVE", 2), self.assertRaises(u.UpdateError):
+            t.archive(NEW, io.BytesIO())
+        with self.assertRaises(u.UpdateError):
+            t.archive("main", io.BytesIO())
+
+    def test_redirects_reject_unapproved_hosts(self):
+        from urllib.request import Request
+        h = r._Redirects(set())
+        req = Request(r.SOURCE + NEW)
+        for url in ("http://codeload.github.com/x", "https://example.com/x",
+                    "https://codeload.github.com/x"):
+            with self.subTest(url=url), self.assertRaises(u.UpdateError):
+                h.redirect_request(req, None, 302, "", {}, url)
 
     def test_builder_uses_commit_not_dirty_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
