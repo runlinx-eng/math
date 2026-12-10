@@ -1,36 +1,24 @@
-# 本机一键更新（#516）
+# 本机启动和更新（#516）
 
-2026-12-10 用户确认简化：开发测试期不要求学习数据迁移、强制备份或专项数据保全验收；允许必要时手动重置测试数据。默认不主动删除浏览器记录。无需 GitHub Release 或独立发行工作流，旧发行历史保留。VPS、数学代码和普通 Git 工作区不受影响。
+2026-12-10 最终决定：现阶段仅用已有 Git 本地仓库开发和使用。不再维护独立安装、控制器、发行包或额外 GitHub API 查询。历史实现保存在 Git 与原有发行记录中。不要删除旧安装目录或开发工作区。
 
-## 日常使用
+## Mac / Windows
 
-- Mac：双击安装目录的「启动数学探索.command」。
-- Windows：双击安装目录的「Start Math Explorer.cmd」。
-- 维护页点击「检查更新」，有可用更新时关闭原学习页面，点击「立即更新」，成功后点击「打开数学探索」。
-- 新版未通过 Required、网络失败或启动失败时继续使用旧版。需要恢复时点击「回退上一版本」。不需要手动 Git 命令或等维护者发布更新包。
+在正常的 `runlinx-eng/math` Git clone 中（Mac 现有目录 `~/dev/math`；Windows 使用自己已有的 clone）：
 
-## 一次性首装或旧控制器升级
+| 操作 | Mac | Windows |
+| --- | --- | --- |
+| 启动现有本地版本 | 启动数学探索.command | Start-Math-Explorer.cmd |
+| 更新并启动 | Update-and-Start.command | Update and Start-Math-Explorer.cmd |
 
-准备 Python 3.11+，从可信的已合并 main 下载源代码并解压（或使用已更新的可信开发 checkout）。退出旧本机服务，保留旧安装目录，在源代码根目录执行以下命令。新安装目录必须不存在或为空，不覆盖旧安装。旧版更新器仍依赖 Release，因此本次要换用新控制器；以后更新直接在维护页完成。
+需要 Git（更新时）和 Python 3。第一次取得新入口只需在原 Git 仓库执行普通 Git 更新，前提是当前 main、工作区干净、已关闭旧学习页面及启动窗口。ZIP 解压目录可直接启动，但不是 Git clone，不能执行一键 Git 更新。
 
-Mac：
+更新入口仅从配置好的标准 GitHub origin 获取 main，使用 Git 的 fast-forward-only 合并；网络失败、非 main、未提交或未跟踪文件、本地独立提交、分叉、端口占用时停止，不执行 reset、clean、stash 或自动终止其他进程。Git 拒绝覆盖与新提交冲突的被忽略文件。不在更新时额外查询 GitHub Actions；沿用仓库现有主线合并门禁（并非验证每次 main push 的结果）。失败时不启动；请检查 Git 状态，正常启动入口仍可用于干净的旧版本。磁盘或进程异常导致中断时应先检查 Git 工作区。版本回退沿用 Git，切换前由使用者处理本地修改，不在启动器内自动回退。
 
-```sh
-python3 scripts/updater_control.py install --root "$HOME/math-local-v2"
-```
+## 本地学习记录的长期原则
 
-Windows PowerShell：
+**程序与学习数据独立。正式学习时必须持续保存记录；程序更新或回退不得主动清除、重置或回退学习记录。** 现有记录、草稿、进度、历史、备份导出和校验合并导入全部保留，不改存储格式。现有实现使用同一浏览器、同一浏览器用户配置及同一访问地址（`http://127.0.0.1:43827`）的 localStorage；换浏览器、配置或端口不会自动迁移，浏览器清理站点数据或损坏会影响记录。更新前关闭旧页面，更新后用原浏览器重开，必要时刷新；不要清理站点数据。若页面仍旧，先排查缓存并保留数据。备份与恢复入口仍在应用内。现阶段不新增数据迁移机制，正式学习前独立验收长期持久化、版本兼容和备份恢复（包含是否需要更可靠的本地持久存储）；已有测试不代替实机使用验收。
 
-```powershell
-py -3 scripts/updater_control.py install --root "$HOME\math-local-v2"
-```
+## 历史及边界
 
-完成后双击新目录的启动脚本。保持原默认学习地址 127.0.0.1:43827。同一浏览器仍可能有以前的学习记录；若确有缓存或数据兼容问题，可在关闭其他学习页后手动清除该站点数据，不要求迁移或恢复测试记录。旧安装保留为首次换控制器的备用入口。
-
-## 最小技术边界
-
-- 固定 GitHub 仓库与 HTTPS codeload 的完整 commit SHA，核验当前 main 的 Required push workflow 和实际 required-checks job；只允许前向版本，明确回退走本机上一版本。
-- 下载前后重查；仅选择源 ZIP 的 dist/ 与 scripts/server.py，通过现有安全路径、大小、摘要及隔离暂存检查。包摘要在本机计算，用于暂存完整性，不宣称独立发行签名。下载源代码 ZIP 可能比原发行包大。
-- 复用独立控制器、版本目录、启动健康检查、回退、同源请求安全与现有 Chromium 缓存交接；不覆盖 Git 开发目录，不自动删除学习数据。不同内容不得复用同一个离线 release 标识，沿用项目现有 release 同步规范，不另设正式发行流程。
-- 仅修改更新器时运行原有适用 Required 与 updater Mac/Windows/Linux 隔离测试、现有 Chromium 集成；不为每次普通数学代码更新增加发布工作流。实机结果另行标注，不以 CI 冒充。
-- 历史实现及发行流程见 [旧版文档](https://github.com/runlinx-eng/math/blob/bc6933dbb9f0f8793ed83a2a69cda4c83175a553/docs/local-updater-candidate.md)。
+旧独立安装若仍存在，退出旧服务并回到原 Git 仓库启动，不自动删除任何旧目录或学习记录。退役方案见 [86d6c1c9 的历史说明](https://github.com/runlinx-eng/math/blob/86d6c1c9818e7a97cab3a2e17b0c0d66482344df/docs/local-updater-candidate.md)。本次不改变数学代码、学习数据或 VPS。保留原 P10 学习记录、离线和备份测试；新 Git 更新以真实隔离 Git 仓库验证，不新增发行流程。
