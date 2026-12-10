@@ -1,5 +1,7 @@
 """Real Git fixtures: no GitHub network, user checkout or browser data is touched."""
 from pathlib import Path
+import io
+from contextlib import redirect_stdout
 import socket
 import subprocess
 import sys
@@ -68,7 +70,10 @@ class GitUpdateTests(unittest.TestCase):
         record.write_text("keep", encoding="utf-8")
         self.assertEqual(self.run_update(), (self.old, self.old))
         target = self.advance()
-        self.assertEqual(self.run_update(), (self.old, target))
+        # The pure Git operation must not require a UTF-8 console.
+        with io.TextIOWrapper(io.BytesIO(), encoding="ascii", errors="strict") as stream:
+            with redirect_stdout(stream):
+                self.assertEqual(self.run_update(), (self.old, target))
         self.assertEqual((self.local / "app.txt").read_text(), "new")
         self.assertEqual(record.read_text(), "keep")
         self.assertEqual(git(self.local, "status", "--porcelain"), "")

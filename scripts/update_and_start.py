@@ -26,7 +26,7 @@ def git(root, *args):
     try:
         return subprocess.run(
             ["git", *args], cwd=root, check=True, capture_output=True,
-            text=True, timeout=120,
+            encoding="utf-8", errors="replace", timeout=120,
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
         ).stdout.strip()
     except FileNotFoundError as exc:
@@ -65,7 +65,6 @@ def update(root=ROOT, port=PORT):
     before = clean_main(root)
     if git(root, "config", "--get", "remote.origin.url") not in ORIGINS:
         raise UpdateError("origin 不是 runlinx-eng/math 的标准 GitHub 地址，不会更新。")
-    print("正在获取 GitHub main…", flush=True)
     git(root, "fetch", "--no-tags", "origin", "refs/heads/main")
     target = git(root, "rev-parse", "FETCH_HEAD")
     if clean_main(root) != before:
@@ -83,13 +82,19 @@ def update(root=ROOT, port=PORT):
 
 
 def main():
+    # Windows redirected output may default to a legacy code page.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    print("正在检查本地仓库并获取 GitHub main…", flush=True)
     try:
         before, after = update()
     except UpdateError as exc:
         print("未启动：" + str(exc), file=sys.stderr, flush=True)
         return 1
     print(("已是最新版本：" if before == after else "更新成功：") + after[:12], flush=True)
-    return subprocess.call([sys.executable, str(ROOT / "scripts/server.py"), "--open"], cwd=ROOT)
+    return subprocess.call([sys.executable, str(ROOT / "scripts/server.py"), "--open"],
+                           cwd=ROOT, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
 
 
 if __name__ == "__main__":
