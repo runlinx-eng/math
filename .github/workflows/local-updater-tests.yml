@@ -1,35 +1,37 @@
-name: Local updater isolation tests
+name: Local Git update tests
 on:
   pull_request:
     paths:
-      - 'scripts/updater*.py'
-      - 'scripts/build_local_update.py'
+      - 'scripts/update_and_start.py'
       - 'scripts/server.py'
-      - 'tests/test_updater*.py'
-      - 'tests/updater_browser_fixture.py'
-      - 'tests/local-updater-browser.cjs'
+      - 'tests/test_git_update.py'
+      - '启动数学探索.command'
+      - '更新并启动数学探索.command'
+      - 'Start Math Explorer.cmd'
+      - 'Update and Start Math Explorer.cmd'
       - '.github/workflows/local-updater-tests.yml'
   push:
     branches: [main]
     paths:
-      - 'scripts/updater*.py'
-      - 'scripts/build_local_update.py'
+      - 'scripts/update_and_start.py'
       - 'scripts/server.py'
-      - 'tests/test_updater*.py'
-      - 'tests/updater_browser_fixture.py'
-      - 'tests/local-updater-browser.cjs'
+      - 'tests/test_git_update.py'
+      - '启动数学探索.command'
+      - '更新并启动数学探索.command'
+      - 'Start Math Explorer.cmd'
+      - 'Update and Start Math Explorer.cmd'
       - '.github/workflows/local-updater-tests.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  staging:
+  git-update:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,80 +40,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Diagnose real loopback and unchanged server startup
-        run: python scripts/updater_diagnostics.py
-      - run: python -m unittest discover -s tests -p 'test_updater*.py' -v
-        env:
-          MATH_UPDATER_DIAGNOSTIC: '1'
-      - name: Build and stage actual checkout candidate (not published)
-        if: runner.os == 'Linux'
-        shell: bash
-        run: python scripts/build_local_update.py --commit "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/math-local-update-candidate"
-
-      - name: Verify real public GitHub source ZIP against exact checkout
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          python - <<'PY'
-          import subprocess
-          import sys
-          import tempfile
-          import os
-          from pathlib import Path
-          import zipfile
-
-          sys.path.insert(0, "scripts")
-          from updater_remote import Transport, package_source, PACKAGE
-          from updater import stage_package
-
-          sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-          expected = Path(os.environ["RUNNER_TEMP"]) / "math-local-update-candidate" / PACKAGE
-          with tempfile.TemporaryDirectory() as temp:
-              root = Path(temp)
-              source, package = root / "source.zip", root / PACKAGE
-              with source.open("xb") as out:
-                  Transport().archive(sha, out)
-              manifest = package_source(source, package, sha)
-              with zipfile.ZipFile(expected) as a, zipfile.ZipFile(package) as b:
-                  assert sorted(a.namelist()) == sorted(b.namelist())
-                  for name in a.namelist():
-                      assert a.read(name) == b.read(name), name
-                  count = len(a.namelist())
-              stage_package(package, manifest, sha, root / "stage")
-              print(f"LOCAL_SOURCE_HTTPS_OK {sha} files={count} source_bytes={source.stat().st_size}")
-          PY
-
-      - name: Retain verified candidate package for independent acceptance
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: local-update-candidate-package
-          path: ${{ runner.temp }}/math-local-update-candidate/
-          if-no-files-found: error
-
-  browser:
+      - run: python -m unittest discover -s tests -p 'test_git_update.py' -v
+  learning-continuity:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install genuine Chromium
-        run: |
+      - run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
-      - name: Test actual maintenance UI, two Git releases, offline and backup
-        run: node tests/local-updater-browser.cjs
+      - name: Reuse existing P10 real browser release and learning-data regression
+        run: node tests/p10-release-upgrade-browser.cjs
+        env:
+          P10_UPGRADE_PORT: '0'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: local-updater-browser-evidence
-          path: verification/local-updater-browser/
+          name: local-git-update-learning-continuity
+          path: verification/p10-release-upgrade/
           if-no-files-found: warn
