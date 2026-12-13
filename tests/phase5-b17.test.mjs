@@ -67,3 +67,57 @@ test('#378 eight core fraction, decimal and percentage positions retain actual r
   a(t,m,'reset');check();assert.ok(valid(t,m));assert.equal(inspect(t,m).correct,false);
  }
 });
+
+test('learning pilot: equivalent fraction task states every mandatory comparison and distinguishes incomplete work',()=>{
+ const t=TASKS.samenames[0];
+ assert.match(t.prompt,/4\/6和6\/9/);
+ assert.match(t.prompt,/什么保持不变/);
+ assert.match(t.prompt,/试试上下各加1/);
+ const m=initial(t);
+ assert.match(inspect(t,m).feedback,/先把每一份/);
+ const steps=solveSteps(t);
+ replay(t,m,steps.filter(s=>s.action!=='b17-test-add'&&s.field!=='relation'));
+ assert.deepEqual(m.board.saved,[[4,6],[6,9]]);
+ assert.equal(m.reason,'recut');
+ assert.ok(valid(t,m));
+ const incomplete=inspect(t,m);
+ assert.equal(incomplete.correct,false);
+ assert.match(incomplete.feedback,/已留下 4\/6、6\/9/);
+ assert.match(incomplete.feedback,/点「试试上下各加1」/);
+ a(t,m,'test-add');
+ assert.equal(inspect(t,m).correct,false);
+ assert.match(inspect(t,m).feedback,/2\/3 和加1后的 3\/4/);
+ m.relation='same';
+ assert.equal(inspect(t,m).correct,false);
+ assert.notEqual(inspect(t,m).feedback,incomplete.feedback);
+ assert.match(inspect(t,m).feedback,/末端是否对齐/);
+ assert.doesNotMatch(inspect(t,m).feedback,/正确答案|请选择变了/);
+ m.relation='changed';
+ assert.ok(inspect(t,m).correct);
+ m.reason='top';
+ assert.equal(inspect(t,m).correct,false);
+ assert.match(inspect(t,m).feedback,/整体|整个长度/);
+ m.reason='recut';
+ const restored=JSON.parse(JSON.stringify(m));
+ assert.ok(valid(t,restored));
+ assert.ok(inspect(t,restored).correct);
+ assert.deepEqual(restored.board.saved,[[4,6],[6,9]]);
+ assert.equal(inspect(t,restored).evidence.generalMasteryAssessed,false);
+});
+test('learning pilot: other fraction rename tasks keep their original mathematical requirements',()=>{
+ const cases=[TASKS.recutnames[0],TASKS.recutnames[1],TASKS.samenames[1],TASKS.samenames[2],TASKS.simplestparts[0],TASKS.simplestparts[2]];
+ for(const t of cases){
+  const m=example(t);
+  assert.ok(inspect(t,m).correct,t.prompt);
+  assert.ok(valid(t,JSON.parse(JSON.stringify(m))),t.prompt);
+  m.reason='';
+  assert.equal(inspect(t,m).correct,false,t.prompt);
+  assert.match(inspect(t,m).feedback,/哪些没有变/);
+ }
+ const whole={type:'x-fracrename',n:1,d:1,targets:[[2,2]],testAdd:true};
+ const m=example(whole);
+ assert.ok(inspect(whole,m).correct);
+ m.relation='changed';
+ assert.equal(inspect(whole,m).correct,false);
+ assert.match(inspect(whole,m).feedback,/1\/1 和加1后的 2\/2/);
+});
