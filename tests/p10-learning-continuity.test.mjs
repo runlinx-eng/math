@@ -59,3 +59,51 @@ test('P10: a removed session with unsaved work is not recreated without warning'
  assert.throws(()=>assertNoConcurrentLessonOverwrite(local,null),/已停止保存/);
  assert.doesNotThrow(()=>assertNoConcurrentLessonOverwrite(freshLesson('share'),null));
 });
+
+
+// #521: independent local feedback records and an explicit privacy whitelist.
+import {FEEDBACK_PREFIX,FEEDBACK_VERSION,feedbackContext,createFeedback,storeFeedback,listFeedback,removeFeedback} from '../dist/feedback.js';
+const feedbackStorage=()=>{
+ const data=new Map([['math-explorer-v2','original learning data']]);
+ return {get length(){return data.size;},key:i=>[...data.keys()][i]??null,getItem:k=>data.get(k)??null,
+  setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
+};
+const feedbackId=n=>String(n).padStart(32,'0');
+test('#521 feedback copies only explicit location fields and never learning records',()=>{
+ const c=feedbackContext('learning',{id:'samenames',index:0,view:'task',summary:{secret:'learner notes'},extra:{answer:'secret'}});
+ assert.deepEqual(c,{version:FEEDBACK_VERSION,page:'learning',sessionId:'samenames',taskIndex:0,view:'task'});
+ const map=feedbackContext('map',{selected:'node:mt_abc',networkVersion:55,positions:[1,2],questionMarkers:['private']});
+ assert.deepEqual(map,{version:FEEDBACK_VERSION,page:'map',selection:'node:mt_abc',mapVersion:55});
+ const r=createFeedback({id:feedbackId(1),at:'2026-12-13T00:00:00Z',description:'  题意不清  ',context:{...c,answers:'private'}});
+ assert.equal(r.description,'题意不清');assert.deepEqual(r.context,c);
+ assert.equal(createFeedback({...r,context:null}).context,null);
+ assert.throws(()=>createFeedback({...r,description:' '}),/写下/);
+ assert.throws(()=>createFeedback({...r,description:'x'.repeat(2001)}),/2000/);
+});
+test('#521 isolated immutable entries preserve learning bytes, old release and corrupted records',()=>{
+ const storage=feedbackStorage(),at='2026-12-13T00:00:00Z';
+ const one=createFeedback({id:feedbackId(1),at,description:'第一个问题',context:feedbackContext('map',{})});
+ const two=createFeedback({id:feedbackId(2),at,description:'第二个问题',context:null});
+ storeFeedback(storage,one);storeFeedback(storage,two);
+ assert.throws(()=>storeFeedback(storage,{...one,description:'overwrite'}),/已存在/);
+ const old={...one,id:feedbackId(3),context:{...one.context,version:'math-explorer-earlier-release'}};
+ storage.setItem(FEEDBACK_PREFIX+old.id,JSON.stringify(old));
+ storage.setItem(FEEDBACK_PREFIX+feedbackId(4),'broken');
+ const result=listFeedback(storage);
+ assert.equal(result.records.length,3);
+ assert.equal(result.records.find(r=>r.id===old.id).context.version,'math-explorer-earlier-release');
+ assert.equal(result.unreadable.length,1);
+ removeFeedback(storage,one.id);
+ assert.equal(listFeedback(storage).records.length,2);
+ assert.equal(storage.getItem(FEEDBACK_PREFIX+feedbackId(4)),'broken');
+ assert.equal(storage.getItem('math-explorer-v2'),'original learning data');
+ assert.throws(()=>removeFeedback(storage,'math-explorer-v2'));
+});
+test('#521 save failure does not overwrite any existing feedback or learning data',()=>{
+ const storage=feedbackStorage(),r=createFeedback({id:feedbackId(1),at:'2026-12-13T00:00:00Z',description:'保留',context:null});
+ storeFeedback(storage,r);const original=storage.getItem(FEEDBACK_PREFIX+r.id);
+ storage.setItem=()=>{throw Error('quota')};
+ assert.throws(()=>storeFeedback(storage,{...r,id:feedbackId(2)}),/quota/);
+ assert.equal(storage.getItem(FEEDBACK_PREFIX+r.id),original);
+ assert.equal(storage.getItem('math-explorer-v2'),'original learning data');
+});

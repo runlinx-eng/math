@@ -205,6 +205,48 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await picture('06-fraction-corrected');
   console.log('FRACTION_PILOT_BROWSER_OK '+JSON.stringify({verdicts:fractionVerdicts,hintRecorded:true,restored:true,childTrial:false}));
 
+
+  // #521: real controls, separate storage, reload, export and offline entry.
+  const feedbackBefore=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+  await page.locator('[data-feedback-open="learning"]').click();
+  const feedbackDialog=page.locator('#math-feedback-dialog');
+  await feedbackDialog.waitFor({state:'visible'});
+  check((await page.locator('#math-feedback-context').innerText()).includes('samenames'),'#521 context identifies actual course');
+  check((await page.locator('#math-feedback-context').innerText()).includes('第 1 题'),'#521 context identifies actual task index');
+  await page.locator('#math-feedback-description').fill('试点反馈：纸带标签 <b>不清楚</b>');
+  await page.locator('[data-feedback-save]').click();
+  check((await page.locator('#math-feedback-status').innerText()).includes('已保存在本机'),'#521 explicitly confirms local save');
+  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===feedbackBefore,'#521 feedback never changes learning record bytes');
+  const feedbackRecords=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('math-explorer-feedback-v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+  let reports=await feedbackRecords();
+  check(reports.length===1&&reports[0].context.sessionId==='samenames'&&reports[0].context.taskIndex===0,'#521 persisted whitelisted context');
+  await page.locator('[data-feedback-close]').click();
+  check(await page.locator('#scene').getAttribute('data-stage')==='passed','#521 return to unchanged checked task');
+  await page.reload();await waitLesson('samenames');
+  await page.locator('[data-feedback-open="learning"]').click();
+  await page.locator('#math-feedback-history summary').click();
+  await page.locator('#math-feedback-list article').first().waitFor();
+  check((await page.locator('#math-feedback-list article').first().innerText()).includes('<b>不清楚</b>'),'#521 saved text survives reload and renders literally');
+  check(await page.locator('#math-feedback-list article b').count()===0,'#521 authored text cannot become markup');
+  const feedbackDownload=page.waitForEvent('download');
+  await page.locator('#math-feedback-list').getByRole('button',{name:'导出这条',exact:true}).click();
+  const feedbackFile=await feedbackDownload;
+  const feedbackPayload=JSON.parse(fs.readFileSync(await feedbackFile.path(),'utf8'));
+  check(feedbackPayload.kind==='math-explorer-problem-feedback'&&feedbackPayload.records.length===1&&feedbackPayload.records[0].id===reports[0].id&&!('state' in feedbackPayload),'#521 export contains only selected feedback, not learning backup');
+  await page.locator('[data-feedback-close]').click();
+  await page.goto(base+'index.html?world=network&layout=55#space');
+  await page.waitForFunction(()=>window.mathSpace?.snapshot()?.networkVersion===55);
+  await page.locator('[data-action="menu"]').click();
+  await page.locator('[data-feedback-open="map"]').click();
+  check((await page.locator('#math-feedback-context').innerText()).includes('地图 V55'),'#521 map feedback entry has current map version');
+  await page.locator('#math-feedback-attach').uncheck();
+  await page.locator('#math-feedback-description').fill('地图问题：不附带定位');
+  await page.locator('[data-feedback-save]').click();
+  reports=await feedbackRecords();
+  check(reports.length===2&&reports.some(r=>r.context===null),'#521 user can omit all location context');
+  await page.locator('[data-feedback-close]').click();
+  console.log('LOCAL_FEEDBACK_BROWSER_OK '+JSON.stringify({records:reports.length,contextOptional:true,learningBytesUnchanged:true,manualExport:true,childTrial:false}));
+
   check(errors.length===0,'no uncaught browser page errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,offlineMode:'real Chromium context offline',tests:'equivalent and B17 fraction pilot actual task sequences, import/export and concurrent tabs',mac:false,child:false,pedagogy:false},null,2));
   console.log('P10 continuity Chromium '+checks.length+' checks passed');
