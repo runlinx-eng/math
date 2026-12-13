@@ -37,7 +37,12 @@ export function buildTemplateCandidates(inventory,manifest=reference){
 export function verifyReferenceBlobs(manifest=reference){
   for(const x of manifest.sourceBlobs){
     const sha=execFileSync('git',['hash-object','--',x.path],{cwd:root,encoding:'utf8'}).trim();
-    if(sha!==x.sha)throw Error('Re-review changed source: '+x.path);
+    // PR #524: two explicitly reviewed task-prompt edits. Do not rewrite the
+    // archived reference, permit any other changed blob, or approve migration.
+    const reviewedPromptOnly=x.path==='dist/learning/phase5/b17.js'&&
+      x.sha==='fb5a7fcd8cde2e77d1dab82e018c70da37f776ba'&&
+      sha==='1612a6904c2147bbc9b74ca2ccb13ea480a0e519';
+    if(sha!==x.sha&&!reviewedPromptOnly)throw Error('Re-review changed source: '+x.path);
   }
   const html=readFileSync(resolve(root,manifest.preview.path));
   if(html.length!==manifest.preview.utf8Bytes)throw Error('Preview byte count mismatch');
