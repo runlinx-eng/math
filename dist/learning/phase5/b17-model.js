@@ -103,7 +103,22 @@ export function valid(t,m){try{if(!m||!TYPES.has(t.type)||!Object.keys(fields).e
 export function inspect(t,m){const b=m.board;let ok=false,feedback='把眼前的构造和记录对起来，再检查。';
  switch(t.type){
  case'x-fracorder':ok=b.committed&&b.aligned&&t.cards.every((s,i)=>b.parts[i].length===frac(s)[0]&&cmp(b.placements[i]||'?',s)===0)&&b.ordered.length===t.cards.length&&b.ordered.every((i,j)=>j===0||(t.desc?cmp(t.cards[b.ordered[j-1]],t.cards[i])>=0:cmp(t.cards[b.ordered[j-1]],t.cards[i])<=0))&&(!t.common||b.common&&Number(m.denom)===b.common&&t.cards.every((_,i)=>b.renames[i]))&&(!t.gaps||t.cards.every((_,i)=>b.gaps[i]))&&(!t.benchmark||t.cards.every((_,i)=>b.benchmarks[i]));feedback='整体和单位保持一致，摆出每个量，再按它们的位置排序；写法长短不能决定大小。';break;
- case'x-fracrename':ok=b.opened&&b.moves>0&&(t.targets||[]).every(r=>b.saved.some(x=>same(x,r)))&&(!t.count||b.saved.filter(r=>!same(r,[t.n,t.d])).length>=t.count)&&(!t.simple||gcd(b.n,b.d)===1)&&(!t.hcf||Number(m.hcf)===gcd(t.n,t.d))&&(!t.testAdd||b.tested&&m.relation===(t.n===t.d?'same':'changed'))&&m.reason==='recut'&&(!t.decimal||equal(m.decimal,t.n,t.d));feedback='分得更细或合成更大的份，整体和选中的量都不能变；最简还要确认两边没有大于1的公因数。';break;
+ case'x-fracrename':ok=b.opened&&b.moves>0&&(t.targets||[]).every(r=>b.saved.some(x=>same(x,r)))&&(!t.count||b.saved.filter(r=>!same(r,[t.n,t.d])).length>=t.count)&&(!t.simple||gcd(b.n,b.d)===1)&&(!t.hcf||Number(m.hcf)===gcd(t.n,t.d))&&(!t.testAdd||b.tested&&m.relation===(t.n===t.d?'same':'changed'))&&m.reason==='recut'&&(!t.decimal||equal(m.decimal,t.n,t.d));{
+  const missing=(t.targets||[]).filter(r=>!b.saved.some(x=>same(x,r)));
+  const names=b.saved.map(ftext).join('、');
+  const saved=names?'你已留下 '+names+'。':'';
+  if(!b.opened)feedback='先把原来的小数按最后一位的小份写成分数，再展开。';
+  else if(!b.moves)feedback='先把每一份继续分，或把小份合成一组，观察纸带的变化。';
+  else if(missing.length)feedback=saved+'还需要留下 '+missing.map(ftext).join('、')+'。数清现在涂出的份和全部份，写好后点「留下这个名字」。';
+  else if(t.count&&b.saved.filter(r=>!same(r,[t.n,t.d])).length<t.count)feedback=saved+'再换一种分法，留下足够多的不同名字。';
+  else if(t.simple&&gcd(b.n,b.d)!==1)feedback=saved+'看看涂出的份和全部份还能不能合成更大的整组。';
+  else if(t.hcf&&Number(m.hcf)!==gcd(t.n,t.d))feedback='核对原来两个数：能同时整除它们的最大整数是几？';
+  else if(t.testAdd&&!b.tested)feedback=saved+'还差一次比较。点「试试上下各加1」，看看新纸带的末端与原来的 '+t.n+'/'+t.d+' 对齐吗？';
+  else if(t.testAdd&&m.relation!==(t.n===t.d?'same':'changed'))feedback=saved+'请对照原来的 '+t.n+'/'+t.d+' 和加1后的 '+(t.n+1)+'/'+(t.d+1)+' 两条纸带，看看末端是否对齐，再判断量有没有变。';
+  else if(m.reason!=='recut')feedback=saved+'比较分或合之前和之后的纸带：整个长度、涂色长度和每份大小，哪些没有变？';
+  else if(t.decimal&&!equal(m.decimal,t.n,t.d))feedback=saved+'再把同一个量写成小数，核对它表示的数量。';
+  else feedback='把眼前的分法和记录对起来，再检查。';
+ }break;
  case'x-decimalcompare':ok=b.records.length===t.cases.length;feedback='同一种单位对齐，从左往右找到最先不同的一列；末尾补0不改变量。';break;
  case'x-decimalzoom':ok=b.levels.length===2&&b.mark===t.n&&ftext(frac(m.fraction)||[])===`${t.n}/1000`&&equal(m.decimal,t.n,1000)&&equal(m.answer,1,1000);feedback='每次把一个间隔再分10份；现在一小步是原来单位的多少？';break;
  case'x-hundredcombine':ok=b.cells.filter(x=>x===0).length===t.tenths*10&&b.cells.filter(x=>x===1).length===t.hundredths&&m.left.replace(/\s/g,'')===`${t.tenths*10}/100`&&m.answer.replace(/\s/g,'')===`${t.tenths*10+t.hundredths}/100`&&equal(m.decimal,t.tenths*10+t.hundredths,100);feedback='整行的十分之一先换成10个小格，再接上百分之一；不能把分母相加。';break;
