@@ -1,7 +1,9 @@
 // #521: user-authored problem reports, independent of State-v2 and its backups.
-// No network, learning-record access, screenshots, device data or automatic transmission.
+// No automatic network transmission, learning-record access, screenshots or device data.
+// Explicit handoff copies a reviewed text locally and links to a blank public issue form.
 export const FEEDBACK_PREFIX='math-explorer-feedback-v1:';
 export const MAX_FEEDBACK_LENGTH=2000;
+export const FEEDBACK_ISSUE_URL='https://github.com/runlinx-eng/math/issues/new';
 const idOk=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
 const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9_:.@-]{1,160}$/.test(value)?value:null;
 const index=value=>Number.isInteger(value)&&value>=0&&value<=10000?value:null;
@@ -87,6 +89,24 @@ function contextLabel(context){
  parts.push('程序版本 '+(context.version??'暂时无法识别'));
  return parts.join(' · ');
 }
+// Keep user-authored text literal (including Markdown, HTML or mentions).
+// The saved record remains unchanged; the user may redact this draft before copying.
+export function feedbackIssueText(record){
+ const clean=createFeedback(record);
+ const lines=['## 问题描述','',...clean.description.split(/\r\n|\r|\n/).map(line=>'    '+line),'','## 定位信息',''];
+ if(clean.context){
+  const c=clean.context;
+  lines.push('- 页面：'+(c.page==='learning'?'学习':'知识地图'));
+  lines.push('- 程序版本：'+(c.version??'未识别'));
+  if(c.sessionId)lines.push('- 课程 ID：'+c.sessionId);
+  if(c.taskIndex!==undefined)lines.push('- 题目：第 '+(c.taskIndex+1)+' 题（索引 '+c.taskIndex+'）');
+  if(c.view)lines.push('- 学习视图：'+c.view);
+  if(c.selection)lines.push('- 地图选中对象：'+c.selection);
+  if(c.mapVersion!==undefined)lines.push('- 地图版本：V'+c.mapVersion);
+ }else lines.push('用户未附带定位信息。');
+ lines.push('','反馈编号：math-feedback-'+clean.id);
+ return lines.join('\n')+'\n';
+}
 function newId(){
  const bytes=new Uint8Array(16);
  crypto.getRandomValues(bytes);
@@ -118,6 +138,35 @@ function mountFeedback(){
  const button=(label,action)=>{
   const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',action);return b;
  };
+ const handoffFor=record=>{
+  const panel=document.createElement('details');
+  panel.className='feedback-handoff';panel.dataset.feedbackHandoff='';
+  const heading=document.createElement('summary');heading.textContent='提交到开发待办（可选）';
+  panel.append(heading);
+  // Construct only on demand, with a draft that is separate from stored feedback.
+  panel.addEventListener('toggle',()=>{
+   if(!panel.open||panel.querySelector('textarea'))return;
+   const warning=document.createElement('p');
+   warning.className='feedback-public-warning';
+   warning.textContent='GitHub 仓库是公开的。请先删去姓名、联系方式、学生作答或其他个人信息；保留反馈编号便于去重。你也可以只导出本机文件，私下交给开发者。';
+   const preview=document.createElement('textarea');preview.rows=8;preview.spellcheck=false;
+   preview.dataset.feedbackIssueText='';preview.setAttribute('aria-label','提交内容，可先删去个人信息');preview.value=feedbackIssueText(record);
+   const hint=document.createElement('p');hint.className='feedback-muted';
+   hint.textContent='复制内容后打开 GitHub，填写简短标题，粘贴并确认提交。复制或打开链接都不会创建 Issue。';
+   const buttons=document.createElement('div');buttons.className='feedback-actions';
+   const copied=document.createElement('p');copied.className='feedback-muted';copied.setAttribute('role','status');copied.setAttribute('aria-live','polite');
+   const copy=button('复制反馈',async()=>{
+    const marker='反馈编号：math-feedback-'+record.id;
+    if(!preview.value.includes(marker)){copied.textContent='请保留原反馈编号，再复制；这样可以避免重复登记。';preview.focus();return;}
+    try{await navigator.clipboard.writeText(preview.value);copied.textContent='已复制。尚未发送，请在 GitHub 确认后提交。';}
+    catch{preview.focus();preview.select();copied.textContent='无法自动复制，已选中文本。请使用系统复制，再到 GitHub 粘贴。';}
+   });copy.dataset.feedbackCopy='';
+   const link=document.createElement('a');link.href=FEEDBACK_ISSUE_URL;link.target='_blank';link.rel='noopener noreferrer';
+   link.dataset.feedbackIssueLink='';link.textContent='打开 GitHub 新建 Issue';
+   buttons.append(copy,link);panel.append(warning,preview,hint,buttons,copied);
+  });
+  return panel;
+ };
  const refresh=()=>{
   list.replaceChildren();
   try{
@@ -131,7 +180,7 @@ function mountFeedback(){
     actions.className='feedback-actions';
     actions.append(button('导出这条',()=>{try{downloadFeedback([record]);say('已发起本机文件下载，尚未发送给开发者。');}catch{say('导出失败，原记录仍保留。');}}),
      button('删除',()=>{if(!window.confirm('删除这条本机反馈？此操作无法撤销。'))return;try{removeFeedback(localStorage,record.id);refresh();say('已删除该反馈。');}catch{say('删除失败。');}}));
-    article.append(text,meta,actions);list.append(article);
+    article.append(text,meta,actions,handoffFor(record));list.append(article);
    }
   }catch{const p=document.createElement('p');p.textContent='暂时无法读取本机反馈，学习记录不受影响。';list.append(p);}
  };

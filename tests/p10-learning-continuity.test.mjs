@@ -62,7 +62,7 @@ test('P10: a removed session with unsaved work is not recreated without warning'
 
 
 // #521: independent local feedback records and an explicit privacy whitelist.
-import {FEEDBACK_PREFIX,feedbackContext,createFeedback,storeFeedback,listFeedback,removeFeedback} from '../dist/feedback.js';
+import {FEEDBACK_PREFIX,FEEDBACK_ISSUE_URL,feedbackContext,createFeedback,storeFeedback,listFeedback,removeFeedback,feedbackIssueText} from '../dist/feedback.js';
 const FEEDBACK_VERSION='math-explorer-local-feedback-20261213';
 const feedbackStorage=()=>{
  const data=new Map([['math-explorer-v2','original learning data']]);
@@ -113,4 +113,22 @@ test('#521 missing or invalid loaded-entry version is not fabricated',()=>{
  assert.equal(feedbackContext('learning',{}).version,null);
  assert.equal(feedbackContext('map',{},'file:///private/path').version,null);
  assert.equal(feedbackContext('map',{},FEEDBACK_VERSION).version,FEEDBACK_VERSION);
+});
+
+test('#521 handoff is a literal, traceable draft with only saved context, never private snapshot data',()=>{
+ const id=feedbackId(123),at='2026-12-13T00:00:00Z',storage=feedbackStorage();
+ const context=feedbackContext('learning',{id:'samenames',index:0,view:'task',summary:{secret:'private learner record'}},FEEDBACK_VERSION);
+ const description='题目不清楚\r\n## 标题\n@someone\n    <img src=x>\n~~~\n'+String.fromCharCode(96).repeat(3);
+ const report=storeFeedback(storage,createFeedback({id,at,description,context}));
+ const original=storage.getItem(FEEDBACK_PREFIX+id);
+ const text=feedbackIssueText({...report,privateSnapshot:'should not appear'});
+ assert.match(text,/    ## 标题\n    @someone\n        <img src=x>\n    ~~~/);
+ assert.match(text,/反馈编号：math-feedback-00000000000000000000000000000123/);
+ assert.match(text,/课程 ID：samenames/);assert.match(text,/第 1 题（索引 0）/);
+ assert.ok(text.includes(FEEDBACK_VERSION));assert.ok(!text.includes('private learner record'));assert.ok(!text.includes('should not appear'));
+ assert.equal(storage.getItem(FEEDBACK_PREFIX+id),original);
+ const noContext=feedbackIssueText({...report,context:null});
+ assert.ok(noContext.includes('用户未附带定位信息。'));assert.ok(!noContext.includes('samenames'));assert.ok(!noContext.includes(FEEDBACK_VERSION));
+ assert.equal(FEEDBACK_ISSUE_URL,'https://github.com/runlinx-eng/math/issues/new');
+ assert.equal(storage.getItem('math-explorer-v2'),'original learning data');
 });
