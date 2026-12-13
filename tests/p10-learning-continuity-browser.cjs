@@ -229,6 +229,17 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.locator('#math-feedback-list article').first().waitFor();
   check((await page.locator('#math-feedback-list article').first().innerText()).includes('<b>不清楚</b>'),'#521 saved text survives reload and renders literally');
   check(await page.locator('#math-feedback-list article b').count()===0,'#521 authored text cannot become markup');
+  // Lesson entry already persists its updatedAt on reload. Keep the original
+  // byte comparison for saving feedback and take a distinct post-reload
+  // baseline for handoff. Verify the full restored state apart from the
+  // existing lesson timestamp before permitting the new comparison.
+  const handoffBefore=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+  const normalizedReload=raw=>{
+   const restored=JSON.parse(raw);
+   delete restored.lessons.samenames.updatedAt;
+   return restored;
+  };
+  check(require('node:util').isDeepStrictEqual(normalizedReload(handoffBefore),normalizedReload(feedbackBefore)),'#521 reload preserves full learning state except existing lesson update timestamp');
   // #521 handoff: prepare editable draft without a network request or storing edits.
   const firstFeedback=page.locator('#math-feedback-list article').first();
   const handoff=firstFeedback.locator('[data-feedback-handoff]');
@@ -264,7 +275,7 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   const issuePopup=await popupPromise;await issuePopup.waitForLoadState();
   check(issuePopup.url()===blankIssue&&githubRequests===1,'#521 explicit click alone opens only the blank issue form');
   await issuePopup.close();await ctx.unroute('https://github.com/**');
-  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===feedbackBefore,'#521 handoff preserves learning record bytes');
+  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===handoffBefore,'#521 handoff preserves learning record bytes');
   await handoff.locator('summary').click();
   const feedbackDownload=page.waitForEvent('download');
   await page.locator('#math-feedback-list').getByRole('button',{name:'导出这条',exact:true}).click();
