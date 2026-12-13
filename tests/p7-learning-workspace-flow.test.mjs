@@ -1,3 +1,5 @@
+import {TASKS as fractionPilotTasks} from '../dist/learning/phase5/b17.js';
+import * as FractionPilot from '../dist/learning/phase5/b17-model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -325,4 +327,89 @@ test('P7-D4 Mac summary: current task precedes optional routes; empty check sect
   'completion should not display a second empty next-step title');
  assert.doesNotMatch(js,/\$\('#check-title'\)\.textContent=stage==='reflect'\?'下一步'/,
   'the old bottom step must not compete with the fixed header action');
+});
+
+const fractionPilotAction=(t,m,n,d={})=>FractionPilot.act(t,m,'b17-'+n,d);
+const replayFractionPilot=(t,m,steps)=>{
+ for(const s of steps){if(s.field){m[s.field]=s.value;FractionPilot.field(t,m,s.field);}else FractionPilot.act(t,m,s.action,s.data);}
+ return m;
+};
+
+test('learning pilot: equivalent fraction task states every mandatory comparison and distinguishes incomplete work',()=>{
+ const t=fractionPilotTasks.samenames[0];
+ assert.match(t.prompt,/4\/6和6\/9/);
+ assert.match(t.prompt,/什么保持不变/);
+ assert.match(t.prompt,/试试上下各加1/);
+ const m=FractionPilot.initial(t);
+ assert.match(FractionPilot.inspect(t,m).feedback,/先把每一份/);
+ const steps=FractionPilot.solveSteps(t);
+ replayFractionPilot(t,m,steps.filter(s=>s.action!=='b17-test-add'&&s.field!=='relation'));
+ assert.deepEqual(m.board.saved,[[4,6],[6,9]]);
+ assert.equal(m.reason,'recut');
+ assert.ok(FractionPilot.valid(t,m));
+ const incomplete=FractionPilot.inspect(t,m);
+ assert.equal(incomplete.correct,false);
+ assert.match(incomplete.feedback,/已留下 4\/6、6\/9/);
+ assert.match(incomplete.feedback,/点「试试上下各加1」/);
+ fractionPilotAction(t,m,'test-add');
+ assert.equal(FractionPilot.inspect(t,m).correct,false);
+ assert.match(FractionPilot.inspect(t,m).feedback,/2\/3 和加1后的 3\/4/);
+ m.relation='same';
+ assert.equal(FractionPilot.inspect(t,m).correct,false);
+ assert.notEqual(FractionPilot.inspect(t,m).feedback,incomplete.feedback);
+ assert.match(FractionPilot.inspect(t,m).feedback,/末端是否对齐/);
+ assert.doesNotMatch(FractionPilot.inspect(t,m).feedback,/正确答案|请选择变了/);
+ m.relation='changed';
+ assert.ok(FractionPilot.inspect(t,m).correct);
+ m.reason='top';
+ assert.equal(FractionPilot.inspect(t,m).correct,false);
+ assert.match(FractionPilot.inspect(t,m).feedback,/整体|整个长度/);
+ m.reason='recut';
+ const restored=JSON.parse(JSON.stringify(m));
+ assert.ok(FractionPilot.valid(t,restored));
+ assert.ok(FractionPilot.inspect(t,restored).correct);
+ assert.deepEqual(restored.board.saved,[[4,6],[6,9]]);
+ assert.equal(FractionPilot.inspect(t,restored).evidence.generalMasteryAssessed,false);
+});
+test('learning pilot: other fraction rename tasks keep their original mathematical requirements',()=>{
+ const cases=[fractionPilotTasks.recutnames[0],fractionPilotTasks.recutnames[1],fractionPilotTasks.samenames[1],fractionPilotTasks.samenames[2],fractionPilotTasks.simplestparts[0],fractionPilotTasks.simplestparts[2]];
+ for(const t of cases){
+  const m=FractionPilot.example(t);
+  assert.ok(FractionPilot.inspect(t,m).correct,t.prompt);
+  assert.ok(FractionPilot.valid(t,JSON.parse(JSON.stringify(m))),t.prompt);
+  m.reason='';
+  assert.equal(FractionPilot.inspect(t,m).correct,false,t.prompt);
+  assert.match(FractionPilot.inspect(t,m).feedback,/哪些没有变/);
+ }
+ const whole={type:'x-fracrename',n:1,d:1,targets:[[2,2]],testAdd:true};
+ const m=FractionPilot.example(whole);
+ assert.ok(FractionPilot.inspect(whole,m).correct);
+ m.relation='changed';
+ assert.equal(FractionPilot.inspect(whole,m).correct,false);
+ assert.match(FractionPilot.inspect(whole,m).feedback,/1\/1 和加1后的 2\/2/);
+});
+
+test('learning pilot: actual lesson submission preserves incomplete and corrected fraction attempts',()=>{
+ const t=TASKS.samenames[0],record=freshLesson('samenames');
+ record.view='task';record.index=0;
+ const m=modelForLesson(record);
+ replayFractionPilot(t,m,FractionPilot.solveSteps(t).filter(s=>s.action!=='b17-test-add'&&s.field!=='relation'));
+ const first=submitLesson(record);
+ assert.equal(first.correct,false);
+ assert.match(first.feedback,/还差一次比较/);
+ assert.equal(currentSubmission(record).status,'revise');
+ const snapshot=structuredClone(record.cases[0].attempts[0]);
+ fractionPilotAction(t,m,'test-add');
+ m.relation='same';
+ assert.equal(currentSubmission(record).status,'modified');
+ const second=submitLesson(record);
+ assert.equal(second.correct,false);
+ assert.match(second.feedback,/末端是否对齐/);
+ m.relation='changed';
+ assert.ok(submitLesson(record).correct);
+ const restored=validateLesson(JSON.parse(JSON.stringify(record)),'samenames');
+ assert.equal(currentSubmission(restored).status,'correct');
+ assert.deepEqual(restored.cases[0].attempts[0],snapshot);
+ assert.equal(restored.cases[0].attempts.length,3);
+ assert.equal(lessonSummary(restored).cases[0].independent,false);
 });
