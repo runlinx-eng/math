@@ -151,8 +151,62 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await ctx.setOffline(false);
   await page.goto(base+'v2.html#trail');await page.locator('#import-file').waitFor({state:'attached'});
   check((await read(page)).lessons.equivalent.notes.length===1,'network restoration does not lose written discovery');
+
+  // PR #524: reproduce the reported hidden-step failure using real controls.
+  // Only synthetic work in this isolated Chromium profile, not child records.
+  await page.goto(base+'learn.html#samenames');await waitLesson('samenames');
+  check((await page.locator('#instruction').innerText()).includes('试试上下各加1'),'fraction pilot task explicitly states the comparison');
+  const fractionControl=name=>page.locator('#work [data-xfield="'+name+'"]');
+  const fractionAction=name=>page.locator('#work [data-x="b17-'+name+'"]');
+  const fractionCheck=()=>page.locator('#actions [data-do="check"]').click();
+  const fractionFeedback=()=>page.locator('#check-feedback').innerText();
+  await fractionControl('factor').fill('2');
+  await fractionAction('split').click();
+  await fractionControl('fraction').fill('4/6');
+  await fractionAction('remember').click();
+  await fractionAction('rewind').click();
+  await fractionControl('factor').fill('3');
+  await fractionAction('split').click();
+  await fractionControl('fraction').fill('6/9');
+  await fractionAction('remember').click();
+  await fractionControl('reason').selectOption('recut');
+  await fractionCheck();
+  const firstFraction=await fractionFeedback();
+  check(firstFraction.includes('4/6、6/9')&&firstFraction.includes('还差一次比较')&&firstFraction.includes('试试上下各加1'),'fraction pilot correct saved names receive specific missing-comparison feedback');
+  check(await page.locator('#scene').getAttribute('data-stage')==='revise','fraction pilot incomplete comparison still fails original grader');
+  await picture('04-fraction-missing-comparison');
+  await page.locator('#actions [data-do="hint"]').click();
+  check((await fractionFeedback()).includes('还差一次比较'),'fraction pilot help identifies actual missing action');
+  await fractionAction('test-add').click();
+  await fractionControl('relation').selectOption('same');
+  await fractionCheck();
+  const wrongFraction=await fractionFeedback();
+  check(wrongFraction.includes('末端是否对齐')&&wrongFraction.includes('3/4')&&wrongFraction!==firstFraction,'fraction pilot wrong comparison receives distinct visual reasoning cue');
+  check(await page.locator('#scene').getAttribute('data-stage')==='revise','fraction pilot wrong comparison does not pass');
+  await picture('05-fraction-comparison-correction');
+  const failedFractionAttempts=(await read(page)).lessons.samenames.cases[0].attempts;
+  check(failedFractionAttempts.length===2,'fraction pilot two failed submissions persisted');
+  await page.reload();await waitLesson('samenames');
+  check(JSON.stringify((await read(page)).lessons.samenames.cases[0].attempts)===JSON.stringify(failedFractionAttempts),'fraction pilot refresh preserves both original attempts');
+  await fractionControl('relation').selectOption('changed');
+  await fractionCheck();
+  check(await page.locator('#scene').getAttribute('data-stage')==='passed','fraction pilot corrected comparison passes original grader');
+  const fractionRecord=(await read(page)).lessons.samenames.cases[0];
+  check(fractionRecord.support===true&&fractionRecord.attempts.length===3,'fraction pilot records hint and correction history');
+  const fractionVerdicts=await page.evaluate(async attempts=>{
+   const {sessionTaskFor}=await import('./learning/bridges.js');
+   const {inspect}=await import('./learning/tasks.js');
+   return attempts.map(a=>inspect(sessionTaskFor('samenames',0),a.value).correct===true);
+  },fractionRecord.attempts);
+  check(JSON.stringify(fractionVerdicts)==='[false,false,true]','fraction pilot three actual browser attempts retain original mathematical verdicts');
+  check(JSON.stringify(fractionRecord.attempts.slice(0,2))===JSON.stringify(failedFractionAttempts),'fraction pilot successful correction never replaces earlier attempts');
+  await page.reload();await waitLesson('samenames');
+  check(await page.locator('#scene').getAttribute('data-stage')==='passed'&&await page.locator('#actions [data-do="next"]').isEnabled(),'fraction pilot correct submission and Next restore after reload');
+  await picture('06-fraction-corrected');
+  console.log('FRACTION_PILOT_BROWSER_OK '+JSON.stringify({verdicts:fractionVerdicts,hintRecorded:true,restored:true,childTrial:false}));
+
   check(errors.length===0,'no uncaught browser page errors');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,offlineMode:'real Chromium context offline',tests:'equivalent actual task sequence, import/export and concurrent tabs',mac:false,child:false,pedagogy:false},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,offlineMode:'real Chromium context offline',tests:'equivalent and B17 fraction pilot actual task sequences, import/export and concurrent tabs',mac:false,child:false,pedagogy:false},null,2));
   console.log('P10 continuity Chromium '+checks.length+' checks passed');
  }catch(e){fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({checks,errors,error:String(e),stack:e.stack},null,2));await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});console.error(e.stack||e);process.exitCode=1;}
  finally{await browser.close();}
