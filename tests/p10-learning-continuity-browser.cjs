@@ -220,6 +220,7 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   const feedbackRecords=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('math-explorer-feedback-v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
   let reports=await feedbackRecords();
   check(reports.length===1&&reports[0].context.sessionId==='samenames'&&reports[0].context.taskIndex===0,'#521 persisted whitelisted context');
+  check(reports[0].context.version===await page.evaluate(()=>document.documentElement.dataset.mathRelease),'#521 context identifies loaded entry release');
   await page.locator('[data-feedback-close]').click();
   check(await page.locator('#scene').getAttribute('data-stage')==='passed','#521 return to unchanged checked task');
   await page.reload();await waitLesson('samenames');
@@ -245,7 +246,27 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   reports=await feedbackRecords();
   check(reports.length===2&&reports.some(r=>r.context===null),'#521 user can omit all location context');
   await page.locator('[data-feedback-close]').click();
-  console.log('LOCAL_FEEDBACK_BROWSER_OK '+JSON.stringify({records:reports.length,contextOptional:true,learningBytesUnchanged:true,manualExport:true,childTrial:false}));
+  await ctx.setOffline(true);
+  await page.goto(base+'learn.html#samenames',{waitUntil:'domcontentloaded'});
+  await waitLesson('samenames');
+  const offlineLearning=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+  await page.locator('[data-feedback-open="learning"]').click();
+  await page.locator('#math-feedback-description').fill('断网时的反馈');
+  await page.locator('[data-feedback-save]').click();
+  check((await page.locator('#math-feedback-status').innerText()).includes('已保存在本机'),'#521 real offline feedback saves locally');
+  reports=await feedbackRecords();
+  check(reports.length===3&&reports.some(r=>r.description==='断网时的反馈'),'#521 three independent reports survive cross-page and offline use');
+  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===offlineLearning,'#521 offline feedback preserves learning bytes');
+  await page.locator('#math-feedback-history summary').click();
+  const reportToDelete=page.locator('#math-feedback-list article').filter({hasText:'断网时的反馈'});
+  await reportToDelete.waitFor();
+  page.once('dialog',d=>d.accept());
+  await reportToDelete.getByRole('button',{name:'删除',exact:true}).click();
+  check((await feedbackRecords()).length===2,'#521 explicit deletion removes only selected feedback');
+  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===offlineLearning,'#521 deletion preserves learning bytes');
+  await page.locator('[data-feedback-close]').click();
+  await ctx.setOffline(false);
+  console.log('LOCAL_FEEDBACK_BROWSER_OK '+JSON.stringify({records:2,contextOptional:true,learningBytesUnchanged:true,manualExport:true,offline:true,childTrial:false}));
 
   check(errors.length===0,'no uncaught browser page errors');
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,offlineMode:'real Chromium context offline',tests:'equivalent and B17 fraction pilot actual task sequences, import/export and concurrent tabs',mac:false,child:false,pedagogy:false},null,2));

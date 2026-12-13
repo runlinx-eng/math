@@ -1,13 +1,13 @@
 // #521: user-authored problem reports, independent of State-v2 and its backups.
 // No network, learning-record access, screenshots, device data or automatic transmission.
 export const FEEDBACK_PREFIX='math-explorer-feedback-v1:';
-export const FEEDBACK_VERSION='math-explorer-local-feedback-20261213';
 export const MAX_FEEDBACK_LENGTH=2000;
 const idOk=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
 const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9_:.@-]{1,160}$/.test(value)?value:null;
 const index=value=>Number.isInteger(value)&&value>=0&&value<=10000?value:null;
-export function feedbackContext(page,snapshot){
- const out={version:FEEDBACK_VERSION,page:page==='learning'?'learning':'map'};
+const releaseId=value=>typeof value==='string'&&/^math-explorer-[a-z0-9-]{4,120}$/.test(value)?value:null;
+export function feedbackContext(page,snapshot,version=null){
+ const out={version:releaseId(version),page:page==='learning'?'learning':'map'};
  if(out.page==='learning'){
   const sessionId=identifier(snapshot?.id);
   if(sessionId)out.sessionId=sessionId;
@@ -27,12 +27,12 @@ export function createFeedback({id,at,description,context=null}){
  const text=description.trim();
  if(text.length>MAX_FEEDBACK_LENGTH)throw Error('反馈最多 2000 字。');
  if(context!==null){
-  if(!context||!['map','learning'].includes(context.page)||context.version!==FEEDBACK_VERSION)
+  if(!context||!['map','learning'].includes(context.page)||context.version!==null&&releaseId(context.version)===null)
    throw Error('反馈定位信息无效。');
   // Copy only whitelisted fields, never a complete application snapshot.
   context=feedbackContext(context.page,context.page==='learning'?
    {id:context.sessionId,index:context.taskIndex,view:context.view}:
-   {selected:context.selection,networkVersion:context.mapVersion});
+   {selected:context.selection,networkVersion:context.mapVersion},context.version);
  }
  return {schema:1,id,at:new Date(at).toISOString(),description:text,context};
 }
@@ -54,11 +54,9 @@ function storedFeedback(key,raw){
  let context=null;
  if(record.context!==null){
   const c=record.context;
-  if(!c||!['learning','map'].includes(c.page)||typeof c.version!=='string'||
-   !/^math-explorer-[a-z0-9-]{4,120}$/.test(c.version))throw Error('定位信息无效');
+  if(!c||!['learning','map'].includes(c.page)||c.version!==null&&releaseId(c.version)===null)throw Error('定位信息无效');
   context=feedbackContext(c.page,c.page==='learning'?
-   {id:c.sessionId,index:c.taskIndex,view:c.view}:{selected:c.selection,networkVersion:c.mapVersion});
-  context.version=c.version;
+   {id:c.sessionId,index:c.taskIndex,view:c.view}:{selected:c.selection,networkVersion:c.mapVersion},c.version);
  }
  return {schema:1,id:record.id,at:record.at,description:record.description,context};
 }
@@ -86,7 +84,7 @@ function contextLabel(context){
  if(context.taskIndex!==undefined)parts.push('第 '+(context.taskIndex+1)+' 题');
  if(context.selection)parts.push('选中 '+context.selection);
  if(context.mapVersion!==undefined)parts.push('地图 V'+context.mapVersion);
- parts.push('程序版本 '+context.version);
+ parts.push('程序版本 '+(context.version??'暂时无法识别'));
  return parts.join(' · ');
 }
 function newId(){
@@ -145,7 +143,7 @@ function mountFeedback(){
     const page=entry.dataset.feedbackOpen==='learning'?'learning':'map';
     let snapshot=null;
     try{snapshot=page==='learning'?window.mathLesson?.snapshot():window.mathSpace?.snapshot();}catch{}
-    context=feedbackContext(page,snapshot);
+    context=feedbackContext(page,snapshot,document.documentElement.dataset.mathRelease??null);
     attach.checked=true;
    }
    showContext();say('');history.open=false;dialog.showModal();description.focus();
