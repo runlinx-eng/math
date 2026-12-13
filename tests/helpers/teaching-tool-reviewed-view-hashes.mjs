@@ -1,9 +1,15 @@
 // #378: preserve the historical reviewed fixture hashes verbatim.
 // Only explicitly reviewed presentation-only changes may move the current runtime pin.
-// Source models, task definitions, grading, route and evidence assertions stay frozen.
+// Source models and task definitions stay frozen except exact reviewed presentation text edits.
+// Grading, route and evidence assertions remain frozen.
 // Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
+  // PR #524: exactly two B17 prompt strings and x-fracrename feedback text/selection.
+  // The original pass predicate, action replay, task options and stored records are unchanged.
+  // Historical hashes remain literal and the inverse-edit regression verifies their exact bytes.
+  ["dist/learning/phase5/b17.js",["7598232e6f0d99ffbfedbd1e2bd923c45dec5afc935bfc7fca415ed5370bb9b2","814176c2bc5f50bd5c54c0d38f23390535dfe78874a1efbafa8727a09b4bbd9d"]],
+  ["dist/learning/phase5/b17-model.js",["52e8665b482c26ad444c95096130ef87c89b0793038db101fcc2cce23320ae78","c213a0eeba845b580fcdb9946f7f98d82060aa2d46183bcc2f9e5027d030ff20"]],
   // #499: only the original experiment footer link is removed; no record/import/controller changes.
   ["dist/v2.html",["a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a","2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f"]],
   // #378: B30 area pieces and B23 symmetry/circle display-only revisions; historical fixture pins retained.
