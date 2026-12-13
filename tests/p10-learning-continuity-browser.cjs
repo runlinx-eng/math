@@ -229,6 +229,58 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.locator('#math-feedback-list article').first().waitFor();
   check((await page.locator('#math-feedback-list article').first().innerText()).includes('<b>不清楚</b>'),'#521 saved text survives reload and renders literally');
   check(await page.locator('#math-feedback-list article b').count()===0,'#521 authored text cannot become markup');
+  // Existing lesson entry updates exactly two timestamps on reload:
+  // working.updatedAt and daily.continuation.at (rememberSession).
+  // Keep the original save-feedback byte check, then verify the entire
+  // restored record except those two timestamps before measuring handoff.
+  const handoffBefore=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
+  const normalizedReload=raw=>{
+   const restored=JSON.parse(raw);
+   delete restored.lessons.samenames.updatedAt;
+   delete restored.daily.continuation.at;
+   return restored;
+  };
+  const earlier=JSON.parse(feedbackBefore),later=JSON.parse(handoffBefore);
+  check(Date.parse(later.lessons.samenames.updatedAt)>=Date.parse(earlier.lessons.samenames.updatedAt)&&
+   Date.parse(later.daily.continuation.at)>=Date.parse(earlier.daily.continuation.at),'#521 existing lesson and continuation timestamps remain valid after reload');
+  check(require('node:util').isDeepStrictEqual(normalizedReload(handoffBefore),normalizedReload(feedbackBefore)),'#521 reload preserves full learning state except two existing entry timestamps');
+  // #521 handoff: prepare editable draft without a network request or storing edits.
+  const firstFeedback=page.locator('#math-feedback-list article').first();
+  const handoff=firstFeedback.locator('[data-feedback-handoff]');
+  let githubRequests=0;
+  const blankIssue='https://github.com/runlinx-eng/math/issues/new';
+  await ctx.route('https://github.com/**',route=>{
+   githubRequests++;
+   return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Isolated issue form</title>'});
+  });
+  await handoff.locator('summary').click();
+  const draft=handoff.locator('[data-feedback-issue-text]');await draft.waitFor();
+  const issueLink=handoff.locator('[data-feedback-issue-link]');
+  const issueDraft=await draft.inputValue();
+  check((await handoff.innerText()).includes('公开的'),'#521 explicit public repository warning');
+  check(issueDraft.includes('反馈编号：math-feedback-'+reports[0].id)&&issueDraft.includes('课程 ID：samenames')&&issueDraft.includes('第 1 题（索引 0）'),'#521 draft contains stable ID and actual selected context');
+  check(issueDraft.includes('    试点反馈：纸带标签 <b>不清楚</b>'),'#521 report remains literal in issue Markdown');
+  check(await issueLink.getAttribute('href')===blankIssue&&await issueLink.getAttribute('rel')==='noopener noreferrer','#521 blank fixed link carries no report or credentials');
+  check(githubRequests===0,'#521 preparing issue draft makes no GitHub request');
+  const redacted=issueDraft.replace('纸带标签 <b>不清楚</b>','纸带标签已删去隐私内容');
+  await draft.fill(redacted);
+  await ctx.grantPermissions(['clipboard-read','clipboard-write']);
+  await handoff.locator('[data-feedback-copy]').click();
+  await handoff.locator('[role="status"]').getByText('已复制。尚未发送',{exact:false}).waitFor();
+  check(await page.evaluate(()=>navigator.clipboard.readText())===redacted,'#521 copy uses user-redacted draft, not original report');
+  check(githubRequests===0,'#521 copying a draft does not send anything to GitHub');
+  check(JSON.stringify(await feedbackRecords())===JSON.stringify(reports),'#521 redaction never rewrites saved feedback');
+  await draft.fill('missing feedback ID');
+  await handoff.locator('[data-feedback-copy]').click();
+  check((await handoff.locator('[role="status"]').innerText()).includes('请保留原反馈编号'),'#521 missing traceability marker prevents automatic copy');
+  await draft.fill(redacted);
+  const popupPromise=page.waitForEvent('popup');
+  await issueLink.click();
+  const issuePopup=await popupPromise;await issuePopup.waitForLoadState();
+  check(issuePopup.url()===blankIssue&&githubRequests===1,'#521 explicit click alone opens only the blank issue form');
+  await issuePopup.close();await ctx.unroute('https://github.com/**');
+  check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===handoffBefore,'#521 handoff preserves learning record bytes');
+  await handoff.locator('summary').click();
   const feedbackDownload=page.waitForEvent('download');
   await page.locator('#math-feedback-list').getByRole('button',{name:'导出这条',exact:true}).click();
   const feedbackFile=await feedbackDownload;
@@ -260,16 +312,20 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.locator('#math-feedback-history summary').click();
   const reportToDelete=page.locator('#math-feedback-list article').filter({hasText:'断网时的反馈'});
   await reportToDelete.waitFor();
+  const offlineHandoff=reportToDelete.locator('[data-feedback-handoff]');
+  await offlineHandoff.locator('summary').click();
+  check((await offlineHandoff.locator('[data-feedback-issue-text]').inputValue()).includes('断网时的反馈'),'#521 prepare handoff draft while offline');
+  await offlineHandoff.locator('summary').click();
   page.once('dialog',d=>d.accept());
   await reportToDelete.getByRole('button',{name:'删除',exact:true}).click();
   check((await feedbackRecords()).length===2,'#521 explicit deletion removes only selected feedback');
   check(await page.evaluate(()=>localStorage.getItem('math-explorer-v2'))===offlineLearning,'#521 deletion preserves learning bytes');
   await page.locator('[data-feedback-close]').click();
   await ctx.setOffline(false);
-  console.log('LOCAL_FEEDBACK_BROWSER_OK '+JSON.stringify({records:2,contextOptional:true,learningBytesUnchanged:true,manualExport:true,offline:true,childTrial:false}));
+  console.log('LOCAL_FEEDBACK_BROWSER_OK '+JSON.stringify({records:2,contextOptional:true,learningBytesUnchanged:true,manualExport:true,manualHandoff:true,offline:true,childTrial:false}));
 
   check(errors.length===0,'no uncaught browser page errors');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,offlineMode:'real Chromium context offline',tests:'equivalent and B17 fraction pilot actual task sequences, import/export and concurrent tabs',mac:false,child:false,pedagogy:false},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,offlineMode:'real Chromium context offline',tests:'equivalent and B17 fraction pilot, local feedback and explicit public issue handoff, import/export and concurrent tabs',mac:false,child:false,pedagogy:false},null,2));
   console.log('P10 continuity Chromium '+checks.length+' checks passed');
  }catch(e){fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({checks,errors,error:String(e),stack:e.stack},null,2));await page.screenshot({path:path.join(out,'failure.png')}).catch(()=>{});console.error(e.stack||e);process.exitCode=1;}
  finally{await browser.close();}
