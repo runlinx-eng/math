@@ -6,6 +6,8 @@ import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-has
 
 test('#378 current reviewed view pins are exact and limited to known historical fingerprints',()=>{
  const rows=[
+  ["dist/learning/phase5/b17.js","7598232e6f0d99ffbfedbd1e2bd923c45dec5afc935bfc7fca415ed5370bb9b2","814176c2bc5f50bd5c54c0d38f23390535dfe78874a1efbafa8727a09b4bbd9d"],
+  ["dist/learning/phase5/b17-model.js","52e8665b482c26ad444c95096130ef87c89b0793038db101fcc2cce23320ae78","c213a0eeba845b580fcdb9946f7f98d82060aa2d46183bcc2f9e5027d030ff20"],
   ["dist/v2.html","a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a","2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f"],
   ["dist/learning/phase5/b30-view.js","09c3350a8563c5b4e88b47c480bb38f33a5556f1a6608e41bee1ae9893511269","c690f839cf1f7a6b2ffed69baed56d5bf56cec74dc125f9032783d877b6550c1"],
   ["dist/learning/phase5/b23-view.js","aeb8697a51bbd6354e5512d61ff34af9ad5eed3ed8a00176522b0bd199306f5f","8b26ae5c0f8dde4cf7f88d2b20246d5d27e29cd749f6412ae774844237bca928"],
@@ -105,4 +107,25 @@ test('astrolabe release preserves the previous reviewed learning runtime',()=>{
  const prior=entry.replace('math-explorer-star-cup-astrolabe-view-recovery-20261205','math-explorer-star-cup-layout-fast-guide-retired-label-opacity-20261205');
  assert.equal(createHash('sha256').update(prior).digest('hex'),'8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89');
  assert.equal(currentReviewedViewHash('dist/learning/learn.js','8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89'),'2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1');
+});
+
+test('#524 reversing only the reviewed prompt and feedback edits recovers the exact historical mathematical sources',()=>{
+ const digest=value=>createHash('sha256').update(value).digest('hex');
+ const source=readFileSync(new URL('../dist/learning/phase5/b17.js',import.meta.url),'utf8');
+ const pairs=[
+  ['把每份继续分成2小份，留下新名字，选一选什么保持不变；再点「试试上下各加1」，判断量有没有变。','把每份继续分成2小份，留下新名字；再试上下各加1，量还一样吗？'],
+  ['从2/3出发，留下4/6和6/9两个名字，选一选什么保持不变；再点「试试上下各加1」，判断量有没有变。','留下4/6和6/9两个名字；量没变，变的是哪一种份？']
+ ];
+ let original=source;
+ for(const [current,previous] of pairs){assert.equal(original.split(current).length,2);original=original.replace(current,previous);}
+ assert.equal(digest(original),'7598232e6f0d99ffbfedbd1e2bd923c45dec5afc935bfc7fca415ed5370bb9b2');
+ const model=readFileSync(new URL('../dist/learning/phase5/b17-model.js',import.meta.url),'utf8');
+ const start=';{\n  const missing=(t.targets||[]).filter(r=>!b.saved.some(x=>same(x,r)));';
+ const end='\n }break;';
+ assert.equal(model.split(start).length,2);
+ const offset=model.indexOf(start);
+ const stop=model.indexOf(end,offset);
+ assert.ok(stop>offset);
+ const restored=model.slice(0,offset)+";feedback='分得更细或合成更大的份，整体和选中的量都不能变；最简还要确认两边没有大于1的公因数。';break;"+model.slice(stop+end.length);
+ assert.equal(digest(restored),'52e8665b482c26ad444c95096130ef87c89b0793038db101fcc2cce23320ae78','grader, replay and all other bytes must be identical');
 });
