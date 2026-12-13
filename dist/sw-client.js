@@ -14,6 +14,8 @@ export function isCurrentReleaseReady({release,registration,controller,worker,re
   Number.isInteger(report.total)&&report.total>0&&report.cached===report.total;
 }
 export function registerClientRelease(RELEASE){
+ // Identify the loaded entry itself, not a newer controlling service worker.
+ if(typeof document!=='undefined'&&document.documentElement)document.documentElement.dataset.mathRelease=RELEASE;
 if('serviceWorker'in navigator){
  navigator.serviceWorker.addEventListener('message',event=>{
   if(event.data?.type==='math-explorer:client-release'&&event.ports?.[0])
