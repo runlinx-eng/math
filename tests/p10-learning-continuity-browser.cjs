@@ -229,17 +229,21 @@ const read=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('math-explore
   await page.locator('#math-feedback-list article').first().waitFor();
   check((await page.locator('#math-feedback-list article').first().innerText()).includes('<b>不清楚</b>'),'#521 saved text survives reload and renders literally');
   check(await page.locator('#math-feedback-list article b').count()===0,'#521 authored text cannot become markup');
-  // Lesson entry already persists its updatedAt on reload. Keep the original
-  // byte comparison for saving feedback and take a distinct post-reload
-  // baseline for handoff. Verify the full restored state apart from the
-  // existing lesson timestamp before permitting the new comparison.
+  // Existing lesson entry updates exactly two timestamps on reload:
+  // working.updatedAt and daily.continuation.at (rememberSession).
+  // Keep the original save-feedback byte check, then verify the entire
+  // restored record except those two timestamps before measuring handoff.
   const handoffBefore=await page.evaluate(()=>localStorage.getItem('math-explorer-v2'));
   const normalizedReload=raw=>{
    const restored=JSON.parse(raw);
    delete restored.lessons.samenames.updatedAt;
+   delete restored.daily.continuation.at;
    return restored;
   };
-  check(require('node:util').isDeepStrictEqual(normalizedReload(handoffBefore),normalizedReload(feedbackBefore)),'#521 reload preserves full learning state except existing lesson update timestamp');
+  const earlier=JSON.parse(feedbackBefore),later=JSON.parse(handoffBefore);
+  check(Date.parse(later.lessons.samenames.updatedAt)>=Date.parse(earlier.lessons.samenames.updatedAt)&&
+   Date.parse(later.daily.continuation.at)>=Date.parse(earlier.daily.continuation.at),'#521 existing lesson and continuation timestamps remain valid after reload');
+  check(require('node:util').isDeepStrictEqual(normalizedReload(handoffBefore),normalizedReload(feedbackBefore)),'#521 reload preserves full learning state except two existing entry timestamps');
   // #521 handoff: prepare editable draft without a network request or storing edits.
   const firstFeedback=page.locator('#math-feedback-list article').first();
   const handoff=firstFeedback.locator('[data-feedback-handoff]');
