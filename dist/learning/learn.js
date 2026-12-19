@@ -497,8 +497,11 @@ async function openLesson(next,{keepQuestion=false}={}){
     if(!keepQuestion)questionId=null;
     if(extraLab){extraLab.destroy();extraLab=null;extraKey='';}
     id=next;feedback='';savedNoteFeedback='';numericBackup=null;numericExportMessage='';
-    all=read();const saved=sessionRecord(all,id);a=saved||freshLesson(id);
-    if(keepQuestion&&!saved)a.index=startingIndex(id,new URLSearchParams(location.search).get('startAt'),saved,questionId);
+    all=read();a=sessionRecord(all,id)||freshLesson(id);
+    if(keepQuestion){
+      const start=startingIndex(id,new URLSearchParams(location.search).get('startAt'),sessionRecord(all,id),questionId);
+      if(start>0)a.index=start;
+    }
     view=a.ui?.view||null;spread=a.ui?.spread||0;
     const savedUI=structuredClone(a.ui);
     update(r=>{r.ui=savedUI;enterUnifiedTask(r);modelForLesson(r);});

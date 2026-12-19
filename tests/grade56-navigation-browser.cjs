@@ -61,6 +61,7 @@ async function run() {
     await field('base').fill('6.28');
     await field('volume').fill('50.24');
     await field('volumeUnit').selectOption('cm³');
+    await field('answers.0').selectOption('base'); // Hold the formula fixed while testing the base area.
     await submit();
     assert.equal((await snapshot()).summary.done,0);
     const review=frame.locator('#check-feedback [data-review]');

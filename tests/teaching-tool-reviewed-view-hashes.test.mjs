@@ -8,7 +8,7 @@ test('#378 current reviewed view pins are exact and limited to known historical 
  const rows=[
   ["dist/learning/phase5/b24-model.js","2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"],
   ["dist/learning/phase5/b37-model.js","b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","e711df8e70e1fd9c3aa1d51a6d6148f8d7c969d6ccda2202c0b29b81412db5e7"],
-  ["dist/learning/learn.js","9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375","d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3"],
+  ["dist/learning/learn.js","9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375","57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09"],
   ["dist/learning/phase5/b17.js","7598232e6f0d99ffbfedbd1e2bd923c45dec5afc935bfc7fca415ed5370bb9b2","814176c2bc5f50bd5c54c0d38f23390535dfe78874a1efbafa8727a09b4bbd9d"],
   ["dist/learning/phase5/b17-model.js","52e8665b482c26ad444c95096130ef87c89b0793038db101fcc2cce23320ae78","c213a0eeba845b580fcdb9946f7f98d82060aa2d46183bcc2f9e5027d030ff20"],
   ["dist/v2.html","a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a","2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f"],
@@ -49,9 +49,9 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b35-view.js","d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"],
   ["dist/learning/phase5/b36-view.js","ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"],
   ["dist/learning/workspace-flow.js","3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"],
-  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3"],
-  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3"],
-  ["dist/learning/learn.js","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee","d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3"]
+  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09"],
+  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09"],
+  ["dist/learning/learn.js","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee","57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
@@ -83,7 +83,7 @@ function beforeP1(source){
   [" const move=stage==='passed'&&practiceProgress(a);\n if(move)plan.primary.label=move.label;\n const buttonFor=(spec,primary=false)=>", " const buttonFor=(spec,primary=false)=>"],
   ["  const move=stage==='passed'&&practiceProgress(a);\n  nextGuidance.textContent=move?move.label:repair?", "  nextGuidance.textContent=repair?"],
   [" checkFeedback.querySelector('[data-review]')?.remove();\n if(status.status==='revise'&&!checkFeedback.hidden){\n  const review=reviewLesson(a,all.lessons);\n  if(review)checkFeedback.insertAdjacentHTML('beforeend',btn('p3-related',esc('可以复习 · '+review.title),`data-review data-node=\"${review.topicId}\"`));\n }\n const last=a.cases?.[a.index]?.attempts?.at(-1)?.value;", " const last=a.cases?.[a.index]?.attempts?.at(-1)?.value;"],
-  ["all=read();const saved=sessionRecord(all,id);a=saved||freshLesson(id);\n    if(keepQuestion&&!saved)a.index=startingIndex(id,new URLSearchParams(location.search).get('startAt'),saved,questionId);", "all=read();a=sessionRecord(all,id)||freshLesson(id);"],
+  ["all=read();a=sessionRecord(all,id)||freshLesson(id);\n    if(keepQuestion){\n      const start=startingIndex(id,new URLSearchParams(location.search).get('startAt'),sessionRecord(all,id),questionId);\n      if(start>0)a.index=start;\n    }", "all=read();a=sessionRecord(all,id)||freshLesson(id);"],
   ["const move=practiceProgress(r);if(move?.finish)r.view='summary';else if(move)r.index=move.index;else if(r.index<sessionTasks(id).length-1){r.index++;", "if(r.index<sessionTasks(id).length-1){r.index++;"]
  ];
  for(const [current,previous] of edits){
@@ -109,24 +109,24 @@ test('V55 combined release changes only the reviewed learning entry identity',()
  assert.equal(entry.split(pin).length,2);
  const combined=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-layout-fast-guide-retired-20261205');");
  assert.equal(createHash('sha256').update(combined).digest('hex'),'2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
  const label=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-label-opacity-20261205');");
  assert.equal(createHash('sha256').update(label).digest('hex'),'5368824e6076dbe1ff97d8e70b6f98a4130253a0ddc9708093a1b281d9be0f15');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','5368824e6076dbe1ff97d8e70b6f98a4130253a0ddc9708093a1b281d9be0f15'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','5368824e6076dbe1ff97d8e70b6f98a4130253a0ddc9708093a1b281d9be0f15'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
  const straight=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-straight-edges-20261205');");
  assert.equal(createHash('sha256').update(straight).digest('hex'),'4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
  const prior=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-relative-navigation-20261205');");
  assert.equal(createHash('sha256').update(prior).digest('hex'),'8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee');
  const restored=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-guide-lock-20261204');");
  assert.equal(createHash('sha256').update(restored).digest('hex'),'ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0');
  const retired=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-guide-retired-20261205');");
  assert.equal(createHash('sha256').update(retired).digest('hex'),'4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
  const fast=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-layout-fast-20261205');");
  assert.equal(createHash('sha256').update(fast).digest('hex'),'df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
- assert.equal(createHash('sha256').update(entry).digest('hex'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
+ assert.equal(createHash('sha256').update(entry).digest('hex'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
 });
 
 // The astrolabe release changes only the shared learning entry release identifier.
@@ -134,7 +134,7 @@ test('astrolabe release preserves the previous reviewed learning runtime',()=>{
  const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
  const prior=beforeP1(entry).replace('math-explorer-grade56-p1-20261219','math-explorer-star-cup-layout-fast-guide-retired-label-opacity-20261205');
  assert.equal(createHash('sha256').update(prior).digest('hex'),'8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
 });
 
 test('#524 reversing only the reviewed prompt and feedback edits recovers the exact historical mathematical sources',()=>{
@@ -163,8 +163,8 @@ test('#521 learning entry changes only the exact release identity',()=>{
  const restored=beforeP1(current).replace('math-explorer-grade56-p1-20261219','math-explorer-star-cup-astrolabe-view-recovery-20261205');
  assert.notEqual(restored,current);
  assert.equal(createHash('sha256').update(restored).digest('hex'),'2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1');
- assert.equal(createHash('sha256').update(current).digest('hex'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(createHash('sha256').update(current).digest('hex'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
 });
 
 test('#521 handoff preserves the exact previous learning entry outside the release pin',()=>{
@@ -172,8 +172,8 @@ test('#521 handoff preserves the exact previous learning entry outside the relea
  const restored=beforeP1(current).replace('math-explorer-grade56-p1-20261219','math-explorer-local-feedback-20261213');
  assert.notEqual(restored,current);
  assert.equal(createHash('sha256').update(restored).digest('hex'),'06a25a4797a0b8e516bcee2a309767c7f13cb81f410a4d83e7e69e2390c2f9f3');
- assert.equal(createHash('sha256').update(current).digest('hex'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','06a25a4797a0b8e516bcee2a309767c7f13cb81f410a4d83e7e69e2390c2f9f3'),'d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3');
+ assert.equal(createHash('sha256').update(current).digest('hex'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','06a25a4797a0b8e516bcee2a309767c7f13cb81f410a4d83e7e69e2390c2f9f3'),'57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09');
 });
 
 test('grade 5–6 guidance leaves previous grading, replay, controls and learning bootstrap intact',()=>{

@@ -81,7 +81,7 @@ const changes=new Map([
   ["dist/learning/workspace-flow.js",["3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"]],
   // Grade 5–6 P1 adds optional entry, continuation and review links. The test reverses the exact edits.
   // Previously accepted exact source pins remain frozen in reviewed fixtures.
-  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","d3fa74451f997c42908ddc484d053da404bdc96c6dde02c038dee234af3458e3"]]
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","57e77a68bb64e57251100bc84a25dcc7ae3eb14fd603292a63a07f4892565e09"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);
