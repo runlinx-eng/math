@@ -259,9 +259,125 @@ let activePage,profiles;
   check(recovered.lessons.share.cases[0].attempts.length===2&&recovered.lessons.equivalent.notes.length===1,
    'successful quota retry retains old and newly imported learning history');
   await close(quota.context);
+
+  // #527: a synthetic size stress fixture, not a simulation of years of learning.
+  // Keep the source lesson produced above by real controls; extend using the
+  // production model/record APIs, not a fabricated "mastered" flag.
+  let large=await open('large-record');
+  await trail(large.page);
+  const stress=await large.page.evaluate(async actual=>{
+   const {validate,backup}=await import('./exploration-core.js');
+   const {freshLesson,modelForLesson,addLessonNote}=await import('./learning/state.js');
+   const {addQuestion,rememberSession}=await import('./learning/daily.js');
+   const {LESSONS}=await import('./learning/catalog.js');
+   const atlas=await (await fetch('./data/atlas.json')).json();
+   const state=JSON.parse(actual).state;
+   for(const id of ['equivalent','share','decimal']){
+    const lesson=state.lessons[id]??=freshLesson(id);
+    modelForLesson(lesson);
+    const originalDraft=lesson.draft;
+    for(let i=0;i<620;i++){
+     const pattern='合成容量测试 '+id+' '+i+'：记录作品、解释和需要继续想的数学问题。0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ ';
+     addLessonNote(lesson,pattern.repeat(32).slice(0,1250));
+    }
+    lesson.draft=originalDraft||'合成的未提交解释草稿 '+id;
+   }
+   state.bookmarks=[...new Set([...state.bookmarks,LESSONS.share.topicId])];
+   addQuestion(state,'合成待续问题：如何比较两份？',{nodeId:LESSONS.share.topicId});
+   rememberSession(state,'share');
+   state.lessonContinuation='share';
+   const checked=validate(state,atlas);
+   return JSON.stringify(backup(checked));
+  },payload);
+  const stressState=JSON.parse(stress).state;
+  const stressChars=JSON.stringify(stressState).length;
+  const stressBytes=Buffer.byteLength(stress,'utf8');
+  const compressAt=await large.page.evaluate(async()=> (await import('./storage.js')).COMPRESS_AT);
+  check(stressChars>compressAt&&stressState.lessons.equivalent.notes.length===621&&
+    stressState.lessons.share.notes.length===620&&stressState.lessons.decimal.notes.length===620,
+   '#527 constructed valid multiple-course record exceeds production compression threshold',
+   {constructed:true,chars:stressChars,backupBytes:stressBytes,notes:1861,compressAt});
+  const unpack=page=>page.evaluate(async key=>{
+   const {unpackText}=await import('./storage.js');
+   return unpackText(localStorage.getItem(key));
+  },KEY);
+  check((await importFile(large.page,stress,'constructed-large-v2.json')).includes('备份已合并'),
+   '#527 actual file import accepts constructed large record');
+  const compressed=await read(large.page);
+  check(JSON.parse(compressed).format==='math-storage/lzw16-v1'&&compressed.length<stressChars,
+   '#527 real browser stores large record using production lossless envelope',
+   {storedChars:compressed.length,uncompressedChars:stressChars});
+  assert.deepEqual(JSON.parse(await unpack(large.page)),stressState);
+  check(true,'#527 decoded imported record preserves every source field including attempts, notes, draft and continuation');
+  await close(large.context);
+  large=await open('large-record');
+  await trail(large.page);
+  check(await read(large.page)===compressed,'#527 full browser restart preserves exact large compressed storage bytes');
+  assert.deepEqual(JSON.parse(await unpack(large.page)),stressState);
+  check(true,'#527 full browser restart preserves all decoded learning fields');
+  await lesson(large.page,'share');
+  const prior=JSON.parse(await unpack(large.page));
+  await large.page.locator('#actions [data-do="check"]').click();
+  const afterAttempt=JSON.parse(await unpack(large.page));
+  check(afterAttempt.lessons.share.cases[0].attempts.length===1,'#527 real native Check adds a new attempt after large-record restart');
+  assert.deepEqual(afterAttempt.lessons.equivalent,stressState.lessons.equivalent);
+  assert.deepEqual(afterAttempt.lessons.decimal,stressState.lessons.decimal);
+  assert.deepEqual(afterAttempt.lessons.share.notes,prior.lessons.share.notes);
+  assert.equal(afterAttempt.lessons.share.draft,prior.lessons.share.draft);
+  assert.deepEqual(afterAttempt.daily.questions,prior.daily.questions);
+  check(true,'#527 continuing real learning preserves all earlier notes, drafts, corrected attempts and pending questions');
+  const beforeReport=await read(large.page);
+  await large.page.locator('[data-feedback-open="learning"]').click();
+  await large.page.locator('#math-feedback-description').fill('合成测试反馈，不是真实用户反馈');
+  await large.page.locator('[data-feedback-save]').click();
+  check((await large.page.locator('#math-feedback-status').innerText()).includes('已保存在本机'),
+   '#527 real local feedback saves alongside the large learning record');
+  await large.page.locator('[data-feedback-close]').click();
+  check(await read(large.page)===beforeReport,'#527 feedback cannot change compressed learning bytes');
+  const feedbackBytes=await large.page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('math-explorer-feedback-v1:')).map(k=>[k,localStorage.getItem(k)]));
+  check(feedbackBytes.length===1,'#527 feedback remains in its independent local key');
+  await trail(large.page);
+  const largeDownload=large.page.waitForEvent('download');
+  await large.page.locator('[data-do="export"]').first().click();
+  const largeExport=await largeDownload;
+  const largePayload=fs.readFileSync(await largeExport.path(),'utf8');
+  const exportedState=JSON.parse(largePayload).state;
+  assert.deepEqual(exportedState,JSON.parse(await unpack(large.page)));
+  check(!largePayload.includes('合成测试反馈，不是真实用户反馈')&&exportedState.lessons.share.cases[0].attempts.length===1,
+   '#527 real V2 download contains every decoded learning field but not independent feedback',
+   {exportBytes:Buffer.byteLength(largePayload,'utf8'),sha256:digest(largePayload)});
+  const finalLargeRaw=await read(large.page);
+  await close(large.context);
+  large=await open('large-record');
+  await trail(large.page);
+  check(await read(large.page)===finalLargeRaw,'#527 second full restart preserves the new large record and attempt bytes');
+  assert.deepEqual(await large.page.evaluate(keys=>keys.map(k=>[k,localStorage.getItem(k)]),feedbackBytes.map(r=>r[0])),feedbackBytes);
+  check(true,'#527 same persistent profile also retains separately saved feedback');
+  await close(large.context);
+
+  const largeRestore=await open('large-restore');
+  await trail(largeRestore.page);
+  check((await importFile(largeRestore.page,largePayload,'exported-large-v2.json')).includes('备份已合并'),
+   '#527 independent fresh disk profile restores actual large V2 download');
+  const recoveredLarge=await read(largeRestore.page);
+  check(JSON.parse(recoveredLarge).format==='math-storage/lzw16-v1','#527 restored profile uses real production compression');
+  assert.deepEqual(JSON.parse(await unpack(largeRestore.page)),exportedState);
+  check(true,'#527 independent restore preserves the full exported learning state field for field');
+  check((await importFile(largeRestore.page,largePayload,'repeat-large-v2.json')).includes('备份已合并'),
+   '#527 repeated large-file import completes with recovery snapshot');
+  check(await read(largeRestore.page)===recoveredLarge,'#527 repeated large-file import is byte-idempotent');
+  check(await largeRestore.page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('math-explorer-feedback-v1:')).length)===0,
+   '#527 learning backup does not copy feedback into an independent profile');
+  const preImport=await largeRestore.page.evaluate(async key=>{
+   const {readStored}=await import('./storage.js');return JSON.parse(readStored(key+'-before-import')).state;
+  },KEY);
+  assert.deepEqual(preImport,exportedState);
+  check(true,'#527 compressed pre-import recovery snapshot also retains every learning field');
+  await close(largeRestore.context);
+
   check(errors.length===0,'no uncaught application page errors',{errors});
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({provenance,checks,errors,
-   independentPersistentProfiles:4,v1FullBrowserReopens:1,quotaFullBrowserReopens:1,
+   independentPersistentProfiles:6,v1FullBrowserReopens:1,quotaFullBrowserReopens:1,largeFullBrowserReopens:2,constructedLargeStress:true,largeRecordChars:stressChars,largeBackupBytes:stressBytes,largeStoredChars:compressed.length,
    constructedV1:true,constructedConflictVariants:true},null,2));
   console.log('P10_BACKUP_SAFETY_OK '+checks.length+' real Chromium checks');
  }catch(error){
