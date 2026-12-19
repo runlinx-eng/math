@@ -65,3 +65,24 @@ test('four core coordinate reading boards show saved learner entries, not the ex
   assert.ok(R.inspect(t,m).correct,key);assert.deepEqual(t,source,key);
  }
 });
+
+test('mirrorfold summary, retry and all three constructions agree about fixed points',async()=>{
+ const {LESSONS}=await import('../dist/learning/catalog.js');
+ const light=await import('../dist/learning/phase4/metadata-b21-b29.js');
+ const summary=LESSONS.mirrorfold.summary;
+ assert.equal(light.LESSONS.mirrorfold.summary,summary);
+ assert.match(summary,/镜线上的点.*不动.*镜线外.*垂直.*相等/);
+ assert.equal(TASKS.mirrorfold.length,3);
+ for(const t of TASKS.mirrorfold){
+  const fixed=t.half.filter(([x])=>x===0);
+  const reflected=t.half.filter(([x])=>x!==0).map(([x,y])=>[-x,y]);
+  assert.equal(fixed.length,2);
+  assert.deepEqual(R.mirrorTargets(t),reflected);
+  const blank=R.inspect(t,R.initial(t,1));
+  assert.equal(blank.correct,false);
+  assert.match(blank.feedback,/镜线上的点.*不用再放.*镜线外.*垂直/);
+  const m=R.example(t);
+  assert.deepEqual(m.board.placed,reflected);
+  assert.equal(R.inspect(t,m).correct,true);
+ }
+});

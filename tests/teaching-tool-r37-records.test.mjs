@@ -31,3 +31,47 @@ test('B37 pairs: 13 core source tasks, placed vs saved state, incorrect judgemen
   html=action(t,m,{field:'value',value:'9999'});assert.match(html,/图中仍是上次摆出的量/);assert.match(html,/data-r37-pair-state="unsaved"/);assert.equal(R.inspect(t,m).correct,false);
  }
 });
+
+test('ratioLink37 shows the twofold comparison before the fraction questions on all three routes',async()=>{
+ const {b06PresentationPrompt:prompt}=await import('../dist/learning/phase5/b06-view.js');
+ const {BRIDGES,sessionTaskFor}=await import('../dist/learning/bridges.js');
+ const source=TASKS.ratioLink37[0];
+ const copies=Object.values(BRIDGES).flatMap(b=>b.tasks.flatMap((t,i)=>
+  t?.prompt===source.prompt?[[b.id,i]]:[]));
+ assert.deepEqual(copies.sort(),[['link-fractionOf37-ratioLink37',1],['link-ratioNotation37-ratioLink37',1]]);
+ for(const [id,index] of [['ratioLink37',0],...copies]){
+  const t=sessionTaskFor(id,index),before=structuredClone(t),m=R.initial(t);
+  assert.deepEqual(t.targets,[[4,10]]);
+  assert.match(prompt(t),/红珠.*2颗.*蓝珠.*5颗.*原来的2倍.*摆.*留下.*蓝珠.*全部/);
+  assert.doesNotMatch(prompt(t),/2\/5|2\/7/);
+  const fill=(field,value)=>action(t,m,{field,value:String(value)});
+  const save=(red,blue,choice)=>{
+   fill('value',red);fill('second',blue);
+   action(t,m,{action:'r37-place'});fill('choice',choice);
+   return action(t,m,{action:'r37-save'});
+  };
+  assert.match(V.controls(t,m),/2倍/);
+  const triple=save(6,15,'same');
+  assert.equal(m.board.records.at(-1).correct,true);
+  assert.match(triple,/配比判断对了.*2倍/);
+  assert.match(R.inspect(t,m).feedback,/配比判断对了.*2倍/);
+  assert.doesNotMatch(triple,/data-xfield="answers\./);
+  assert.equal(R.inspect(t,m).correct,false);
+  const saved=structuredClone(m.board.records[0]);
+  assert.doesNotMatch(save(4,10,'different'),/配比判断对了|data-xfield="answers\./);
+  const doubled=save(4,10,'same');
+  assert.match(doubled,/data-xfield="answers\.0".*data-xfield="answers\.1"/s);
+  fill('answers.0','2/7');fill('answers.1','2/5');
+  assert.equal(R.inspect(t,m).correct,false);
+  assert.match(R.inspect(t,m).feedback,/第一.*蓝珠.*第二.*全部/);
+  fill('answers.0','2/5');fill('answers.1','2/7');
+  assert.equal(R.inspect(t,m).correct,true);
+  assert.deepEqual(m.board.records[0],saved);
+  assert.equal(R.inspect(t,JSON.parse(JSON.stringify(m))).correct,true);
+  assert.deepEqual(t,before);
+ }
+ for(const t of pairs.map(get).filter(t=>t!==source)){
+  assert.equal(prompt(t),t.prompt);
+  assert.doesNotMatch(V.controls(t,R.initial(t)),/两种珠子/);
+ }
+});

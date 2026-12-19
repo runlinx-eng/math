@@ -122,6 +122,12 @@ async function main(){
    const expected=pair=>inverse?base[0]*base[1]===pair[0]*pair[1]:
     pair[0]*base[1]===pair[1]*base[0];
    const feedback=page.locator('#thinking-feedback');
+   const doubleBeads=row.id==='ratioLink37'&&row.index===0;
+   if(doubleBeads){
+    const prompt=page.locator('#instruction');
+    ok(await prompt.isVisible()&&/原来的2倍.*留下这次比较/.test(await prompt.innerText()),
+     label+' the requested scale and save step are visible before any input');
+   }
    ok(await feedback.count()===0,label+' no original proof before any submission');
    await shot('initial');
    // B37 intentionally disables Check until the learner has really used
@@ -140,6 +146,16 @@ async function main(){
     label+' first wrong evidence really came from original visible controls');
    ok(await feedback.count()===0,label+' wrong submitted ratio cannot earn strict evidence');
    const wrongFirst=true;
+   if(doubleBeads){
+    await field('value',6);await field('second',15);
+    await act('place');await field('choice','same');await act('save');
+    const hint=page.locator('#extra-controls [data-r37-next]');
+    ok(await hint.isVisible()&&/配比判断对了.*2倍/.test(await hint.innerText()),
+     label+' an equivalent triple is acknowledged and the double is requested');
+    ok(await page.locator('#extra-controls [data-xfield="answers.0"]').count()===0,
+     label+' the doubled comparison still needs to be completed');
+    await shot('equivalent-triple');
+   }
    for(const pair of task.targets){
     await field('value',pair[0]);await field('second',pair[1]);
     await act('place');
@@ -158,10 +174,15 @@ async function main(){
    const history=success.model.history,records=success.model.board.records;
    ok(history[0].a==='place'&&history[1].a==='save'&&history.at(-1).a==='save',
     label+' actual place and saved judgement order retained');
-   ok(history.filter(e=>e.a==='place').length===task.targets.length+1,
-    label+' one genuine trial placement followed by one placement per target');
-   ok(records.length===task.targets.length+(wrongFirst?1:0),
+   const extra=doubleBeads?1:0;
+   ok(history.filter(e=>e.a==='place').length===task.targets.length+1+extra,
+    label+' each trial and each target has its own genuine placement');
+   ok(records.length===task.targets.length+(wrongFirst?1:0)+extra,
     label+' every saved comparison and first wrong attempt preserved');
+   if(doubleBeads){
+    assert.deepEqual(records.map(r=>r.pair),[['4','10'],['6','15'],['4','10']]);
+    assert.deepEqual(records.map(r=>r.correct),[false,true,true]);
+   }
    ok(records.at(-1).correct===true&&records.every(rec=>{
     const actual=expected(rec.pair);
     return rec.relation===(actual?'same':'different')&&
