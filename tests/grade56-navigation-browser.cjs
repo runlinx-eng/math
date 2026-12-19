@@ -42,6 +42,7 @@ async function run() {
     }
     await rows.first().click();
     await selected('mt_xhoOWnhtHq');
+    assert.ok(await card.locator('[data-action="grade56-practice"][data-topic="group"]').isVisible());
     await card.locator('[data-action="practice-entry"]').click();
     await waitFrame('primeforest',1);
     assert.equal((await snapshot()).summary.done,0);

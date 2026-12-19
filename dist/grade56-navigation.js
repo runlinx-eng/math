@@ -1,7 +1,8 @@
-// Stage 3 entry points. These describe existing activities, never new topics or evidence.
+// Stage 3 entry points. Supplemental activities use the existing graph and separate records.
 import {LESSONS,lessonForTopic} from './learning/catalog.js';
 import {BRIDGES,nextRelatedPractice,sourceBridge,sessionTasks} from './learning/bridges.js';
 import {currentSubmission,lessonSummary} from './learning/state.js';
+import {matchTopic} from './grade56-topics.js';
 
 const terms=new Map([
   ['primeforest',['因数和倍数','分解质因数']],
@@ -46,12 +47,13 @@ export function practiceProgress(record){
 }
 
 const normalize=text=>text.normalize('NFKC').toLowerCase().trim();
-export function searchKnowledge(objects,query,displayTitle){
+export function searchKnowledge(objects,query,displayTitle,{supplements=true}={}){
   const q=normalize(query),hits=[];
   for(const object of objects){
     const id=object.kind==='node'?lessonForTopic(object.id):null,lesson=LESSONS[id];
     const fields=[object.title,object.name,object.id,displayTitle(object),lesson?.title,lesson?.formal,...(terms.get(id)||[])];
-    if(!fields.some(field=>field&&normalize(field).includes(q)))continue;
+    const topic=supplements&&matchTopic(id,q);
+    if(!topic&&!fields.some(field=>field&&normalize(field).includes(q)))continue;
     const entry=practiceEntry(id);
     let note=lesson?.formal||'',priority=0;
     if(entry&&normalize(entry.title).includes(q.replace('的',''))){
@@ -61,7 +63,11 @@ export function searchKnowledge(objects,query,displayTitle){
     if((id==='prismFormulas'||id==='polyArea')&&q.includes('梯形'))note='第 1 题 · 梯形面积';
     if(id==='fractionquotient'&&q.includes('倒数')){note='分数除法与倒数 · 0 没有倒数';priority=2;}
     if(id==='scaleMap37'&&q.includes('比例尺')){note='主线 · 房间图和地图比例尺';priority=3;}
-    hits.push({object,note,priority});
+    if(topic){
+      if(!entry||!priority)note='五六年级 · '+topic.title;
+      priority=4;
+    }
+    hits.push({object,note,priority,practice:topic?.id});
   }
   return hits.sort((a,b)=>b.priority-a.priority);
 }
@@ -72,6 +78,10 @@ const circle=LESSONS.circleArea.topicId,solid=LESSONS.prismFormulas.topicId;
 export function lessonLinks(id,before,after){
   if(id===circle)return {before:before.filter(p=>p!==solid),after,related:solid,label:'用圆面积求圆柱体积 · 第 3 题'};
   if(id===solid)return {before,after:after.filter(p=>p!==circle),related:circle,label:'第 3 题用到圆面积，先看看怎样算圆形底面'};
+  if(id===LESSONS.axisrules.topicId&&before.includes(LESSONS.signedpoints.topicId)){
+    const related=LESSONS.signedpoints.topicId;
+    return {before:before.filter(p=>p!==related),after,related,label:'延伸 · 用负数描述位置'};
+  }
   return {before,after};
 }
 
