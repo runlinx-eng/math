@@ -72,7 +72,7 @@ async function run() {
     const summary=(await snapshot()).summary;
     assert.deepEqual(summary.cases.map(c=>c.complete),[false,false,true]);
     assert.equal(summary.completed,false);
-    await frame.locator('#actions [data-do="next"]').click();
+    await frame.locator('#actions').getByRole('button',{name:/接着做第 1 题/}).click();
     await waitFrame('prismFormulas',0);
     await page.goto(base+'learn.html?startAt=3#prismFormulas');
     await page.waitForFunction(()=>window.mathLesson?.snapshot().id==='prismFormulas');

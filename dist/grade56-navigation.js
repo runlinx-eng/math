@@ -1,5 +1,6 @@
 // Stage 3 entry points. These describe existing activities, never new topics or evidence.
 import {LESSONS,lessonForTopic} from './learning/catalog.js';
+import {BRIDGES,nextRelatedPractice,sourceBridge,sessionTasks} from './learning/bridges.js';
 import {currentSubmission,lessonSummary} from './learning/state.js';
 
 const terms=new Map([
@@ -72,6 +73,13 @@ export function lessonLinks(id,before,after){
   if(id===circle)return {before:before.filter(p=>p!==solid),after,related:solid,label:'用圆面积求圆柱体积 · 第 3 题'};
   if(id===solid)return {before,after:after.filter(p=>p!==circle),related:circle,label:'第 3 题用到圆面积，先看看怎样算圆形底面'};
   return {before,after};
+}
+
+// The general bridge registry, task indices and saved bridge sessions stay unchanged.
+export function nextPractice(id,atlas,completed){
+  const first='link-circleparts-circleArea';
+  if(id==='circleArea'&&sessionTasks(first)?.length&&sourceBridge(first,atlas)&&!completed(first))return BRIDGES[first];
+  return nextRelatedPractice(id,atlas,completed);
 }
 
 function relevantLessons(record){
