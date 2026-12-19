@@ -1649,6 +1649,12 @@ body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-i
 body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-upstream-count{color:#aebfd5}
 body[data-relative-navigation-preview="true"] .relative-direct{width:100%;min-height:36px;margin:0 0 4px}
 
+body[data-relative-navigation-preview="true"] .try-here .practice-entry{width:100%;white-space:normal;padding:7px 10px;line-height:1.45}
+body[data-relative-navigation-preview="true"] .try-here .lesson-path{margin:2px 0;color:#d7e7fc;font-size:12px;line-height:1.6}
+body[data-relative-navigation-preview="true"] .try-here .lesson-connection{color:#a5e5ff;text-decoration:underline;text-underline-offset:3px}
+body[data-relative-navigation-preview="true"] .relative-ancestors{margin:8px 0;font-size:12px;color:#bfd5ef}
+body[data-relative-navigation-preview="true"] .relative-ancestors .relative-card-link{padding:6px 0}
+
 /* Hover has only steps; selected labels display only knowledge names. */
 body[data-relative-navigation-preview="true"][data-world="network"][data-cylinder-map] .space-label.node.cylinder-point-label[data-relative-mode]>span{
  display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;
