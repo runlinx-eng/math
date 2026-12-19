@@ -157,9 +157,14 @@ async function run() {
       }
       await click(page,'#actions [data-do="check"]');
       const wrong = await observe(page,row,'wrong-fold-check');
+      const hint = page.locator('#check-feedback');
+      ok(await hint.isVisible() && /镜线上的点不用再放.*镜线外.*垂直/.test(await hint.innerText()),
+        tag + ' retry guidance distinguishes the fixed points from those to plot');
       ok(wrong.attempts.length === 1 && wrong.model.board.folded &&
         !inspect(row.task,wrong.attempts[0].value).correct && !proof(row,wrong),
         tag + ' actual fold finds the point on the wrong horizontal line');
+      const feedback = page.locator('#thinking-feedback');
+      ok(await feedback.count() === 0, tag + ' an incorrect fold has no accepted explanation');
       await picture(page,tag + '-wrong-fold-check.png');
 
       await click(page,'#extra-controls [data-x="p24-undo"]');
@@ -183,7 +188,11 @@ async function run() {
       ok(accepted.mappings.filter(mapping => mapping.fixed).length === 2 &&
         accepted.mappings.every(({original:[a,b],image:[c,d]}) => a+c === 0 && b === d),
         tag + ' fixed axis points and perpendicular distances are retained');
-      ok(await page.locator('#thinking-feedback').count() === 0, tag + ' candidate has no global registration');
+      // These three positions are now admitted as issue341-P101. The formal
+      // explanation must distinguish the fixed points in this actual fold.
+      const fixed = row.task.half.filter(([x]) => x === 0).map(p => '(' + p.join(',') + ')');
+      ok((await feedback.textContent()).includes('轴上的 ' + fixed.join('、') + ' 保持原位'),
+        tag + ' checked explanation names both fixed points in this figure');
       await picture(page, tag + '-correct-check.png');
 
       ok((await page.reload())?.fromServiceWorker() === true, tag + ' stopped-origin reload');

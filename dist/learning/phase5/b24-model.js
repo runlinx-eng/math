@@ -86,7 +86,7 @@ export function inspect(t,m){const b=m.board;let ok=false,hint='先做出图上�
  if(t.type==='x-p24-read'){const i=number(m.item),current=int(i,0,t.points.length-1)&&b.readings[i];ok=b.readings.every((v,j)=>v&&near(v.x,t.points[j][0])&&near(v.y,t.points[j][1]))&&current&&m.x===current.x&&m.y===current.y;hint='先选点，按横轴再按纵轴读数；每个点都要留下自己的地址。';}
  if(t.type==='x-p24-distance'){ok=b.measured.length===t.segments.length;hint='先逐段量一量；跨零的线段两边都要数。';}
  if(t.type==='x-p24-transform'){const current=opFromFields(t,m);ok=!!b.prediction&&!!b.op&&same(b.op,t.goal)&&same(current,b.op)&&!!b.image&&b.image.every((p,i)=>G.pointEq(p,goalImage(t)[i]))&&(!t.needsMeasure||b.measured);hint='先留下猜想，再按指定的方向、镜线、中心和角度操作；改了输入要重新变换。';}
- if(t.type==='x-p24-mirror'){ok=G.pointSetEq(b.placed,mirrorTargets(t))&&b.folded;hint='每个点从镜线垂直走到另一侧同样远，再折过去检查。';}
+ if(t.type==='x-p24-mirror'){ok=G.pointSetEq(b.placed,mirrorTargets(t))&&b.folded;hint='镜线上的点不用再放。镜线外的点沿垂直于镜线的方向翻到另一侧，离镜线同样远。再折回去检查。';}
  if(t.type==='x-p24-spin'){if(t.mode==='square')ok=[90,180,270,360].every(x=>b.matches.includes(x));else if(t.mode==='classify')ok=b.tested.length===3&&same([...b.selected].sort(),[0,2]);else ok=b.placed.length===4&&same([...b.rotations].sort((a,b)=>a-b),[0,90,180,270]);hint='把图形围着中心转动；不到一整圈重合与只在360°重合不同。';}
  if(t.type==='x-p24-fan'){ok=t.samples.every(s=>b.runs.some(r=>same(r,s)));hint='每一种都围着同一个点试；五边形试三块，再试四块。';}
  if(t.type==='x-p24-tiles'){ok=tileOk(b)&&near(m.amplitude,b.amplitude);hint='先改变两侧边缘，再放四块；检查是否有重叠或空隙。';}
