@@ -33,6 +33,8 @@ export function nextRelatedPractice(id,atlas,isCompleted=()=>false){
   const candidates=bridgeForLesson(id)
     .filter(b=>sessionTasks(b.id)?.length&&sourceBridge(b.id,atlas)&&!isCompleted(b.id))
     .sort((a,b)=>{
+      // Learn the circle before combining it with a solid. Keep both original bridges.
+      if(id==='circleArea'&&a.from!==b.from)return Number(b.from==='circleparts')-Number(a.from==='circleparts');
       const i=x=>route?.ids?.indexOf(x.from)??-1;
       const ai=i(a),bi=i(b);
       return (bi>=0?bi:-1)-(ai>=0?ai:-1);

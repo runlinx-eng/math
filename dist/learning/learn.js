@@ -1,6 +1,7 @@
+import {practiceProgress,reviewLesson,startingIndex} from '../grade56-navigation.js';
 import {registerClientRelease} from '../sw-client.js';
 import {needsThreeView,loadThreeViews} from './three-view-runtime.js';
-registerClientRelease('math-explorer-grade56-p0-20261219');
+registerClientRelease('math-explorer-grade56-p1-20261219');
 // Embedded learning is a fixed reading workspace. A Mac trackpad pinch appears
 // in Chromium as Ctrl+wheel and otherwise magnifies the entire web page.
 // Consume only accidental pinch gestures inside an embedded lesson; normal
@@ -280,6 +281,8 @@ function renderTaskActions(checked=currentSubmission(a)){
    stage,hasNextTask:a.index<sessionTasks(id).length-1,p03,
    readyToCheck:focus.readyToCheck
  });
+ const move=stage==='passed'&&practiceProgress(a);
+ if(move)plan.primary.label=move.label;
  const buttonFor=(spec,primary=false)=>btn(spec.action,esc(spec.label),
    (spec.disabled?'disabled ':'')+(spec.disabled&&spec.action==='check'&&v54Workbench()?'aria-describedby="action-cue" ':'')+(spec.attrs||''),primary);
  const primary=buttonFor(plan.primary,v54Workbench()||focus.kind!=='widget'),secondary=plan.secondary.map(spec=>buttonFor(spec)).join('');
@@ -350,7 +353,8 @@ function syncLearningRegions(){
  $('#interaction-title').textContent=activityTitle({stage,task:activeTask,bridge:!!BRIDGES[id]});
   const nextRegion=$('#learning-next'),nextGuidance=$('#next-guidance');
   nextGuidance.hidden=presentation.hideNext;
-  nextGuidance.textContent=repair?'先按上方具体指导修改，再检查；本题通过后进入下一题。':stage==='passed'&&task().type==='match'?(v54Workbench()?'任选一杯说明分数、小数与水位为什么对应。':'本题检查通过。任选一杯说明分数、小数与水位为什么对应，再点击「整理这次发现」。'):stageGuidance(stage,{hasNext:a.index<sessionTasks(id).length-1,hasFollowingLesson:!!nextLearningLesson(),hasRelatedPractice:!!nextLinkedPractice()});
+  const move=stage==='passed'&&practiceProgress(a);
+  nextGuidance.textContent=move?move.label:repair?'先按上方具体指导修改，再检查；本题通过后进入下一题。':stage==='passed'&&task().type==='match'?(v54Workbench()?'任选一杯说明分数、小数与水位为什么对应。':'本题检查通过。任选一杯说明分数、小数与水位为什么对应，再点击「整理这次发现」。'):stageGuidance(stage,{hasNext:a.index<sessionTasks(id).length-1,hasFollowingLesson:!!nextLearningLesson(),hasRelatedPractice:!!nextLinkedPractice()});
   if(v54Workbench()){
    nextRegion.hidden=stage!=='reflect'&&presentation.hideNext;
    const title=nextRegion.querySelector('.learning-region-title');
@@ -358,6 +362,11 @@ function syncLearningRegions(){
    else nextRegion.setAttribute('aria-label','整组发现');
   }
  const box=$('#math-explanation'),checkFeedback=$('#check-feedback');
+ checkFeedback.querySelector('[data-review]')?.remove();
+ if(status.status==='revise'&&!checkFeedback.hidden){
+  const review=reviewLesson(a,all.lessons);
+  if(review)checkFeedback.insertAdjacentHTML('beforeend',btn('p3-related',esc('可以复习 · '+review.title),`data-review data-node="${review.topicId}"`));
+ }
  const last=a.cases?.[a.index]?.attempts?.at(-1)?.value;
  const detail=a.view==='summary'||presentation.hideHistoricalExplanation?null:checkedMathExplanation({id,task:task(),model:last,checked:status});
  if(presentation.hideHistoricalFeedback)checkFeedback.hidden=true;
@@ -488,7 +497,8 @@ async function openLesson(next,{keepQuestion=false}={}){
     if(!keepQuestion)questionId=null;
     if(extraLab){extraLab.destroy();extraLab=null;extraKey='';}
     id=next;feedback='';savedNoteFeedback='';numericBackup=null;numericExportMessage='';
-    all=read();a=sessionRecord(all,id)||freshLesson(id);
+    all=read();const saved=sessionRecord(all,id);a=saved||freshLesson(id);
+    if(keepQuestion&&!saved)a.index=startingIndex(id,new URLSearchParams(location.search).get('startAt'),saved,questionId);
     view=a.ui?.view||null;spread=a.ui?.spread||0;
     const savedUI=structuredClone(a.ui);
     update(r=>{r.ui=savedUI;enterUnifiedTask(r);modelForLesson(r);});
@@ -509,7 +519,7 @@ $('#lesson').addEventListener('click',e=>{const b=e.target.closest('[data-do]');
   if(act==='p3-variant'){const index=Number(b.dataset.index);if(!Number.isInteger(index)||index<0||index>=sessionTasks(id).length)return;feedback='';spread=0;view=null;if(update(r=>{r.index=index;r.view='task';modelForLesson(r);}))render();return;}
   if(act==='relations'){notify('math-space:lesson-relations');return;}if(act==='lesson'){openLesson(b.dataset.id);return;}if(act==='back'){back();return;}if(act==='restart'){feedback='';spread=0;view=null;if(update(r=>{r.view='task';r.index=Math.max(0,lessonSummary(r).cases.findIndex(x=>!x.complete));if(!numericCompatibility(taskFor(id,r.index),r.models[r.index]))r.models[r.index]=defaultModel(taskFor(id,r.index));}))render();return;}
  if(act==='check'){if(v54Workbench()&&b.disabled)return;let result;if(!update(r=>result=submitLesson(r)))return;feedback=result?.feedback||'';if(task().dims)spread=1;render();const target=result?.correct?$('#actions .primary'):$('#check-feedback');if(target&&!target.hidden)target.scrollIntoView({block:'nearest'});return;}
- if(act==='next'){if(!lessonSummary(a).cases[a.index].complete||currentSubmission(a).status!=='correct')return;feedback='';spread=0;view=null;update(r=>{if(r.index<sessionTasks(id).length-1){r.index++;if(['x-m31-cubes','x-m31-product','x-p34-growth'].includes(taskFor(id,r.index).type))r.ui.camera=null;}else if(lessonSummary(r).completed)r.view='summary';modelForLesson(r);});render();window.scrollTo(0,0);return;}
+ if(act==='next'){if(!lessonSummary(a).cases[a.index].complete||currentSubmission(a).status!=='correct')return;feedback='';spread=0;view=null;update(r=>{const move=practiceProgress(r);if(move?.finish)r.view='summary';else if(move)r.index=move.index;else if(r.index<sessionTasks(id).length-1){r.index++;if(['x-m31-cubes','x-m31-product','x-p34-growth'].includes(taskFor(id,r.index).type))r.ui.camera=null;}else if(lessonSummary(r).completed)r.view='summary';modelForLesson(r);});render();window.scrollTo(0,0);return;}
  if(act==='hint'||act==='equal'){revealSupport();return;}if(act==='save-note'){const note=$('#note')?.value.trim();if(!note)return;if(update(r=>addLessonNote(r,note))){savedNoteFeedback=nextLearningLesson()?'已保存这次发现（文字解释待确认），可继续学习下一处。':nextLinkedPractice()?'已保存这次发现（文字解释待确认），可以继续关联探索。':'已保存这次发现（文字解释待确认），可以返回知识空间。';render();$('#note-save-status')?.scrollIntoView({block:'nearest'});}else showNoteSaveFailure();return;}
  if(act==='fill-next'){const next=voxels(task()).findIndex((_,i)=>!(model().filled||[]).includes(i));if(next>=0)placeCube(next);return;}
  if(act==='turn'){cube?.turn();update(()=>{});return;}if(act==='spread'){if(!spread&&a.view==='task')update(r=>supportLesson(r));spread=spread?0:1;update(()=>{});render();return;}

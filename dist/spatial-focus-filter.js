@@ -107,7 +107,7 @@ export function starCupFocusAppearance(state){
 
 // V55 relative navigation candidate. No source, layout or learner-record mutation.
 // Negative numbers use shortest HARD prerequisite distance, not global depth.
-export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>0){
+export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>0,entryPolicy=null){
   const nodes=new Map(atlas.nodes.map(n=>[n.id,n]));
   const before=new Map(atlas.nodes.map(n=>[n.id,new Set()])),after=new Map(atlas.nodes.map(n=>[n.id,new Set()])),soft=new Map(atlas.nodes.map(n=>[n.id,new Set()]));
   for(const e of atlas.edges){
@@ -132,12 +132,17 @@ export function buildRelativeNavigation(atlas,completed,available,heightFor=()=>
       if(!steps.has(p)){steps.set(p,steps.get(queue[i])-1);queue.push(p);}
     }
     const ancestors=queue.slice(1),missing=ancestors.filter(p=>!completed.has(p));
-    const ordered=missing.slice().sort((a,b)=>steps.get(a)-steps.get(b)||low(a,b));
-    const learnable=ordered.find(p=>ready.has(p));
-    const preferred=learnable||ordered[0]||null;
     const successors=[...after.get(id)].sort(low);
+    const tryHere=entryPolicy?.ids.has(id)===true;
+    let preferred=null;
+    if(tryHere){
+      preferred=entryPolicy.review(id,[...before.get(id)],successors,available,completed);
+    }else{
+      const ordered=missing.slice().sort((a,b)=>steps.get(a)-steps.get(b)||low(a,b));
+      preferred=ordered.find(p=>ready.has(p))||ordered[0]||null;
+    }
     for(const next of successors)steps.set(next,1);
-    const result={id,steps,ancestors,missing,successors,preferred,preferredReady:!!learnable,auxiliary:new Set([...soft.get(id)].filter(p=>!steps.has(p)))};
+    const result={id,steps,ancestors,missing,successors,preferred,tryHere,preferredReady:ready.has(preferred),auxiliary:new Set([...soft.get(id)].filter(p=>!steps.has(p)))};
     cache.set(id,result);return result;
   }
   return {entries,ready,selection};
@@ -163,6 +168,6 @@ export function relativeLabelPresentation(selection,id,mode,name,{thinking=false
  const preferred=mode==='selected'&&selection.preferred===id;
  const kind=mode==='hover'&&step!==0?'step':'name';
  const role=step===0?'current':preferred?'recommended':Math.abs(step)===1?'direct':'remote';
- const text=kind==='step'?relativeStepText(step):preferred?(selection.preferredReady?'建议起点':'先看基础')+' · '+name:name;
+ const text=kind==='step'?relativeStepText(step):preferred?(selection.tryHere?'可以复习':selection.preferredReady?'建议起点':'先看基础')+' · '+name:name;
  return {step,kind,role,text,priority:relativeLabelPriority(step,{preferred,thinking})};
 }

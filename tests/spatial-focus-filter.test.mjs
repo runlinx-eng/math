@@ -1,3 +1,5 @@
+// Include stage 3 selection, task entry and textbook search in the required focus suite.
+import "./grade56-navigation.cases.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
