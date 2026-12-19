@@ -108,6 +108,12 @@ async function run(){
         for(const term of ['查找','使用演示','换个情境','2/9','陪学者'])assert.ok(report.includes(term),term);
         assert.ok(!report.includes('小麦田'));
       }
+      assert.equal(await page.evaluate(()=>window.mathSpace.relativeNavigation().selection?.id),key.slice(5));
+      if(id==='land'){
+        assert.equal(await feedback.evaluate(e=>document.activeElement===e),true);
+        // Losing focus after a successful submission must not let map shortcuts fire.
+        await feedback.blur();
+      }
       await page.keyboard.press('Escape');
       await dlg.waitFor({state:'detached'});
       assert.equal(await native(),before,id);

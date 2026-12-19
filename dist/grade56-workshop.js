@@ -32,7 +32,7 @@ function content(t){
         <div class="g56-fields${grid?' g56-grid':''}">${t.fields.map(field).join('')}</div>
       </div>
       <aside class="g56-tip" hidden></aside>
-      <div class="g56-feedback" role="status" aria-live="polite" hidden></div>
+      <div class="g56-feedback" tabindex="-1" role="status" aria-live="polite" hidden></div>
       <div class="g56-actions">${button('hint','给我一点提示')}${button('transfer','再试一道 →','hidden')}<button type="submit">检查这题</button></div>
     </form>
     <div class="g56-save" role="status"></div>
@@ -180,7 +180,11 @@ export function openWorkshop(initialId,entry='节点'){
     feedback(state.feedback,result.ok);
     if(!result.ok){
       const f=fields()[result.at];f.setAttribute('aria-invalid','true');f.focus();
-    }else el('.g56-feedback').scrollIntoView({block:'nearest'});
+    }else{
+      const resultBox=el('.g56-feedback');
+      resultBox.focus({preventScroll:true});
+      resultBox.scrollIntoView({block:'nearest'});
+    }
   });
   render(initialId,0);
   document.body.append(dlg);
