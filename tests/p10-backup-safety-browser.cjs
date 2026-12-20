@@ -337,6 +337,15 @@ let activePage,profiles;
   const feedbackBytes=await large.page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('math-explorer-feedback-v1:')).map(k=>[k,localStorage.getItem(k)]));
   check(feedbackBytes.length===1,'#527 feedback remains in its independent local key');
   await trail(large.page);
+  // #531 has separate, browser-local supplemental practice records.
+  const beforeSupplement=await read(large.page);
+  const supplement=await large.page.evaluate(async()=>{
+   const {practiceKey,recordPractice}=await import('./grade56-records.js');
+   recordPractice({id:'fraction',index:1,kind:'check',via:'节点',answers:['2','1/12','2/9']});
+   return {key:practiceKey,raw:localStorage.getItem(practiceKey)};
+  });
+  check(!!supplement.raw&&await read(large.page)===beforeSupplement,
+   '#527 a supplemental check leaves the original large lesson record unchanged');
   const largeDownload=large.page.waitForEvent('download');
   await large.page.locator('[data-do="export"]').first().click();
   const largeExport=await largeDownload;
@@ -346,6 +355,8 @@ let activePage,profiles;
   check(!largePayload.includes('合成测试反馈，不是真实用户反馈')&&exportedState.lessons.share.cases[0].attempts.length===1,
    '#527 real V2 download contains every decoded learning field but not independent feedback',
    {exportBytes:Buffer.byteLength(largePayload,'utf8'),sha256:digest(largePayload)});
+  check(!largePayload.includes(supplement.key)&&!largePayload.includes(supplement.raw.slice(1,-1)),
+   '#527 V2 export does not include the separate practice record');
   const finalLargeRaw=await read(large.page);
   await close(large.context);
   large=await open('large-record');
@@ -353,6 +364,8 @@ let activePage,profiles;
   check(await read(large.page)===finalLargeRaw,'#527 second full restart preserves the new large record and attempt bytes');
   assert.deepEqual(await large.page.evaluate(keys=>keys.map(k=>[k,localStorage.getItem(k)]),feedbackBytes.map(r=>r[0])),feedbackBytes);
   check(true,'#527 same persistent profile also retains separately saved feedback');
+  check(await large.page.evaluate(key=>localStorage.getItem(key),supplement.key)===supplement.raw,
+   '#527 separate practice survives the second full browser restart');
   await close(large.context);
 
   const largeRestore=await open('large-restore');
@@ -368,6 +381,8 @@ let activePage,profiles;
   check(await read(largeRestore.page)===recoveredLarge,'#527 repeated large-file import is byte-idempotent');
   check(await largeRestore.page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('math-explorer-feedback-v1:')).length)===0,
    '#527 learning backup does not copy feedback into an independent profile');
+  check(await largeRestore.page.evaluate(key=>localStorage.getItem(key),supplement.key)===null,
+   '#527 restoring V2 into a fresh profile does not introduce practice records');
   const preImport=await largeRestore.page.evaluate(async key=>{
    const {readStored}=await import('./storage.js');return JSON.parse(readStored(key+'-before-import')).state;
   },KEY);
@@ -379,6 +394,8 @@ let activePage,profiles;
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({provenance,checks,errors,
    independentPersistentProfiles:6,v1FullBrowserReopens:1,quotaFullBrowserReopens:1,largeFullBrowserReopens:2,constructedLargeStress:true,largeRecordChars:stressChars,largeBackupBytes:stressBytes,largeStoredChars:compressed.length,
    constructedV1:true,constructedConflictVariants:true},null,2));
+  console.log('P10_LARGE_RECORD_OK',JSON.stringify({stressChars,stressBytes,storedChars:compressed.length,
+   notes:1861,largeFullBrowserReopens:2,repeatedImportByteIdentical:true}));
   console.log('P10_BACKUP_SAFETY_OK '+checks.length+' real Chromium checks');
  }catch(error){
   fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({provenance,checks,errors,error:String(error),stack:error.stack},null,2));

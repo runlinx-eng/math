@@ -64,3 +64,24 @@ test('selected practice prompts use new quantities instead of repeating worked e
   }
   assert.equal(2+2,8-2*2);
 });
+
+test('parity and primality distinguish the divisor, zero, one and two',()=>{
+  const parity=conceptHelpFor('mt_0u4KLbvBa1');
+  assert.match(parity.definition,/能被\s*2\s*整除的整数是偶数/);
+  assert.match(parity.definition,/不能被\s*2\s*整除的整数是奇数/);
+  assert.doesNotMatch(parity.definition,/能整除\s*2/);
+  assert.match(parity.counterexample,/0.*偶数/);
+  const prime=conceptHelpFor('mt_y1XCVsIelg');
+  assert.match(prime.definition,/大于\s*1.*恰好有两个不同正因数.*质数.*超过两个.*合数/);
+  assert.doesNotMatch(prime.definition,/两个以上/);
+  assert.match(prime.example,/2.*质数.*4.*1、2、4.*合数/);
+  assert.match(prime.counterexample,/1既不是素数也不是合数/);
+});
+
+test('mirror points on the axis are fixed, off-axis points follow the same perpendicular',()=>{
+  const mirror=conceptHelpFor('mt_hR2Y7NhMSY');
+  assert.match(mirror.definition,/对称轴上的点.*不动.*轴外.*垂直.*另一侧.*相等/);
+  assert.match(mirror.simpler,/轴上的点.*不用再画/);
+  assert.match(mirror.example,/轴上.*原处.*左侧.*2格.*同一行.*右侧.*2格/);
+  assert.match(mirror.why,/轴外.*垂直.*平分/);
+});

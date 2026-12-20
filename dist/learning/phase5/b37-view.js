@@ -1,4 +1,5 @@
 import {val,eq} from './b36-model.js';
+import {ratioLinkHint} from './b37-model.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(action,label,index,pressed=false)=>`<button type="button" data-x="r37-${action}"${index===undefined?'':` data-index="${esc(index)}"`} aria-pressed="${!!pressed}">${esc(label)}</button>`;
 const field=(key,label,value)=>`<label class="r37-field"><span>${esc(label)}</span><input data-xfield="${esc(key)}" value="${esc(value)}" autocomplete="off" maxlength="160"></label>`;
@@ -24,7 +25,10 @@ export function controls(t,m){let s='<div class="r37-controls">';const b=m.board
  if(t.type==='x-r37-shape')s+=`<div class="r37-factors">${t.factors.map(f=>btn('factor',f+' 倍',f,eq(b.factor,f))).join('')}</div>`+field('value','这次长是多少',m.value)+field('second','这次宽是多少',m.second)+btn('save','留下并对照');
  if(t.type==='x-r37-steps'&&b.index<t.steps.length){const st=t.steps[b.index];s+=st.kind==='choice'?select('choice',st.label,m.choice,st.options):field('value',st.label,m.value);s+=btn('step','把这一步放上图');}
  let ready=true;const last=b.records?.at(-1);if(t.type==='x-r37-pair')ready=t.targets.every(p=>b.records.some(r=>r.correct&&eq(r.pair[0],p[0])&&eq(r.pair[1],p[1])))&&!!last?.correct&&!!b.preview&&eq(last.pair[0],b.preview[0])&&eq(last.pair[1],b.preview[1])&&eq(m.value,b.preview[0])&&eq(m.second,b.preview[1])&&m.choice===last.guess;if(t.type==='x-r37-share')ready=b.slots.every(n=>n>=0);if(t.type==='x-r37-shape')ready=t.required.every(f=>b.records.some(r=>r.correct&&eq(r.factor,f)))&&!!last?.correct&&eq(last.factor,b.factor)&&eq(last.width,m.value)&&eq(last.height,m.second);
- if(!ready&&(t.questions||[]).length)s+='<p class="r37-note">先把图中的这一步做完，接着再记录发现。</p>';
+ if(!ready&&(t.questions||[]).length){
+  const hint=ratioLinkHint(t,m,ready);
+  s+=hint?'<p class="r37-note" role="status" data-r37-next>'+esc(hint)+'</p>':'<p class="r37-note">先把图中的这一步做完，接着再记录发现。</p>';
+ }
  if(ready)for(const[i,q]of(t.questions||[]).entries())s+=q.options?select('answers.'+i,q.label,m.answers[i],q.options):field('answers.'+i,q.label,m.answers[i]);
  if(m.issue)s+=`<p class="r37-issue" role="status">${esc(m.issue)}</p>`;
  return s+`<details><summary>留下自己的想法（可选）</summary>${field('prose','我的解释或新问题',m.prose)}<small>原话会保存，暂不自动判断。</small></details></div>`;

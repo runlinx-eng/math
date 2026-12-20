@@ -1,6 +1,7 @@
+import {nextPractice,practiceProgress,reviewLesson,startingIndex} from '../grade56-navigation.js';
 import {registerClientRelease} from '../sw-client.js';
 import {needsThreeView,loadThreeViews} from './three-view-runtime.js';
-registerClientRelease('math-explorer-feedback-handoff-20261213');
+registerClientRelease('math-explorer-grade56-p2-20261219');
 // Embedded learning is a fixed reading workspace. A Mac trackpad pinch appears
 // in Chromium as Ctrl+wheel and otherwise magnifies the entire web page.
 // Consume only accidental pinch gestures inside an embedded lesson; normal
@@ -27,7 +28,7 @@ import {KEY,fresh,validate,nodeState,now,backup} from '../exploration-core.js';
 import {LESSONS,ROUTES,lessonIds,routeFor,REFLECTIONS} from './catalog.js';
 import {TASKS,PRACTICE,defaultModel,validModel,inspect,voxels,exampleModel} from './tasks.js';
 import {freshLesson,modelForLesson,enterUnifiedTask,currentSubmission,supportLesson,submitLesson,lessonSummary,validateLesson,mergeLesson,addLessonNote,assertNoConcurrentLessonOverwrite,numericCompatibility,retryNumericLesson} from './state.js';
-import {BRIDGES,sessionMeta,sessionTasks,sessionTaskFor as taskFor,sessionRoute,nextRelatedPractice} from './bridges.js';
+import {BRIDGES,sessionMeta,sessionTasks,sessionTaskFor as taskFor,sessionRoute} from './bridges.js';
 import {captureSession,sessionRecord,rememberSession,addQuestion,questionAction,questionDone} from './daily.js';
 import {askQuestion} from './question-ui.js';
 import {thinkingFeedback,thinkingGuide} from './thinking-feedback.js';
@@ -254,7 +255,7 @@ function nextLearningLesson(){
 }
 function nextLinkedPractice(){
  if(nextLearningLesson())return null;
- return nextRelatedPractice(id,atlas,bid=>lessonSummary(sessionRecord(all,bid)).completed);
+ return nextPractice(id,atlas,bid=>lessonSummary(sessionRecord(all,bid)).completed);
 }
 function showNoteSaveFailure(){
  const notice=$('#note-save-status');
@@ -280,6 +281,8 @@ function renderTaskActions(checked=currentSubmission(a)){
    stage,hasNextTask:a.index<sessionTasks(id).length-1,p03,
    readyToCheck:focus.readyToCheck
  });
+ const move=stage==='passed'&&practiceProgress(a);
+ if(move)plan.primary={action:'practice-next',label:move.label};
  const buttonFor=(spec,primary=false)=>btn(spec.action,esc(spec.label),
    (spec.disabled?'disabled ':'')+(spec.disabled&&spec.action==='check'&&v54Workbench()?'aria-describedby="action-cue" ':'')+(spec.attrs||''),primary);
  const primary=buttonFor(plan.primary,v54Workbench()||focus.kind!=='widget'),secondary=plan.secondary.map(spec=>buttonFor(spec)).join('');
@@ -287,6 +290,7 @@ function renderTaskActions(checked=currentSubmission(a)){
  // at the right end of the V54 command group, including keyboard traversal.
  $('#actions').innerHTML=v54Workbench()?secondary+primary:primary+secondary;
  $('#actions').dataset.actionStage=stage;
+ if(move)$('#actions [data-do="practice-next"]').addEventListener('click',advancePractice);
  return plan;
 }
 function renderSummaryActions(hasDraft=!!a.draft?.trim()){
@@ -350,7 +354,8 @@ function syncLearningRegions(){
  $('#interaction-title').textContent=activityTitle({stage,task:activeTask,bridge:!!BRIDGES[id]});
   const nextRegion=$('#learning-next'),nextGuidance=$('#next-guidance');
   nextGuidance.hidden=presentation.hideNext;
-  nextGuidance.textContent=repair?'先按上方具体指导修改，再检查；本题通过后进入下一题。':stage==='passed'&&task().type==='match'?(v54Workbench()?'任选一杯说明分数、小数与水位为什么对应。':'本题检查通过。任选一杯说明分数、小数与水位为什么对应，再点击「整理这次发现」。'):stageGuidance(stage,{hasNext:a.index<sessionTasks(id).length-1,hasFollowingLesson:!!nextLearningLesson(),hasRelatedPractice:!!nextLinkedPractice()});
+  const move=stage==='passed'&&practiceProgress(a);
+  nextGuidance.textContent=move?move.label:repair?'先按上方具体指导修改，再检查；本题通过后进入下一题。':stage==='passed'&&task().type==='match'?(v54Workbench()?'任选一杯说明分数、小数与水位为什么对应。':'本题检查通过。任选一杯说明分数、小数与水位为什么对应，再点击「整理这次发现」。'):stageGuidance(stage,{hasNext:a.index<sessionTasks(id).length-1,hasFollowingLesson:!!nextLearningLesson(),hasRelatedPractice:!!nextLinkedPractice()});
   if(v54Workbench()){
    nextRegion.hidden=stage!=='reflect'&&presentation.hideNext;
    const title=nextRegion.querySelector('.learning-region-title');
@@ -358,6 +363,11 @@ function syncLearningRegions(){
    else nextRegion.setAttribute('aria-label','整组发现');
   }
  const box=$('#math-explanation'),checkFeedback=$('#check-feedback');
+ checkFeedback.querySelector('[data-review]')?.remove();
+ if(status.status==='revise'&&!checkFeedback.hidden){
+  const review=reviewLesson(a,all.lessons);
+  if(review)checkFeedback.insertAdjacentHTML('beforeend',btn('p3-related',esc('可以复习 · '+review.title),`data-review data-node="${review.topicId}"`));
+ }
  const last=a.cases?.[a.index]?.attempts?.at(-1)?.value;
  const detail=a.view==='summary'||presentation.hideHistoricalExplanation?null:checkedMathExplanation({id,task:task(),model:last,checked:status});
  if(presentation.hideHistoricalFeedback)checkFeedback.hidden=true;
@@ -489,6 +499,10 @@ async function openLesson(next,{keepQuestion=false}={}){
     if(extraLab){extraLab.destroy();extraLab=null;extraKey='';}
     id=next;feedback='';savedNoteFeedback='';numericBackup=null;numericExportMessage='';
     all=read();a=sessionRecord(all,id)||freshLesson(id);
+    if(keepQuestion){
+      const start=startingIndex(id,new URLSearchParams(location.search).get('startAt'),sessionRecord(all,id),questionId);
+      if(start>0)a.index=start;
+    }
     view=a.ui?.view||null;spread=a.ui?.spread||0;
     const savedUI=structuredClone(a.ui);
     update(r=>{r.ui=savedUI;enterUnifiedTask(r);modelForLesson(r);});
@@ -497,6 +511,19 @@ async function openLesson(next,{keepQuestion=false}={}){
     $('#back').href='index.html#space/pack/'+sessionRoute(id).packIds[0];
     render();window.scrollTo(0,0);
   }catch(error){blocked=true;notice.hidden=false;notice.textContent='学习记录未通过完整验证，禁止覆盖：'+error.message;}
+}
+
+// A deliberately late entry can leave an earlier task unfinished. Ordinary
+// Next keeps its original behavior in every course, including these three.
+function advancePractice(){
+ if(blocked||a.view!=='task'||currentSubmission(a).status!=='correct'||!practiceProgress(a))return;
+ feedback='';spread=0;view=null;
+ if(update(r=>{
+   const move=practiceProgress(r);
+   if(!move)return;
+   if(move.finish)r.view='summary';
+   else{r.index=move.index;modelForLesson(r);}
+ })){render();window.scrollTo(0,0);}
 }
 
 $('#lesson').addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b)return;if(blocked){if(b.dataset.do==='save-note')showNoteSaveFailure();return;}const act=b.dataset.do;

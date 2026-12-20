@@ -1649,6 +1649,12 @@ body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-i
 body[data-relative-navigation-preview="true"] .relative-compact-card .cylinder-upstream-count{color:#aebfd5}
 body[data-relative-navigation-preview="true"] .relative-direct{width:100%;min-height:36px;margin:0 0 4px}
 
+body[data-relative-navigation-preview="true"] .try-here .practice-entry{width:100%;white-space:normal;padding:7px 10px;line-height:1.45}
+body[data-relative-navigation-preview="true"] .try-here .lesson-path{margin:2px 0;color:#d7e7fc;font-size:12px;line-height:1.6}
+body[data-relative-navigation-preview="true"] .try-here .lesson-connection{color:#a5e5ff;text-decoration:underline;text-underline-offset:3px}
+body[data-relative-navigation-preview="true"] .relative-ancestors{margin:8px 0;font-size:12px;color:#bfd5ef}
+body[data-relative-navigation-preview="true"] .relative-ancestors .relative-card-link{padding:6px 0}
+
 /* Hover has only steps; selected labels display only knowledge names. */
 body[data-relative-navigation-preview="true"][data-world="network"][data-cylinder-map] .space-label.node.cylinder-point-label[data-relative-mode]>span{
  display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;
@@ -1682,3 +1688,65 @@ body[data-network-version="55"] .v55-view-options{position:absolute;top:calc(100
 body[data-network-version="55"] #v55-view-menu:not([open]) .v55-view-options{display:none}
 body[data-network-version="55"] .v55-view-options button{text-align:left;white-space:nowrap;min-height:36px}
 body[data-network-version="55"] .v55-view-options button[hidden]{display:none!important}
+
+/* V55 supplemental tasks live above the map without replacing the lesson frame. */
+body[data-relative-navigation-preview="true"] #focus-card .try-here :is(.g56-launch,.g56-native){
+  width:100%;height:auto;min-height:38px;white-space:normal;line-height:1.45;padding:7px 10px
+}
+dialog.g56{
+  position:fixed;inset:0;margin:auto;width:min(832px,calc(100vw - 32px));max-width:none;
+  max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;
+  padding:24px 28px;border:0;border-radius:20px;background:#fffefa;color:#193f40;
+  box-shadow:0 20px 90px #04132366;color-scheme:light;font-size:16px;line-height:1.55;text-align:left
+}
+dialog.g56::backdrop{background:#061426a8}
+.g56 :is(header,nav,.g56-actions){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.g56 header{justify-content:space-between;margin-bottom:14px}
+.g56 .g56-meta{font-size:13px;font-weight:600;color:#276b62;letter-spacing:.04em}
+.g56 h2{font-size:24px;line-height:1.35;margin:2px 0}
+.g56 :is(button,input,select){
+  font:inherit;font-size:15px;line-height:1.4;min-width:0;max-width:100%;min-height:42px;
+  padding:8px 12px;border:1px solid #93b7ae;border-radius:10px;background:#fff;color:#174c45
+}
+.g56 button{background:#eaf5ef;font-weight:600;cursor:pointer}
+.g56 button:enabled:hover{border-color:#0a7567;box-shadow:0 1px 5px #17493e24}
+.g56 button:disabled{cursor:default}
+.g56 button:is([aria-pressed="true"],[type="submit"],[data-practice="transfer"]){background:#086b5c;border-color:#086b5c;color:white}
+.g56 :is(input,select,button,summary):focus-visible{outline:3px solid #1e71ae;outline-offset:2px}
+.g56 nav select,.g56-actions button:not([data-practice="hint"]){margin-left:auto}
+.g56 .g56-question{margin:17px 0;font-size:17px;line-height:1.7}
+.g56-work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:center}
+.g56-board{min-width:0;text-align:center;background:#eff7f4;padding:12px;border-radius:15px}
+.g56-board svg{display:block;width:100%;max-height:283px;touch-action:manipulation}
+.g56-board [data-grid-point]{cursor:crosshair}
+.g56-board [data-grid-point]:hover{fill:#308dcb25}
+.g56-board button{margin-top:6px;background:#fff}
+.g56-tool-status:not(:empty),.g56-coordinate{display:block;margin:5px 0;font-size:14px;color:#225657}
+.g56-fields{display:grid;gap:11px;min-width:0}
+.g56-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(122px,43%);gap:10px;align-items:center;font-size:15px}
+.g56-field:has(select){grid-template-columns:minmax(0,1fr) minmax(163px,49%)}
+.g56-field :is(input,select){width:100%;padding:8px;color:#192e40;font-size:16px}
+.g56-field [aria-invalid="true"]{border-color:#ae4616;box-shadow:0 0 0 1px #ae4616}
+.g56-fields.g56-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g56-grid .g56-field{grid-template-columns:1fr;gap:4px}
+.g56-tip,.g56-feedback{margin-top:14px;padding:11px 15px;border-radius:10px;background:#fff1d9;color:#7c4012;line-height:1.7}
+.g56-feedback[data-state="correct"]{color:#075b4b;background:#def4e9}
+.g56-actions{margin-top:18px}
+.g56-save,.g56-log{color:#446560;font-size:14px}
+.g56-save:not(:empty){margin-top:10px}
+.g56-log{border-top:1px solid #dce6e0;margin-top:16px;padding-top:12px}
+.g56-log summary{cursor:pointer;width:fit-content;font-weight:600}
+.g56-log p{margin:8px 0}
+@media(max-width:700px){
+  dialog.g56{padding:16px;width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:14px}
+  .g56 h2{font-size:20px}
+  .g56 nav select{width:100%}
+  .g56-work{grid-template-columns:minmax(0,1fr);gap:14px}
+  .g56-board svg{max-height:255px}
+  .g56 .g56-question{font-size:16px}
+  .g56-field:has(select){grid-template-columns:minmax(0,1fr) 165px}
+  .g56-actions button{padding:8px}
+}
+@media(max-width:375px){
+  .g56 .g56-field:has(select){grid-template-columns:minmax(0,1fr);gap:4px}
+}

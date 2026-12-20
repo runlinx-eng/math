@@ -34,8 +34,26 @@ function apply(t,b,e){let issue='';const fail=s=>{b.bad=true;issue=s;};
 export function act(t,m,action,data={}){const e={a:action.replace(/^r37-/,''),i:String(data.index??''),v:String(m.value??''),w:String(m.second??''),c:String(m.choice??'')};if(!eventOK(e)||m.history.length>=2000)return m;const before=m.board.index,r=apply(t,cp(m.board),e);m.board=r.board;m.issue=r.issue;m.history.push(e);if(t.type==='x-r37-steps'&&m.board.index!==before){m.value='';m.choice='';}if(t.type==='x-r37-pair'&&e.a==='place'&&!m.issue)m.choice='';return m;}
 export function field(t,m,k){if(['value','second','choice','prose'].includes(k))m[k]=String(m[k]??'');else if(k.startsWith('answers.'))m.answers[Number(k.split('.')[1])]=String(m.answers[Number(k.split('.')[1])]??'');}
 export function valid(t,m){try{if(!TYPES.has(t.type)||!m||!['value','second','choice','prose','issue'].every(k=>str(m[k]))||!Array.isArray(m.answers)||m.answers.length!==(t.questions?.length||0)||!m.answers.every(str)||!Array.isArray(m.history)||m.history.length>2000||!m.history.every(eventOK))return false;let b=board(t);for(const e of m.history)b=apply(t,b,e).board;return same(b,m.board);}catch{return false;}}
+// The reviewed source is shared by the lesson and two cloned bridge tasks.
+// Explain the required double without changing the source, replay or grading.
+export const ratioLinkPrompt=t=>t.type==='x-r37-pair'&&t.prompt==='红2、蓝5。红是蓝的多少，红又占全部的多少？'
+ ?'红珠有2颗，蓝珠有5颗。把两种珠子都变成原来的2倍，摆出新数量，判断配比，再点“留下这次比较”。红珠数是蓝珠数的几分之几？红珠占全部珠子的几分之几？'
+ :null;
+export function ratioLinkHint(t,m,ready){
+ if(!ratioLinkPrompt(t))return null;
+ if(ready)return '第一个分数用红珠数和蓝珠数比，第二个分数用红珠数和全部珠子数比。再看看两个分母。';
+ const {preview,records}=m.board,last=records.at(-1);
+ if(!preview||!eq(m.value,preview[0])||!eq(m.second,preview[1]))
+  return '把红珠和蓝珠的数量都变成原来的2倍，再点“把这两个量摆出来”。';
+ if(!last||!same(last.pair,preview)||last.guess!==m.choice)
+  return '判断配比有没有改变，再点“留下这次比较”。';
+ if(!last.correct)return '红珠和蓝珠各变成了原来的几倍？比较这两个倍数，再判断配比。';
+ return last.relation==='same'
+  ?'配比判断对了。这次请把两种珠子都变成原来的2倍，重新摆出并留下比较。'
+  :'你看出了配比的变化。再试一次，把两种珠子都变成原来的2倍。';
+}
 export function inspect(t,m){if(!valid(t,m))return{correct:false,feedback:'这份作品暂时读不出来。'};const b=m.board;let ok=false,hint='把图中的量和你留下的记录对起来。';
- if(t.type==='x-r37-pair'){const last=b.records.at(-1);ok=t.targets.every(p=>b.records.some(r=>r.correct&&eq(r.pair[0],p[0])&&eq(r.pair[1],p[1])))&&!!last?.correct&&same(last.pair,b.preview)&&eq(m.value,b.preview[0])&&eq(m.second,b.preview[1])&&m.choice===last.guess;hint='先摆两个量，再比较乘的倍数；最后留下要求的几种情况。';}
+ if(t.type==='x-r37-pair'){const last=b.records.at(-1);ok=t.targets.every(p=>b.records.some(r=>r.correct&&eq(r.pair[0],p[0])&&eq(r.pair[1],p[1])))&&!!last?.correct&&same(last.pair,b.preview)&&eq(m.value,b.preview[0])&&eq(m.second,b.preview[1])&&m.choice===last.guess;hint=ratioLinkHint(t,m,ok)??'先摆两个量，再比较乘的倍数；最后留下要求的几种情况。';}
  if(t.type==='x-r37-share'){const counts=t.parts.map((_,i)=>b.slots.filter(s=>s===i).length);ok=b.slots.every(s=>s>=0)&&same(counts,t.parts);hint='每一块必须一样大，全部分出去；各人的块数要与给定的比对应。';}
  if(t.type==='x-r37-shape'){const last=b.records.at(-1);ok=t.required.every(f=>b.records.some(r=>r.correct&&eq(r.factor,f)))&&!!last?.correct&&eq(last.factor,b.factor)&&eq(last.width,m.value)&&eq(last.height,m.second);hint='两条对应边都按同一个倍数改变；面积要看两方向。';}
  if(t.type==='x-r37-steps'){ok=b.index===t.steps.length;hint='先确认每一步在找哪个量，再把结果带到下一步。';}
