@@ -89,13 +89,24 @@ async function run() {
       }
       const tag = row.id + '-' + row.index;
       ok(createHash('sha256').update(JSON.stringify(ordered(row.task))).digest('hex') === row.source.taskHash, tag + ' hash');
-      await runSteps(page, b21.solveSteps(row.task)); await (await openControl(page, '#extra-controls [data-xfield="n"]')).fill('999'); await (await openControl(page, '#extra-controls [data-x="b21-report"]')).click();
+      const choices=row.index<2;
+      if(choices){
+        const values=row.index===0?{participants:'near',measurement:'timed',pair:'median',reason:'middle',scope:'records',outlier:'4.2'}:
+          {pair:'mean','answers.0':'tail',scope:'records'};
+        await runSteps(page,Object.entries(values).map(([field,value])=>({field,value})));
+      }else{
+        await runSteps(page, b21.solveSteps(row.task));
+        await (await openControl(page, '#extra-controls [data-xfield="n"]')).fill('999'); await (await openControl(page, '#extra-controls [data-x="b21-report"]')).click();
+      }
       await page.locator('#actions [data-do="check"]').click();
       ok(!proof(row, await observe(page, row, 'wrong-check')), tag + ' wrong rejected');
       await picture(page, tag + '-wrong.png');
-      await (await openControl(page, '#extra-controls [data-xfield="n"]')).fill(String(row.task.values.length)); await (await openControl(page, '#extra-controls [data-x="b21-report"]')).click();
+      if(choices)await runSteps(page,[row.index===0?{field:'participants',value:'local'}:{field:'pair',value:'median'}]);
+      else{
+       await (await openControl(page, '#extra-controls [data-xfield="n"]')).fill(String(row.task.values.length)); await (await openControl(page, '#extra-controls [data-x="b21-report"]')).click();
+      }
       const draft = await observe(page, row, 'corrected-draft');
-      ok(Boolean(replayP081StatBriefEvidence(row.task, draft.model, row.context)) && !proof(row, draft), tag + ' needs Check');
+      ok(Boolean(replayP081StatBriefEvidence(row.task, draft.model, row.context)) === !choices && !proof(row, draft), tag + ' needs Check');
       await page.locator('#actions [data-do="check"]').click();
       const good = await observe(page, row, 'correct-check');
       const accepted = proof(row, good);

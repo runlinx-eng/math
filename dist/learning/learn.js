@@ -2,7 +2,7 @@ import {nextPractice,practiceProgress,reviewLesson,startingIndex} from '../grade
 import {registerClientRelease} from '../sw-client.js';
 import {isStoryTask,storyReview,storyHistory,storyReminder} from './fraction-story-review.js';
 import {needsThreeView,loadThreeViews} from './three-view-runtime.js';
-registerClientRelease('math-explorer-statistics-20261220');
+registerClientRelease('math-explorer-statistics-choices-20261220');
 // Embedded learning is a fixed reading workspace. A Mac trackpad pinch appears
 // in Chromium as Ctrl+wheel and otherwise magnifies the entire web page.
 // Consume only accidental pinch gestures inside an embedded lesson; normal
@@ -16,6 +16,7 @@ if(window!==window.top){
 }
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from '../storage.js';
 import {prepareStateForValidation,prepareSessionRuntime} from './phase4/async-batches.js';
+import {syncChartTerms} from './phase4/b04-view.js';
 import {syncStatBriefHint} from './phase5/b21-view.js';
 import {syncControls as syncB20Controls} from './phase5/b20-view.js';
 import {csv as dataCsv} from './phase5/b19-view.js';
@@ -338,7 +339,8 @@ function syncLearningRegions(){
  $('#learning-next .learning-region-title').textContent=stage==='reflect'?'想再看看（可选）':stage==='explore'?'其他探索（可选）':'发现与继续';
  $('#check-title').textContent='检查与反馈';
  const activeTask=a.view==='summary'?null:task();
- if(activeTask?.type==='x-statbrief')syncStatBriefHint($('#work'),status);
+ if(activeTask?.type==='x-chartlab'&&model().chartLayout)syncChartTerms($('#work'),model());
+ if(activeTask?.type==='x-statbrief')syncStatBriefHint($('#work'),status,activeTask,model());
  const focus=studyActionFocusForWorkbench({stage,task:activeTask,model:stage==='reflect'?null:model(),p03Ready:stage==='reflect'||!isP03()||p03Stage(activeTask,model()).ready,v54:v54Workbench()});
  $('#work').querySelectorAll('[data-study-primary]').forEach(el=>{el.classList.remove('study-primary','primary');el.removeAttribute('data-study-primary');});
  $('#work').querySelectorAll('[data-study-local]').forEach(el=>el.removeAttribute('data-study-local'));

@@ -1,4 +1,5 @@
 'use strict';
+const {resumeBlankForms}=require('./helpers/statistics-legacy-drafts.cjs');
 // #378 / #535: five native tasks, using the original controls in isolated contexts.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
@@ -20,7 +21,9 @@ async function run(){
   const {inspect}=await entry('dist/learning/tasks.js');
   const b21=await entry('dist/learning/phase5/b21-model.js');
   origin=await createOrigin(root);browser=await chromium.launch({headless:true});browserVersion=browser.version();
-  context=await newDesktopContext(browser);page=await context.newPage();
+  context=await newDesktopContext(browser);
+  await resumeBlankForms(context,origin.base,['datavocab', 'datasummary']);
+  page=await context.newPage();
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin.base))errors.push('remote '+r.url());});
   const wait=(id,index)=>page.waitForFunction(({id,index})=>window.mathLesson?.snapshot()?.id===id&&mathLesson.snapshot().index===index&&mathLesson.snapshot().view==='task',{id,index});
@@ -137,6 +140,7 @@ async function run(){
   // Replay the five alternative paths from #535 with explicit expected outcomes.
   await context.close();
   context=await newDesktopContext(browser,{reducedMotion:'reduce'});
+  await resumeBlankForms(context,origin.base,['datavocab','datasummary']);
   page=await context.newPage();
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin.base))errors.push('remote '+r.url());});
@@ -227,6 +231,72 @@ async function run(){
   same(corrected.model.history,blankReason.model.history,'reason correction needs no new report');
   same(corrected.model.board.saved,blankReason.model.board.saved,'saved commute summary stays intact');
   await next();await wait('datasummary',2);
+  // Fresh browser profile. Exercise the new UI with no localStorage setup.
+  await context.close();
+  context=await newDesktopContext(browser);
+  page=await context.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin.base))errors.push('remote '+r.url());});
+  const inputs=()=>page.locator('#extra-controls [data-xfield]:not([data-xfield="prose"])').evaluateAll(els=>els.map(el=>el.dataset.xfield));
+  const livePreview=()=>page.locator('[data-brief-preview]').innerText();
+  const view=value=>action('chart-view',{value});
+  await open('datavocab');
+  same(await inputs(),['scale','heights.0','heights.1','heights.2','title','axes','answer'],'one axes control, no off-view terms');
+  await view('table');
+  mark(await page.locator('[data-xfield="terms.frequency"]').isDisabled(),'switching on a blank graph cannot fill the term');
+  await view('bar');
+  await fill({'heights.0':15,'heights.1':10,'heights.2':5,title:'preference',axes:'count/category',answer:10});
+  for(const [v,k,val] of [['table','frequency','times'],['picture','picture','symbols'],['tally','tally','marks']]){
+   await view(v);
+   same((await inputs()).filter(s=>s.startsWith('terms.')),['terms.'+k],'only the matching question on '+v);
+   await field('terms.'+k,val);
+   await shot('choices-'+v);
+  }
+  await verify('choices-swapped-axes',false,null,/横轴和纵轴/);
+  await field('axes','category/count');
+  const chart=await verify('choices-chart-one',true);
+  same(chart.model.terms,{tally:'marks',frequency:'times',picture:'symbols'},'each answer remains distinct');
+  await page.reload();await wait('datavocab',0);
+  await view('bar');
+  await fill({scale:5,'heights.0':3,'heights.1':2,'heights.2':1});
+  await verify('choices-chart-five',true);
+  await next();await wait('datavocab',1);
+  await open('datasummary');
+  same(await inputs(),['participants','measurement','pair','reason','outlier','scope'],'six reaction responses');
+  same(await page.locator('[data-x="b21-report"]').count(),0,'no reaction report button');
+  await verify('choices-blank',false,'participants',/记录对象/);
+  await fill({participants:'local',measurement:'unitless',pair:'median',scope:'records',reason:'middle'});
+  mark((await livePreview()).includes('0.32')&&(await livePreview()).includes('0.12'),'live values before Check');
+  await verify('choices-unit',false,'measurement',/测量说明/);
+  await field('measurement','timed');
+  await verify('choices-far-blank',false,'outlier',/请填写远处记录/);
+  await field('outlier','0.42');
+  await verify('choices-far-wrong',false,'outlier',/请核对远处记录/);
+  await field('outlier','4.2');
+  const medianResult=await verify('choices-median',true);
+  same(medianResult.model.history.length,5,'only checked snapshots enter report history');
+  await field('pair','mean');
+  mark((await livePreview()).includes('0.29792')&&!(await livePreview()).includes('0.12'),'live values follow changed pair');
+  await verify('choices-mean-wrong-reason',false,'reason',/请核对/);
+  await field('reason','all');
+  const meanResult=await verify('choices-mean',true);
+  same(meanResult.attempts.slice(0,5),medianResult.attempts,'changing pairs preserves earlier work');
+  await page.reload();await wait('datasummary',0);
+  mark((await livePreview()).includes('0.29792'),'live preview restored');
+  await next();await wait('datasummary',1);
+  same(await inputs(),['pair','answers.0','scope'],'three commute responses');
+  same(await page.locator('[data-x="b21-report"]').count(),0,'no commute report button');
+  await fill({pair:'mean',scope:'records','answers.0':'tail'});
+  await verify('choices-long-tail-mean',false,'pair',/右边很远/);
+  await fill({pair:'median','answers.0':''});
+  const blank=await verify('choices-long-tail-blank',false,'answers.0',/还没选/);
+  await field('answers.0','always');
+  await verify('choices-long-tail-wrong',false,'answers.0',/长尾/);
+  await field('answers.0','tail');
+  const commute=await verify('choices-commute',true);
+  same(commute.model.history,blank.model.history,'reason alone needs no new snapshot');
+  await next();await wait('datasummary',2);
+  same(await page.locator('[data-x="b21-report"]').count(),1,'third task retains independent composition');
   same(errors,[],'no page errors or external HTTP requests');
   console.log('STAGE3_EXTENSION_RISK_CHROMIUM_OK '+JSON.stringify({testedCheckoutSha:sha,positions:5,fixedScaleControls:1,checks:checks.length,observations:observations.length}));
  }catch(e){
@@ -234,7 +304,7 @@ async function run(){
   if(page)await page.screenshot({path:path.join(out,'failure.png'),fullPage:true}).catch(()=>{});
   throw e;
  }finally{
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({schema:'stage3-extension-risk-browser/1',testedCheckoutSha:sha,chromium:browserVersion,viewport:STANDARD_DESKTOP_VIEWPORT,originalControls:true,seededLessonPositionOnly:false,current,checks,observations,screenshots,errors,failure},null,2)+'\n');
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({schema:'stage3-extension-risk-browser/1',testedCheckoutSha:sha,chromium:browserVersion,viewport:STANDARD_DESKTOP_VIEWPORT,originalControls:true,legacyBlankForms:true,seededLessonPositionOnly:false,current,checks,observations,screenshots,errors,failure},null,2)+'\n');
   await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await origin?.close().catch(()=>{});
  }
 }

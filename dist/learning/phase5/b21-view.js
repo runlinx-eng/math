@@ -1,5 +1,5 @@
 import{esc,input,select,button}from'../phase4/ui.js';
-import{stats,population,round1,number,heights,sampleFormula,issueForDisplay}from'./b21-model.js';
+import{usesBriefChoices,briefChoices,selectedChoice,stats,population,round1,number,heights,sampleFormula,issueForDisplay}from'./b21-model.js';
 const f=(k,l,v)=>input(k,l,v).replace('maxlength="2000"','maxlength="1500"'),sel=(k,l,v,o)=>select(k,l,v,o),btn=(a,l,x='')=>button('b21-'+a,l,x),fmt=n=>Number.isFinite(n)?String(Math.round(n*1e5)/1e5):'—';
 const note=s=>`<p class="b21-note">${s}</p>`,card=s=>`<div class="b21-card">${s}</div>`,grid=s=>`<div class="b21-fields">${s}</div>`;
 const table=(heads,rows)=>`<table class="b21-table"><thead><tr>${heads.map(s=>`<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(s=>`<td>${esc(s)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -31,7 +31,7 @@ function reactionSummaryGuide(t){
 }
 // The same observation-first approach for the existing commute-time summary.
 // Match the exact source configuration (including its associated copies), not all minute-based tasks.
-function commuteSummaryGuide(t){
+function commuteSummaryGuide(t,compact){
  if(t.type!=='x-statbrief'||t.unit!=='分钟'||t.who!=='这组参与者'||t.attribute!=='单程用时'||t.method!=='同一计时器，从出发到到达'||t.values.join(',')!=='5,6,7,8,9,10,12,14,18,30,70')return null;
  const near=t.values.filter(n=>n>=0&&n<=30);
  return '<section class="b21-card" data-b21-commute-guide><b>先看看发生了什么</b><p>这组参与者各记录一次单程通勤时间：用同一计时器，从出发计到到达。每个点代表一份记录；点越靠右，花的时间越长。</p>'
@@ -39,7 +39,8 @@ function commuteSummaryGuide(t){
  +'<p><b>2. 放大近处（0～30分钟）</b>：大多数人的通勤时间集中在哪个范围？这个局部图没有画出70分钟那一份，它仍在上面的完整图中；两图刻度不同。</p><div data-b21-commute-near>'+dots(near,null,t.unit,{domain:[0,30],labels:['记录'],ariaLabel:'通勤时间局部图，0至30分钟，不包括70分钟的记录'})+'</div>'
  +'<p><b>3. 比较远处的记录</b>：70分钟说明这次通勤用时特别长。仅凭这些记录，能知道为什么用了这么久吗？如果把全部用时相加再平分，70分钟会怎样影响平均数？原记录仍要保留。</p>'
  +'<p><b>4. 选择统计量</b>：把时间从短到长排好，比较平均数与中位数，哪一个更适合描述这组人的典型通勤时间？再想想怎样说明中间一半记录的分布。</p>'
- +'<p><b>5. 把发现说清楚</b>：先用下方的表单介绍记录来自哪里、共有几份、通常要多久、数据有多分散，再点「把它们拼成一段摘要」。需要具体数值时，可以查阅统计量参考值。</p><p>想补充70分钟这份记录的发现吗？摘要表单没有单独填写这份记录的地方。可以在页面底部展开「用自己的话留下发现（可选）」，写下你观察到的现象，以及仅凭这些时间还不能知道什么。这段原话会保存，但不参与自动判题。</p></section>';
+ +(compact?'<p><b>5. 把发现说清楚</b>：选一组统计量，说说理由，再想想这份摘要能描述谁。想补充对70分钟那份记录的发现，可以在下方写下自己的话。</p></section>'
+ :'<p><b>5. 把发现说清楚</b>：先用下方的表单介绍记录来自哪里、共有几份、通常要多久、数据有多分散，再点「把它们拼成一段摘要」。需要具体数值时，可以查阅统计量参考值。</p><p>想补充70分钟这份记录的发现吗？摘要表单没有单独填写这份记录的地方。可以在页面底部展开「用自己的话留下发现（可选）」，写下你观察到的现象，以及仅凭这些时间还不能知道什么。这段原话会保存，但不参与自动判题。</p></section>');
 }
 // Display-only calculation aids. Use the same lower/upper-half convention as five().
 function statBriefField(key,value,medianLabel,meanLabel){
@@ -103,7 +104,7 @@ export function visual(t,m){const b=m.board;let s='';
  }
  if(t.type==='x-meandistance'){s=dots(t.values,null,t.unit,{center:b.anchor!==null});if(b.anchor!==null){const max=Math.max(...t.values.map(n=>Math.abs(n-b.anchor)),1);s+=svg(55+t.values.length*36,t.values.map((n,i)=>text(25,32+i*36,fmt(n))+(b.distances[i]===null?text(110,32+i*36,'还没量'):line(100,27+i*36,100+460*b.distances[i]/max,27+i*36,'style="stroke:#718db4;stroke-width:8"')+text(575,32+i*36,fmt(b.distances[i])))).join('')+text(100,45+t.values.length*36,'从共同位置出发，距离0也算一份'),'逐条距离，同一刻度');}s+=note(`现在量第${b.cursor+1}份：${t.values[b.cursor]}${t.unit}。共同位置：${fmt(b.anchor)}。`);}
  if(t.type==='x-distribution'){s=dots(b.a,b.b,t.unit,{back:t.backToBack,center:t.showMad,bounds:b.marked?[b.marked.lowA,b.marked.highA,b.marked.lowB,b.marked.highB]:null});if(t.showMad)s+=table(['记录','均分位置','离均分位置的平均距离'],[["甲",fmt(stats(b.a).mean),fmt(stats(b.a).mad)],["乙",fmt(stats(b.b).mean),fmt(stats(b.b).mad)]]);if(t.mode==='cluster')s+=raw(b.a,t.unit)+note('全图保留0.21到4.2秒的真实间距。近处挤在一起时，可展开原记录核对；没有把空隙偷偷压短。');else s+=raw(b.a,t.unit)+raw(b.b,t.unit);if(t.repeats)s+=card('同一总体重复抽样，中间位置：'+t.repeats.join('、')+'。');if(t.swap&&b.swapped)s+=note('已换成新形状：中心之差和平均距离保持不变，再看共同覆盖的区间。');}
- if(t.type==='x-statbrief'){s=(reactionSummaryGuide(t)||commuteSummaryGuide(t)||dots(t.values,null,t.unit))+card(`<b>这份记录从哪里来</b><p>${esc(t.who)} · ${esc(t.attribute)} · ${esc(t.method)} · 单位${esc(t.unit)}</p>`)+raw(t.values,t.unit);if(b.saved){const p=b.saved,unitLabel=p.unit==='none'?'（没有单位）':p.unit||'（单位待核对）';s+=card(`<b>你拼出的摘要</b><p>${p.who==='who'?esc(t.who):'对象待核对'}，共${esc(p.n)}份；${p.attribute==='attribute'?esc(t.attribute):'测量内容待核对'}。${p.method==='method'?esc(t.method):'方法待核对'}。</p><p>${p.pair==='median'?'中位数 / 四分位距（IQR）':p.pair==='mean'?'平均数 / 平均绝对离差（MAD）':'统计量待选择'}：${esc(p.center)} / ${esc(p.spread)} ${esc(unitLabel)}。${t.unusual?(p.outlier.trim()?'另有远处记录'+esc(p.outlier)+esc(unitLabel)+'，需要核对背景。':'远处记录还没填。'):''}</p><small>${p.scope==='records'?'这份摘要只描述这些记录。':'结论范围待核对。'}</small>`);}}
+ if(t.type==='x-statbrief'){s=(reactionSummaryGuide(t)||commuteSummaryGuide(t,usesBriefChoices(t,m))||dots(t.values,null,t.unit))+card(`<b>这份记录从哪里来</b><p>${esc(t.who)} · ${esc(t.attribute)} · ${esc(t.method)} · 单位${esc(t.unit)}</p>`)+raw(t.values,t.unit);if(b.saved&&!usesBriefChoices(t,m)){const p=b.saved,unitLabel=p.unit==='none'?'（没有单位）':p.unit||'（单位待核对）';s+=card(`<b>你拼出的摘要</b><p>${p.who==='who'?esc(t.who):'对象待核对'}，共${esc(p.n)}份；${p.attribute==='attribute'?esc(t.attribute):'测量内容待核对'}。${p.method==='method'?esc(t.method):'方法待核对'}。</p><p>${p.pair==='median'?'中位数 / 四分位距（IQR）':p.pair==='mean'?'平均数 / 平均绝对离差（MAD）':'统计量待选择'}：${esc(p.center)} / ${esc(p.spread)} ${esc(unitLabel)}。${t.unusual?(p.outlier.trim()?'另有远处记录'+esc(p.outlier)+esc(unitLabel)+'，需要核对背景。':'远处记录还没填。'):''}</p><small>${p.scope==='records'?'这份摘要只描述这些记录。':'结论范围待核对。'}</small>`);}}
  if(t.type==='x-digitalsets')s=table(['原人数','甲','乙'],t.labels.map((l,i)=>[l,t.a[i],t.b[i]]))+bars(t,b.heights||Array(t.a.length*2).fill(null))+note(t.mode==='ordinal'?'甲20人，乙40人。图用百分比；等级有顺序，不代表相邻感受差一样大。':'同类别两根柱子用相同的零点和刻度。');
  if(t.type==='x-mediarepair'){
   if(t.mode==='axis')s=bars(t,t.values,b.axis)+note(b.axis===90?'这张柱图从90开始，零到90没有画出。':'现在从0开始，原数据仍是94和96。');
@@ -113,6 +114,36 @@ export function visual(t,m){const b=m.board;let s='';
  if(t.type==='x-samplelab')s=sampleView(t,b);
  if(t.type==='x-estimate'){s=card(`<b>${t.mode==='count'?`${t.n}人中${t.k}人步行`:`抽${t.n}人，平均${t.mean}${t.unit}`}</b><p>想了解的是全体${t.N}人${t.mode==='count'?'有多少人步行':'的平均阅读时间'}。</p>${t.validSample===false?'<p>这份样本只来自同一小组，选择方法可能偏。</p>':'<small>来自完整名单的一次随机抽样。</small>'}`);if(t.mode==='count')s+=`<div class="b21-tiles">${Array.from({length:t.N/t.n},(_,i)=>`<div class="${i<b.parts?'filled':''}">${i<b.parts?`${t.n}人<br>约${t.k}人步行`:'待铺'}</div>`).join('')}</div>`+note(`已铺到 ${b.parts*t.n}/${t.N}人，比例外推 ${b.total??0}人步行。${t.validSample===false?'这只是算式结果，不能据此放心估计总体。':'这是大约数，不是实际清点。'}`);}
  return`<div class="b21-world">${note('模拟记录 · 动一动，看看结论怎样改变')}${s}</div>`;
+}
+const focusOptions=[['middle','侧重中间一半，受远值影响较小'],['all','把全部记录算进去，远值会影响平均数']];
+const scopeOptions=[['records','只描述这组记录'],['everyone','可以代表所有人']];
+const labelOf=(rows,id)=>rows.find(([key])=>key===id)?.[1];
+function briefPreview(t,m){
+ const choices=briefChoices(t);
+ const parts=t.unusual?[
+  selectedChoice(choices.participants,m)?.[1]||'待选择记录对象和份数',
+  selectedChoice(choices.measurement,m)?.[1]||'待选择测量说明'
+ ]:[t.who+'的 '+t.values.length+' 份'+t.attribute+'记录，'+t.method+'，单位是'+t.unit];
+ const pair=selectedChoice(choices.pair,m);
+ parts.push(pair?pair[1]+'（'+t.unit+'）':'待选择统计量');
+ const reason=t.unusual?labelOf(focusOptions,m.reason):labelOf(t.questions[0].options,m.answers[0]);
+ parts.push(reason||'待选择理由');
+ if(t.unusual)parts.push(m.outlier.trim()?'远处记录为 '+m.outlier+' 秒，原因还要核实':'待填写远处记录');
+ parts.push(labelOf(scopeOptions,m.scope)||'待选择描述范围');
+ return parts.join('。')+'。';
+}
+function briefControls(t,m){
+ const options=briefChoices(t);
+ const choice=(key,label)=>sel(key,label,selectedChoice(options[key],m)?.[0]||'',options[key]);
+ const source=t.unusual?choice('participants','谁的记录，共有几份')+choice('measurement','量了什么，怎样量，用什么单位'):'';
+ const reason=t.unusual?sel('reason','这对统计量侧重什么',m.reason,focusOptions):questions(t,m);
+ const fields=source+choice('pair','选一组统计量（'+t.unit+'）')+reason+
+  (t.unusual?f('outlier','还要提到哪个远处记录（秒）',m.outlier):'')+
+  sel('scope','这份摘要能描述谁',m.scope,scopeOptions);
+ return '<section class="b21-summary-fields" data-brief-choices>'+
+  note((t.unusual?'':'这组记录的来历和份数已给出。')+'两组数值已算好。选出适合这组记录的统计量，再说明理由。')+
+  grid(fields)+'<div class="b21-card"><b>我的摘要预览</b><p aria-live="polite" data-brief-preview>'+esc(briefPreview(t,m))+'</p></div>'+
+  statBriefReference(t)+statBriefCalculation(t)+'</section>';
 }
 export function controls(t,m){const b=m.board;let s='',ready=true;
  if(t.type==='x-statcentre'){
@@ -124,7 +155,8 @@ export function controls(t,m){const b=m.board;let s='',ready=true;
  }
  if(t.type==='x-meandistance'){s=b.anchor===null?f('anchor','先找所有记录的平均位置',m.anchor)+btn('anchor','定下共同位置'):f('distance',`第${b.cursor+1}份离共同位置多远`,m.distance)+btn('distance','放好这段距离')+`<details class="b21-fold"><summary>回看或修改某一条</summary>${t.values.map((n,i)=>btn('row',`${i+1}号：${n}`,`data-index="${i}"`)).join('')}</details>`;ready=b.distances.every(n=>n!==null);if(ready)s+=f('value','把所有距离平均，每份多少',m.value);}
  if(t.type==='x-distribution'){if(t.swap)s+=btn('swap','换一种形状',b.swapped?'disabled':'');s+=grid(f('lowA',t.mode==='cluster'?'主要一簇左端':'甲最小值',m.lowA)+f('highA',t.mode==='cluster'?'主要一簇右端':'甲最大值',m.highA)+(b.b?f('lowB','乙最小值',m.lowB)+f('highB','乙最大值',m.highB):f('outlier','特别远的那份',m.outlier)))+btn('mark','在尺上标出范围');ready=!!b.marked;}
- if(t.type==='x-statbrief')s+='<div class="b21-summary-fields">'+grid(sel('who','是谁的记录',m.who,[['who',t.who],['all','所有人']])+f('n','一共有几份',m.n)+sel('attribute','量的是什么',m.attribute,[['attribute',t.attribute],['unrelated','没说量了什么']])+sel('method','怎样量的',m.method,[['method',t.method],['unknown','不知道来源']])+sel('unit','使用的单位',m.unit,[[t.unit,t.unit],['none','没有单位']])+sel('pair','选择中心位置和离散程度的统计量',m.pair,[['median','中位数 + 四分位距（IQR）'],['mean','平均数 + 平均绝对离差（MAD）']])+(t.allowedPairs?sel('reason','这对统计量侧重什么',m.reason,[['middle','描述中位数和中间一半，少受远值影响'],['all','把全部值算进去，也说明远点会影响平均数']]):''))+'<p class="b21-note">本题要说明为什么选择这组统计量，以及它们怎样描述这组记录。不必先重做四分位数或平均绝对离差的计算练习。</p>'+statBriefReference(t)+statBriefCalculation(t)+grid(statBriefField('center',m.center,'中位数','平均数')+statBriefField('spread',m.spread,'四分位距（IQR）','平均绝对离差（MAD）')+(t.unusual?f('outlier','还要提到哪个远处记录',m.outlier):'')+sel('scope','这份摘要能描述谁',m.scope,[['records','这些记录'],['everyone','所有人']]))+btn('report','把它们拼成一段摘要')+'</div>';
+ if(usesBriefChoices(t,m)){s+=briefControls(t,m);ready=false;}
+ else if(t.type==='x-statbrief')s+='<div class="b21-summary-fields">'+grid(sel('who','是谁的记录',m.who,[['who',t.who],['all','所有人']])+f('n','一共有几份',m.n)+sel('attribute','量的是什么',m.attribute,[['attribute',t.attribute],['unrelated','没说量了什么']])+sel('method','怎样量的',m.method,[['method',t.method],['unknown','不知道来源']])+sel('unit','使用的单位',m.unit,[[t.unit,t.unit],['none','没有单位']])+sel('pair','选择中心位置和离散程度的统计量',m.pair,[['median','中位数 + 四分位距（IQR）'],['mean','平均数 + 平均绝对离差（MAD）']])+(t.allowedPairs?sel('reason','这对统计量侧重什么',m.reason,[['middle','描述中位数和中间一半，少受远值影响'],['all','把全部值算进去，也说明远点会影响平均数']]):''))+'<p class="b21-note">本题要说明为什么选择这组统计量，以及它们怎样描述这组记录。不必先重做四分位数或平均绝对离差的计算练习。</p>'+statBriefReference(t)+statBriefCalculation(t)+grid(statBriefField('center',m.center,'中位数','平均数')+statBriefField('spread',m.spread,'四分位距（IQR）','平均绝对离差（MAD）')+(t.unusual?f('outlier','还要提到哪个远处记录',m.outlier):'')+sel('scope','这份摘要能描述谁',m.scope,[['records','这些记录'],['everyone','所有人']]))+btn('report','把它们拼成一段摘要')+'</div>';
  if(t.type==='x-digitalsets'){s+=fold(sel('axis','两组的刻度',m.axis,[['same','相同的0和刻度'],['different','各自放大到一样高']])+(t.mode==='ordinal'?sel('choice','类别怎样排',m.choice,[['ordered','从不→有时→经常→总是'],['size','各自按人数大小排']]):'')+grid(t.labels.map((l,i)=>f('heights.'+i,'甲 · '+l+'（'+t.unit+'）',m.heights[i])+f('heights.'+(t.labels.length+i),'乙 · '+l+'（'+t.unit+'）',m.heights[t.labels.length+i])).join(''))+btn('build','按这些数搭出两组柱子'),!!b.heights&&b.heights.every((n,i)=>n===heights(t)[i]));}
  if(t.type==='x-mediarepair'){
   if(t.mode==='axis')s+=sel('axis','把柱图的起点换成',m.axis,[['0','0'],['90','90']])+btn('axis','换起点，看差别');
@@ -141,7 +173,12 @@ export function controls(t,m){const b=m.board;let s='',ready=true;
 export const render=(t,m)=>`<div id="extra-visual">${visual(t,m)}</div><div id="extra-controls">${controls(t,m)}</div>`;
 
 // Render only a checked error. Input changes invalidate it even without a full render.
-export function syncStatBriefHint(root,checked){
+export function syncStatBriefHint(root,checked,t,m){
+ const preview=root.querySelector('[data-brief-preview]');
+ if(preview&&usesBriefChoices(t,m)){
+  const text=briefPreview(t,m);
+  if(text!==preview.textContent)preview.textContent=text;
+ }
  const previous=root.querySelector('[aria-describedby="b21-field-hint"]');
  if(previous){
   previous.removeAttribute('aria-invalid');

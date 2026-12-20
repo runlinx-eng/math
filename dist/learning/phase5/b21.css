@@ -13,3 +13,7 @@
 .b21-quartile-values small{font-size:10px;white-space:nowrap}
 .b21-quartile-values .middle{border:2px solid #88633e;background:#f4e2c8;font-weight:700}
 .b21-graph line.b21-quartile-distance{stroke:#a37646;stroke-width:5;stroke-linecap:round}
+
+[data-brief-choices] .b21-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));align-items:start}
+[data-brief-choices] .field,[data-brief-choices] select{min-width:0;max-width:100%}
+[data-brief-preview]{overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {snapshotBrief} from './phase5/b21-model.js';
 import {allowsVoteScale} from './phase4/b04-model.js';
 import {requiresWrittenFraction} from './phase5/b37-model.js';
 import {completionApplies} from './phase5/b19-model.js';
@@ -71,6 +72,7 @@ export function supportLesson(a){if(a.view!=='task')return;const r=a.cases[a.ind
 export function submitLesson(a){if(a.view!=='task')throw new Error('请先进入实际任务');const t=taskFor(a.id,a.index),m=modelForLesson(a);if(numericCompatibility(t,m))return {correct:false,code:'numeric-legacy',feedback:'旧作品中的负带分数需要重新核对。请先导出备份，再重新操作本题。'};if(!validModel(t,m))throw new Error('作品格式无效');if(requiresWrittenFraction(t))m.fractionFormat=1;
  // Upgrade only the current chart on Check. Historical attempts keep their original scale rule.
  if(allowsVoteScale(t))m.chartScaleRule=1;
+ if(t.type==='x-statbrief')snapshotBrief(t,m);
  const r=a.cases[a.index]??={support:false,attempts:[]},result=inspect(t,m);r.attempts.push(event({value:structuredClone(m),supported:r.support,exposed:r.attempts.length>0}));a.updatedAt=stamp();return result;}
 export function lessonSummary(a){if(!a)return {completed:false,independent:false,done:0,total:0};const cases=sessionTasks(a.id).map((t,i)=>{const r=a.cases[i],attempts=r?.attempts||[],last=attempts.at(-1),first=attempts[0],complete=attempts.some(e=>inspectAttempt(t,e.value).correct&&completionApplies(t,a.models[i],e.value));return {complete,independent:complete&&!!first&&inspectAttempt(t,first.value).correct&&!first.supported&&!first.exposed&&!r.support&&inspectAttempt(t,last.value).correct&&(!/^x-(?:r3[78]|s39)-/.test(t.type)||(inspect(t,a.models[i]).correct||!!requiresWrittenFraction(t)&&JSON.stringify(a.models[i])===JSON.stringify(last.value))),attempts:attempts.length};});return {completed:cases.every(c=>c.complete),independent:cases.every(c=>c.independent),done:cases.filter(c=>c.complete).length,total:cases.length,cases,explanation:a.notes.length?'pending':'missing'};}
 export function addLessonNote(a,text){if(text.trim()){a.notes.push(event({text:text.trim().slice(0,2000)}));a.draft='';a.updatedAt=stamp();}}

@@ -1,4 +1,5 @@
 import{number,five,median}from'./b20-model.js';
+import {TASKS} from './b21.js';
 export {number};
 export const TYPES=new Set(['x-statcentre','x-meandistance','x-distribution','x-statbrief','x-digitalsets','x-mediarepair','x-samplelab','x-estimate']);
 const cp=x=>structuredClone(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),txt=x=>typeof x==='string'&&x.length<=1500,int=(v,a,z)=>Number.isInteger(v)&&v>=a&&v<=z,eq=(a,b)=>Number.isFinite(a)&&Math.abs(a-b)<1e-7;
@@ -27,7 +28,62 @@ function board(t){const c={first:{},cursor:0};switch(t.type){
  case'x-samplelab':return{...c,seed:t.seed,pending:null,runs:[]};
  case'x-estimate':return{...c,parts:0,total:null,saved:false};
  }}
-export const initial=t=>({...fields(t),board:board(t),history:[],issue:''});
+// Only these native tasks use selections. Existing v2 work has an empty
+// report field and remains on its original form, including incomplete drafts.
+const selectionVersion='summary-choices-v1';
+const nativeBrief=t=>t===TASKS.datasummary[0]||t===TASKS.datasummary[1];
+export const usesBriefChoices=(t,m)=>t.type==='x-statbrief'&&m.report===selectionVersion&&nativeBrief(t);
+const emptyModel=t=>({...fields(t),board:board(t),history:[],issue:''});
+export function initial(t){
+ const m=emptyModel(t);
+ if(nativeBrief(t)){
+  m.report=selectionVersion;
+  if(!t.unusual)Object.assign(m,{who:'who',n:String(t.values.length),attribute:'attribute',method:'method',unit:t.unit});
+ }
+ return m;
+}
+
+// The choice ID is only a UI control. Save exactly what its text describes,
+// including incomplete and wrong alternatives, in the original report fields.
+export function briefChoices(t){
+ const s=stats(t.values), numberText=v=>String(Math.round(v*1e8)/1e8);
+ const median={pair:'median',center:numberText(s.median),spread:numberText(s.iqr)};
+ const mean={pair:'mean',center:numberText(s.mean),spread:numberText(s.mad)};
+ const display=v=>v.length>8?'约 '+Number(v).toFixed(2):v;
+ const pair=[
+  ['mean','平均数 '+display(mean.center)+'，平均绝对离差 '+display(mean.spread),mean],
+  ['median','中位数 '+median.center+'，四分位距 '+median.spread,median]
+ ];
+ if(!t.unusual)return {pair};
+ return {
+  participants:[
+   ['local',t.who+'，每人一份',{who:'who',n:String(t.values.length)}],
+   ['near','只写放大图中的 '+(t.values.length-1)+' 份',{who:'who',n:String(t.values.length-1)}],
+   ['all','用这 '+t.values.length+' 份代表所有人',{who:'all',n:String(t.values.length)}]
+  ],
+  measurement:[
+   ['unitless','同一程序测从信号到按键的时间，省略单位',{attribute:'attribute',method:'method',unit:'none'}],
+   ['timed','同一程序测从信号到按键的时间，用秒表示',{attribute:'attribute',method:'method',unit:t.unit}],
+   ['unspecified','用同一程序计时，没说测什么，单位为秒',{attribute:'unrelated',method:'method',unit:t.unit}],
+   ['unknown','只写用时多少秒，省略测量方法',{attribute:'attribute',method:'unknown',unit:t.unit}]
+  ],pair
+ };
+}
+export function selectedChoice(options,m){
+ return options.find(([,,values])=>Object.entries(values).every(([k,v])=>m[k]===v));
+}
+function applyChoice(t,m,key){
+ const options=briefChoices(t)[key];
+ if(key==='pair'){
+  const choice=options.find(([id])=>id===m.pair);
+  Object.assign(m,choice?.[2]??{pair:'',center:'',spread:''});
+ }else{
+  const choice=options.find(([id])=>id===m[key]);
+  delete m[key];
+  for(const name of Object.keys(options[0][2]))m[name]=choice?.[2][name]??'';
+ }
+}
+
 const actions=new Set(['reset','put','undo','start','change','transfer','whole','missing','anchor','distance','row','mark','swap','report','build','axis','handle','headline','draw','record','expand','estimate']);
 const fvalid=(t,f)=>f&&Object.keys(fields(t)).every(k=>Array.isArray(fields(t)[k])?Array.isArray(f[k])&&f[k].length===fields(t)[k].length&&f[k].every(txt):txt(f[k]));
 const actionFields={reset:[],put:[],undo:[],start:['guess'],change:[],transfer:['from','to','amount'],whole:['total'],missing:['value'],anchor:['anchor'],distance:['distance'],row:[],mark:['lowA','highA','lowB','highB','outlier'],swap:[],report:['who','attribute','method','unit','pair','center','spread','n','outlier','scope','reason','prose'],build:['heights'],axis:['axis'],handle:['choice'],headline:['scope','headline','precision','n','k'],draw:[],record:['estimate'],expand:[],estimate:['target','population','n','rate','estimate','precision','scope']};
@@ -75,13 +131,41 @@ function apply(t,b,e){const{a,f,d}=e,n=k=>number(f[k]),i=number(d.index);let iss
  return{board:b,issue};
 }
 export function act(t,m,action,data={}){const e={a:action.replace(/^b21-/,''),d:Object.fromEntries(Object.entries(data).filter(([k])=>k==='index').map(([k,v])=>[k,String(v)])),f:Object.fromEntries((actionFields[action.replace(/^b21-/,'')]||[]).map(k=>[k,cp(m[k])]))};if(!serial(t,e)||m.history.length>=600)return m;const r=apply(t,cp(m.board),e);m.board=r.board;m.issue=r.issue;m.history.push(e);return m;}
-export function field(t,m,key){const root=key.split('.')[0];if(root in fields(t)&&!Array.isArray(m[root]))m[root]=String(m[root]??'');}
+export function field(t,m,key){
+ if(usesBriefChoices(t,m)&&(key==='pair'||(t.unusual&&['participants','measurement'].includes(key)))){
+  applyChoice(t,m,key);
+  return;
+ }
+ const root=key.split('.')[0];if(root in fields(t)&&!Array.isArray(m[root]))m[root]=String(m[root]??'');}
 export function valid(t,m){try{if(!m||!fvalid(t,m)||!txt(m.issue)||!Array.isArray(m.history)||m.history.length>600||!m.history.every(e=>serial(t,e)))return false;let b=board(t);for(const e of m.history)b=apply(t,b,e).board;return same(b,m.board);}catch{return false;}}
 const qs=(t,m)=>(t.questions||[]).every((q,i)=>Array.isArray(q.value)?q.value.includes(m.answers[i]):near(m.answers[i],number(q.value),8));
 export const heights=t=>[...t.a.map(n=>t.mode==='ordinal'?100*n/stats(t.a).sum:n),...t.b.map(n=>t.mode==='ordinal'?100*n/stats(t.b).sum:n)];
 // #378: Check guidance reflects the saved report and current visible fields.
  // Only the feedback text changes; the original correctness predicate is unchanged.
+// Snapshot only when the learner actually checks. An unchanged report (for
+// instance a commute reason edit) needs no second history entry.
+export function snapshotBrief(t,m){
+ if(!usesBriefChoices(t,m))return;
+ const p=m.board.saved;
+ if(!p||actionFields.report.some(k=>p[k]!==m[k]))act(t,m,'b21-report');
+}
+function choiceHint(t,m,reportOK){
+ const issue=(feedbackField,hint)=>({feedbackField,hint});
+ const choices=briefChoices(t);
+ if(t.unusual){
+  if(selectedChoice(choices.participants,m)?.[0]!=='local')return issue('participants','请核对记录对象和份数。放大图里有全部参与者吗？');
+  if(selectedChoice(choices.measurement,m)?.[0]!=='timed')return issue('measurement','请核对测量说明。别人能看出怎样计时、用什么单位吗？');
+ }
+ if(!selectedChoice(choices.pair,m))return issue('pair','请选择一组统计量，看看它怎样表示通常的用时和数据的分散程度。');
+ if(!t.allowedPairs&&m.pair!==t.pair)return issue('pair','再看看右边很远的点。哪一组统计量更适合描述大多数人的通勤时间？');
+ if(t.unusual&&!eq(number(m.outlier),t.unusual))return issue('outlier',(m.outlier.trim()?'请核对':'请填写')+'远处记录。看全部记录的点图，哪个点离其他点最远？');
+ if(t.allowedPairs&&m.reason!==(m.pair==='median'?'middle':'all'))return issue('reason',(m.reason?'请核对':'请选择')+'「这对统计量侧重什么」。'+(m.pair==='median'?'它们描述的是哪一部分？':'很远的那个数会怎样影响平均数？'));
+ if(!t.allowedPairs&&!qs(t,m))return issue('answers.0',m.answers[0]?'再想想选这对量的理由。右边拖着长尾，会怎样影响平均数？':'还没选「选这对量的理由」。');
+ if(m.scope!=='records')return issue('scope','这份摘要能描述谁？想一想哪些人留下了记录。');
+ return {hint:reportOK?'':'摘要已修改，请检查当前内容。'};
+}
 function statBriefCheckHint(t,m,reportOK){
+ if(usesBriefChoices(t,m))return choiceHint(t,m,reportOK);
  const p=m.board.saved;
  const issue=(hint,feedbackField)=>({hint,feedbackField});
  if(!p)return issue('先填写摘要，再点「把它们拼成一段摘要」，然后检查。');
@@ -116,7 +200,7 @@ export function inspect(t,m){const b=m.board;let feedbackField,ok=false,hint='�
  if(t.type==='x-mediarepair'){ok=t.mode==='axis'?b.seen.includes(0)&&b.seen.includes(90):t.mode==='context'?b.cursor===t.records.length&&t.records.every((r,i)=>b.decisions[i]===r.answer):!!b.saved&&b.saved.scope==='sample'&&b.saved.headline==='bounded'&&b.saved.precision==='limited'&&number(b.saved.n)===t.n&&number(b.saved.k)===t.k&&['scope','headline','precision','n','k'].every(k=>b.saved[k]===m[k]);hint='查看轴的起点、到底问了谁、样本怎样选。标题只说记录支持的范围；异常记录凭证据处理。';}
  if(t.type==='x-samplelab'){ok=b.runs.length===t.runs&&!b.pending;if(ok&&t.compareSizes){const a=b.runs.slice(0,5).map(r=>r.estimate),z=b.runs.slice(5).map(r=>r.estimate);ok=near(m.lowA,Math.min(...a))&&near(m.highA,Math.max(...a))&&near(m.lowB,Math.min(...z))&&near(m.highB,Math.max(...z));}hint='每次抽完，按这一份记录计算，再放回整个总体重新抽。所有实际抽到的编号会保存，结果不同不等于做错。';}
  if(t.type==='x-estimate'){const p=b.saved;ok=!!p&&number(p.population)===t.N&&number(p.n)===t.n&&p.target==='population'&&p.precision==='approx'&&p.scope===(t.validSample===false?'invalid':'random')&&(t.mode==='mean'?eq(number(p.estimate),t.mean):b.parts===t.N/t.n&&eq(number(p.rate),t.k/t.n)&&eq(number(p.estimate),t.N*t.k/t.n))&&['target','population','n','rate','estimate','precision','scope'].every(k=>p[k]===m[k]);hint='比例放大得到估计，不是精确清点。样本平均估计的是总体平均；选人方法若不合适，数字能算也不能放心推广。';}
- ok=ok&&qs(t,m);return{correct:!!ok,...(feedbackField?{feedbackField}:{}),feedback:ok?'这次操作与记录对上了。别忘了结论能说到哪里。':hint,evidence:{kind:'B21 bounded statistical reasoning',board:cp(b),history:cp(m.history),fields:Object.fromEntries(Object.keys(fields(t)).map(k=>[k,cp(m[k])])),freeTextMeaningAssessed:false,generalMasteryAssessed:false,realSurveyAssessed:false}};
+ ok=ok&&qs(t,m);return{correct:!!ok,...(feedbackField?{feedbackField}:{}),feedback:ok?'这次操作与记录对上了。别忘了结论能说到哪里。':hint,evidence:{kind:'B21 bounded statistical reasoning',...(usesBriefChoices(t,m)?{inputMode:m.report,providedFields:t.unusual?['center','spread']:['who','n','attribute','method','unit','center','spread'],independentCalculationAssessed:false}:{}),board:cp(b),history:cp(m.history),fields:Object.fromEntries(Object.keys(fields(t)).map(k=>[k,cp(m[k])])),freeTextMeaningAssessed:false,generalMasteryAssessed:false,realSurveyAssessed:false}};
 }
 export function solveSteps(t){const ss=[],f=(field,value)=>value!==''&&ss.push({field,value:String(value)}),a=(action,data={})=>ss.push({action:'b21-'+action,data});
  if(t.type==='x-statcentre'){
@@ -135,4 +219,4 @@ export function solveSteps(t){const ss=[],f=(field,value)=>value!==''&&ss.push({
  if(t.type==='x-estimate'){for(const[k,v]of Object.entries({target:'population',population:t.N,n:t.n,rate:t.mode==='count'?t.k+'/'+t.n:'',estimate:t.mode==='mean'?t.mean:t.N*t.k/t.n,precision:'approx',scope:t.validSample===false?'invalid':'random'}))f(k,v);if(t.mode==='count')for(let j=0;j<t.N/t.n;j++)a('expand');a('estimate');}
  (t.questions||[]).forEach((q,i)=>f('answers.'+i,Array.isArray(q.value)?q.value[0]:q.value));return ss;
 }
-export function example(t){const m=initial(t);for(const s of solveSteps(t))if(s.field){const p=s.field.split('.');if(p.length===2)m[p[0]][+p[1]]=s.value;else m[s.field]=s.value;field(t,m,s.field);}else act(t,m,s.action,s.data);return m;}
+export function example(t){const m=emptyModel(t);for(const s of solveSteps(t))if(s.field){const p=s.field.split('.');if(p.length===2)m[p[0]][+p[1]]=s.value;else m[s.field]=s.value;field(t,m,s.field);}else act(t,m,s.action,s.data);return m;}
