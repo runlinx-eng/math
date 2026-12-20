@@ -5,6 +5,8 @@
 // Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
+  // #534: separate submitted stories from optional reflection notes.
+  ["dist/learning/p3-view.js",["100a430403ff5e5cce93546ebbce803df84fc4c602c2b6bcf6a342d53fe68a78","3ead963cf1d206d90c9463ea379a0d1f0b47c618aad7b9c52c4d771221d6215d"]],
   // #533 distinguishes newly checked fraction notation from historical numeric credit.
   ["dist/learning/state.js",["e20c834d9741761b57c60cc0ca385d604b9b9e16e7e6a383e36ef0696a21e8db","5eaa02d8dcc1f144b86945f4df7bb32cf4e39f73887f5947da87c6a1b2e66ef3"]],
   // Grade 5–6: mirror retry copy and ratio comparison guidance only.

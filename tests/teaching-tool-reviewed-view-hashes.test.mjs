@@ -6,6 +6,7 @@ import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-has
 
 test('#378 current reviewed view pins are exact and limited to known historical fingerprints',()=>{
  const rows=[
+  ["dist/learning/p3-view.js","100a430403ff5e5cce93546ebbce803df84fc4c602c2b6bcf6a342d53fe68a78","3ead963cf1d206d90c9463ea379a0d1f0b47c618aad7b9c52c4d771221d6215d"],
   ["dist/learning/phase5/b24-model.js","2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"],
   ["dist/learning/phase5/b37-model.js","b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","6a064eef7e9e51e5cbdc4a3792ef1e5aa8d164fba6bab19b439b62756208c188"],
   ["dist/learning/learn.js","9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375","9fdd80a0f73fbb4bb7c823a907d6dc054d7b46503dddd839e0bacf3d985abe7e"],
@@ -245,4 +246,20 @@ test('grade 5–6 guidance leaves previous grading, replay, controls and learnin
   .replace(/ if\(!ready&&\(t\.questions\|\|\[\]\)\.length\)\{\n[^\n]*\n[^\n]*\n \}/,
    ' if(!ready&&(t.questions||[]).length)s+=\'<p class="r37-note">先把图中的这一步做完，接着再记录发现。</p>\';');
  assert.equal(digest(view),'4091340c076cec20d91951907ac7ac60dc896758e0ef8c31cf9dec488fcadd17');
+});
+
+test('fraction story labels are the only changes to the P3 record panel',()=>{
+ let view=readFileSync(new URL('../dist/learning/p3-view.js',import.meta.url),'utf8');
+ const edits=[
+  ["import {learningStage} from './workspace-flow.js';\nimport {sessionTaskFor} from './bridges.js';\nimport {storyReview} from './fraction-story-review.js';","import {learningStage} from './workspace-flow.js';"],
+  ["  const submission=record.cases?.[record.index]?.attempts?.at(-1);\n  const review=submission&&storyReview(sessionTaskFor(id,record.index),submission.value);\n  const latest=review?review.label:flow.latestCheck==='none'?","  const latest=flow.latestCheck==='none'?"],
+  ["  const writing=review?(flow.noteCount?'另有发现已保存，待确认':flow.hasDraft?'发现草稿已保存，尚未提交':'还没有另写发现'):\n    flow.noteCount?","  const writing=flow.noteCount?"],
+  ["'+flow.total+(review?' 项操作通过':' 项通过')+'；当前任务累计 '","'+flow.total+' 项通过；当前任务累计 '"],
+  ["<strong>'+(review?'我的发现':'解释状态')+'：</strong>","<strong>解释状态：</strong>"]
+ ];
+ for(const [current,previous] of edits){
+  assert.equal(view.split(current).length,2);
+  view=view.replace(current,()=>previous);
+ }
+ assert.equal(createHash('sha256').update(view).digest('hex'),'100a430403ff5e5cce93546ebbce803df84fc4c602c2b6bcf6a342d53fe68a78');
 });

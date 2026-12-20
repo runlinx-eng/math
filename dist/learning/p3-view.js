@@ -15,7 +15,8 @@ export function renderP3Flow(host,{atlas,id,record,embedded=false,primarySession
   const review=submission&&storyReview(sessionTaskFor(id,record.index),submission.value);
   const latest=review?review.label:flow.latestCheck==='none'?'尚未提交检查':flow.latestCheck==='correct'?'最近一次操作通过检查':'最近一次操作需要修改';
   const proof=flow.attempts===0?'尚无当前任务的提交记录':flow.independent?'有首次独立正确的操作证据':flow.usedSupport?'本任务使用过提示或支持，不属于首次独立正确':flow.retried?'有重试记录，不属于首次独立正确':'有操作记录，尚无首次独立正确证据';
-  const writing=flow.noteCount?'解释已保存，待确认':flow.hasDraft?'文字草稿已保存，尚未提交':'尚未提交文字解释';
+  const writing=review?(flow.noteCount?'另有发现已保存，待确认':flow.hasDraft?'发现草稿已保存，尚未提交':'还没有另写发现'):
+    flow.noteCount?'解释已保存，待确认':flow.hasDraft?'文字草稿已保存，尚未提交':'尚未提交文字解释';
   const routes=[
     flow.alternateIndex!==null?button('p3-variant','换一组已配置条件','data-index="'+flow.alternateIndex+'"'):'',
     flow.next&&flow.next.id!==primarySessionId?button('lesson','后续路线 · '+flow.next.title,'data-id="'+esc(flow.next.id)+'"'):'',
@@ -39,9 +40,9 @@ export function renderP3Flow(host,{atlas,id,record,embedded=false,primarySession
     return;
   }
   const evidence='<div class="p3-evidence" role="status"><p><strong>最近一次检查：</strong>'+esc(latest)+'</p>'+
-    '<p><strong>历史完成：</strong>'+flow.done+'/'+flow.total+' 项通过；当前任务累计 '+flow.attempts+' 次提交。</p>'+
+    '<p><strong>历史完成：</strong>'+flow.done+'/'+flow.total+(review?' 项操作通过':' 项通过')+'；当前任务累计 '+flow.attempts+' 次提交。</p>'+
     '<details class="p3-evidence-details"><summary>查看尝试依据与解释状态</summary>'+
-    '<p><strong>首次独立证据：</strong>'+esc(proof)+'</p><p><strong>解释状态：</strong>'+esc(writing)+'</p></details></div>';
+    '<p><strong>首次独立证据：</strong>'+esc(proof)+'</p><p><strong>'+(review?'我的发现':'解释状态')+'：</strong>'+esc(writing)+'</p></details></div>';
   // Correct answers and reflection should lead to the single main action above,
   // not a second wall of "next" buttons. The full history stays available.
   const passed=stage==='passed'||stage==='reflect';
