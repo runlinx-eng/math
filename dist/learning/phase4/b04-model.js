@@ -1,5 +1,5 @@
-import {TASKS} from './b04.js';
 import{int,shape,same,near,outcome}from'./common.js';
+import {TASKS} from './b04.js';
 export const TYPES=new Set(['x-sort','x-questionsort','x-questionbuild','x-chartlab','x-variable','x-likelihood','x-experiment','x-spinner','x-simulation']);
 export const likelihoodEvents=[['袋中没有绿珠，抽到绿珠',0],['袋中 1 红 3 蓝，抽到红珠',1],['袋中 2 红 2 蓝，抽到红珠',2],['袋中 3 红 1 蓝，抽到红珠',3],['袋里全是红珠，抽到红珠',4]];
 export const statisticalQuestions=[['我现在多高？','fixed'],['这些孩子的身高怎样分布？','vary'],['三月有几天？','fixed'],['一群孩子通常各睡几小时？','vary'],['这个班一共有几个人？','fixed'],['我一周里每天阅读多久？','vary']];
