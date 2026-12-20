@@ -28,7 +28,9 @@ function apply(t,b,e){let issue='';const fail=s=>{b.bad=true;issue=s;};
   if(e.a==='factor'&&t.factors.includes(e.i))b.factor=e.i;
   if(e.a==='save'){const w=mul(t.base[0],b.factor),h=mul(t.base[1],b.factor),correct=eq(e.v,w)&&eq(e.w,h);b.first.save??={factor:b.factor,width:e.v,height:e.w};b.records.push({factor:b.factor,width:e.v,height:e.w,correct});if(!correct)fail('比较对应的两条边：它们都要乘同一个倍数。');}
  }
- if(t.type==='x-r37-steps'&&e.a==='step'&&b.index<t.steps.length){const step=t.steps[b.index],answer=step.kind==='choice'?e.c:e.v,correct=stepOK(step,answer);b.first[b.index]??=answer;b.records.push({index:b.index,answer,correct});if(correct)b.index++;else fail(step.hint||'先确认这一小步在找什么，再回到图上看看。');}
+ if(t.type==='x-r37-steps'&&e.a==='step'&&b.index<t.steps.length){const step=t.steps[b.index],answer=step.kind==='choice'?e.c:e.v,correct=stepOK(step,answer);b.first[b.index]??=answer;b.records.push({index:b.index,answer,correct});if(correct)b.index++;else if(step.minimumMultiplier&&Number.isSafeInteger(val(answer))&&val(answer)>2&&val(answer)%2===0)
+   fail('两项都变成了整数。还能找到更小的正整数，让两项也都变成整数吗？');
+  else fail(step.hint||'先确认这一小步在找什么，再回到图上看看。');}
  return {board:b,issue};
 }
 export function act(t,m,action,data={}){const e={a:action.replace(/^r37-/,''),i:String(data.index??''),v:String(m.value??''),w:String(m.second??''),c:String(m.choice??'')};if(!eventOK(e)||m.history.length>=2000)return m;const before=m.board.index,r=apply(t,cp(m.board),e);m.board=r.board;m.issue=r.issue;m.history.push(e);if(t.type==='x-r37-steps'&&m.board.index!==before){m.value='';m.choice='';}if(t.type==='x-r37-pair'&&e.a==='place'&&!m.issue)m.choice='';return m;}
@@ -54,9 +56,13 @@ export function ratioLinkHint(t,m,ready){
 }
 export function inspect(t,m){if(!valid(t,m))return{correct:false,feedback:'这份作品暂时读不出来。'};const b=m.board;let ok=false,hint='把图中的量和你留下的记录对起来。';
  if(t.type==='x-r37-pair'){const last=b.records.at(-1);ok=t.targets.every(p=>b.records.some(r=>r.correct&&eq(r.pair[0],p[0])&&eq(r.pair[1],p[1])))&&!!last?.correct&&same(last.pair,b.preview)&&eq(m.value,b.preview[0])&&eq(m.second,b.preview[1])&&m.choice===last.guess;hint=ratioLinkHint(t,m,ok)??'先摆两个量，再比较乘的倍数；最后留下要求的几种情况。';}
- if(t.type==='x-r37-share'){const counts=t.parts.map((_,i)=>b.slots.filter(s=>s===i).length);ok=b.slots.every(s=>s>=0)&&same(counts,t.parts);hint='每一块必须一样大，全部分出去；各人的块数要与给定的比对应。';}
+ if(t.type==='x-r37-share'){const counts=t.parts.map((_,i)=>b.slots.filter(s=>s===i).length);ok=b.slots.every(s=>s>=0)&&same(counts,t.parts);hint=t.shareHint||'每一块必须一样大，全部分出去；各人的块数要与给定的比对应。';}
  if(t.type==='x-r37-shape'){const last=b.records.at(-1);ok=t.required.every(f=>b.records.some(r=>r.correct&&eq(r.factor,f)))&&!!last?.correct&&eq(last.factor,b.factor)&&eq(last.width,m.value)&&eq(last.height,m.second);hint='两条对应边都按同一个倍数改变；面积要看两方向。';}
  if(t.type==='x-r37-steps'){ok=b.index===t.steps.length;hint='先确认每一步在找哪个量，再把结果带到下一步。';}
+ if(t.questions?.[0]?.requireFraction&&eqExact(m.answers[0],t.questions[0].value)&&!/^\d+\/\d+$/.test(tidy(m.answers[0]))){
+   ok=false;
+   hint='甲占全部的数值对了。请用分数写，分子和分母之间用 / 隔开。';
+ }
  ok=!!ok&&(t.questions||[]).every((q,i)=>qok(q,m.answers[i]));return{correct:ok,feedback:ok?'这次构造和记录对上了。':hint,evidence:{kind:t.type,board:cp(b),history:cp(m.history),openExplanationAssessed:false,generalProofAssessed:false,generalMasteryAssessed:false}};
 }
 export function solveSteps(t){const s=[],f=(field,value)=>s.push({field,value:String(value)}),a=(action,index)=>s.push({action:'r37-'+action,data:index===undefined?{}:{index}});

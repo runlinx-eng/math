@@ -7,8 +7,8 @@ import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-has
 test('#378 current reviewed view pins are exact and limited to known historical fingerprints',()=>{
  const rows=[
   ["dist/learning/phase5/b24-model.js","2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"],
-  ["dist/learning/phase5/b37-model.js","b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","e711df8e70e1fd9c3aa1d51a6d6148f8d7c969d6ccda2202c0b29b81412db5e7"],
-  ["dist/learning/learn.js","9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375","685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6"],
+  ["dist/learning/phase5/b37-model.js","b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","4958f24563190c9a4958ae4487bee1970869e93565173b7a34d1f25edd01b216"],
+  ["dist/learning/learn.js","9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375","65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9"],
   ["dist/learning/phase5/b17.js","7598232e6f0d99ffbfedbd1e2bd923c45dec5afc935bfc7fca415ed5370bb9b2","814176c2bc5f50bd5c54c0d38f23390535dfe78874a1efbafa8727a09b4bbd9d"],
   ["dist/learning/phase5/b17-model.js","52e8665b482c26ad444c95096130ef87c89b0793038db101fcc2cce23320ae78","c213a0eeba845b580fcdb9946f7f98d82060aa2d46183bcc2f9e5027d030ff20"],
   ["dist/v2.html","a73ea845ddc383ff5c094fe0d48d016059f2fc0dfd31bd86077ce368fb17f29a","2d8f9b8673ac07158c2727fe4d8ed6fdda68a6e1d77bbd3c3286e84ab627675f"],
@@ -49,9 +49,9 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   ["dist/learning/phase5/b35-view.js","d596fdbb8abbc3297cb72869c0c2223c98a83325a6cd84f2b83cb040c1b703be","7551ff7f3bebd7bba8008c9e5bb8843638a1e088b77c63800370daf2f262c037"],
   ["dist/learning/phase5/b36-view.js","ab8e8d5ad3c6e48a535687248fd9ecac7c1794e34eeaeb04a057cb08508115ed","a031e481fc78e904e6afa355498f455ac3d712c842f272257aa65135159731da"],
   ["dist/learning/workspace-flow.js","3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"],
-  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6"],
-  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6"],
-  ["dist/learning/learn.js","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee","685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6"]
+  ["dist/learning/learn.js","e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9"],
+  ["dist/learning/learn.js","ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0","65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9"],
+  ["dist/learning/learn.js","8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee","65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9"]
 ];
  for(const [file,old,next] of rows){
   assert.equal(currentReviewedViewHash(file,old),next);
@@ -78,7 +78,7 @@ test('retiring the experiment footer preserves the exact original v2 shell outsi
 
 test('The separate practice backup changes only the P2 release identifier in the original lesson entry',()=>{
  const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const prior=entry.replace('math-explorer-grade56-backup-20261220','math-explorer-grade56-p2-20261219');
+ const prior=entry.replace('math-explorer-grade56-seven-20261220','math-explorer-grade56-p2-20261219');
  const digest=text=>createHash('sha256').update(text).digest('hex');
  assert.equal(digest(prior),'66340f81ceac4c870148d1880ba9235dd1742bf50be293c7a13d091378219fc8');
  assert.equal(currentReviewedViewHash('dist/learning/learn.js',digest(prior)),digest(entry));
@@ -86,7 +86,7 @@ test('The separate practice backup changes only the P2 release identifier in the
 
 test('The current release preserves the exact P1 learning entry intact outside the release identifier',()=>{
  const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const prior=entry.replace('math-explorer-grade56-backup-20261220','math-explorer-grade56-p1-20261219');
+ const prior=entry.replace('math-explorer-grade56-seven-20261220','math-explorer-grade56-p1-20261219');
  const digest=text=>createHash('sha256').update(text).digest('hex');
  assert.equal(digest(prior),'4bb28572abd3d191d940ca8f4d20fba0693ebb4ea0e1206955c6bbab0d06bebd');
  assert.equal(currentReviewedViewHash('dist/learning/learn.js',digest(prior)),digest(entry));
@@ -114,7 +114,7 @@ function beforeP1(source){
 
 test('P1 entry changes recover the exact P0 runtime and keep its hash on the explicit allowlist',()=>{
  const current=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const previous=beforeP1(current).replace('math-explorer-grade56-backup-20261220','math-explorer-grade56-p0-20261219');
+ const previous=beforeP1(current).replace('math-explorer-grade56-seven-20261220','math-explorer-grade56-p0-20261219');
  const digest=text=>createHash('sha256').update(text).digest('hex');
  assert.equal(digest(previous),'0bdd7ebd8fb1802c1efbedf4ab03c314eebe1bb1232d04fa2b843442e32229fb');
  assert.equal(currentReviewedViewHash('dist/learning/learn.js',digest(previous)),digest(current));
@@ -124,36 +124,36 @@ test('P1 entry changes recover the exact P0 runtime and keep its hash on the exp
 // sole release-identifier edit. No other lesson or storage change is approved.
 test('V55 combined release changes only the reviewed learning entry identity',()=>{
  const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const pin="registerClientRelease('math-explorer-grade56-backup-20261220');";
+ const pin="registerClientRelease('math-explorer-grade56-seven-20261220');";
  assert.equal(entry.split(pin).length,2);
  const combined=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-layout-fast-guide-retired-20261205');");
  assert.equal(createHash('sha256').update(combined).digest('hex'),'2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','2ec9f9041fd7e28aa3edbf697dd158a0dbf86f2297dbbfa6b2c3358030d4652b'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
  const label=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-label-opacity-20261205');");
  assert.equal(createHash('sha256').update(label).digest('hex'),'5368824e6076dbe1ff97d8e70b6f98a4130253a0ddc9708093a1b281d9be0f15');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','5368824e6076dbe1ff97d8e70b6f98a4130253a0ddc9708093a1b281d9be0f15'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','5368824e6076dbe1ff97d8e70b6f98a4130253a0ddc9708093a1b281d9be0f15'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
  const straight=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-straight-edges-20261205');");
  assert.equal(createHash('sha256').update(straight).digest('hex'),'4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','4bab19eb724c18e99b1661be7f6abaefb2dda2a123c7543f244bdb0c5527a9cd'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
  const prior=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-relative-navigation-20261205');");
  assert.equal(createHash('sha256').update(prior).digest('hex'),'8029013111f28a4b3f84cb4fef684e5562f3df0cec70e6c519b45100ff3bbaee');
  const restored=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-guide-lock-20261204');");
  assert.equal(createHash('sha256').update(restored).digest('hex'),'ccdd883711f6a280e8edf029885d01c02fafc8b5cd64971b0d494869433132a0');
  const retired=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-guide-retired-20261205');");
  assert.equal(createHash('sha256').update(retired).digest('hex'),'4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','4dff7ea6a75bd4251194bac37eb1f8bf9911dfd3c8d0b68bb78c6e1c30f8bc5c'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
  const fast=beforeP1(entry).replace(pin,"registerClientRelease('math-explorer-star-cup-layout-fast-20261205');");
  assert.equal(createHash('sha256').update(fast).digest('hex'),'df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
- assert.equal(createHash('sha256').update(entry).digest('hex'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','df3223acd4f7088e1ff3154582e153b22aef85a770578a40d3ba4007704abe8f'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
+ assert.equal(createHash('sha256').update(entry).digest('hex'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
 });
 
 // The astrolabe release changes only the shared learning entry release identifier.
 test('astrolabe release preserves the previous reviewed learning runtime',()=>{
  const entry=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const prior=beforeP1(entry).replace('math-explorer-grade56-backup-20261220','math-explorer-star-cup-layout-fast-guide-retired-label-opacity-20261205');
+ const prior=beforeP1(entry).replace('math-explorer-grade56-seven-20261220','math-explorer-star-cup-layout-fast-guide-retired-label-opacity-20261205');
  assert.equal(createHash('sha256').update(prior).digest('hex'),'8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','8f3b036db74767d9926b6adf174e548a2564777ef90b1d2ca9bcee608216ba89'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
 });
 
 test('#524 reversing only the reviewed prompt and feedback edits recovers the exact historical mathematical sources',()=>{
@@ -179,32 +179,36 @@ test('#524 reversing only the reviewed prompt and feedback edits recovers the ex
 
 test('#521 learning entry changes only the exact release identity',()=>{
  const current=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const restored=beforeP1(current).replace('math-explorer-grade56-backup-20261220','math-explorer-star-cup-astrolabe-view-recovery-20261205');
+ const restored=beforeP1(current).replace('math-explorer-grade56-seven-20261220','math-explorer-star-cup-astrolabe-view-recovery-20261205');
  assert.notEqual(restored,current);
  assert.equal(createHash('sha256').update(restored).digest('hex'),'2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1');
- assert.equal(createHash('sha256').update(current).digest('hex'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(createHash('sha256').update(current).digest('hex'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','2a339a6afd4c8319f5974a09368a4fbcc752a56d4eb690cc04ce7fd3e1c974d1'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
 });
 
 test('#521 handoff preserves the exact previous learning entry outside the release pin',()=>{
  const current=readFileSync(new URL('../dist/learning/learn.js',import.meta.url),'utf8');
- const restored=beforeP1(current).replace('math-explorer-grade56-backup-20261220','math-explorer-local-feedback-20261213');
+ const restored=beforeP1(current).replace('math-explorer-grade56-seven-20261220','math-explorer-local-feedback-20261213');
  assert.notEqual(restored,current);
  assert.equal(createHash('sha256').update(restored).digest('hex'),'06a25a4797a0b8e516bcee2a309767c7f13cb81f410a4d83e7e69e2390c2f9f3');
- assert.equal(createHash('sha256').update(current).digest('hex'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
- assert.equal(currentReviewedViewHash('dist/learning/learn.js','06a25a4797a0b8e516bcee2a309767c7f13cb81f410a4d83e7e69e2390c2f9f3'),'685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6');
+ assert.equal(createHash('sha256').update(current).digest('hex'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
+ assert.equal(currentReviewedViewHash('dist/learning/learn.js','06a25a4797a0b8e516bcee2a309767c7f13cb81f410a4d83e7e69e2390c2f9f3'),'65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9');
 });
 
 test('grade 5–6 guidance leaves previous grading, replay, controls and learning bootstrap intact',()=>{
  const read=file=>readFileSync(new URL('../dist/learning/'+file,import.meta.url),'utf8');
  const digest=s=>createHash('sha256').update(s).digest('hex');
- const entry=beforeP1(read('learn.js')).replace('math-explorer-grade56-backup-20261220','math-explorer-feedback-handoff-20261213');
+ const entry=beforeP1(read('learn.js')).replace('math-explorer-grade56-seven-20261220','math-explorer-feedback-handoff-20261213');
  assert.equal(digest(entry),'9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375');
  const mirror=read('phase5/b24-model.js').replace(
   '镜线上的点不用再放。镜线外的点沿垂直于镜线的方向翻到另一侧，离镜线同样远。再折回去检查。',
   '每个点从镜线垂直走到另一侧同样远，再折过去检查。');
  assert.equal(digest(mirror),'2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04');
- const pair=read('phase5/b37-model.js');
+ const pair=read('phase5/b37-model.js')
+  .replace("else if(step.minimumMultiplier&&Number.isSafeInteger(val(answer))&&val(answer)>2&&val(answer)%2===0)\n   fail('两项都变成了整数。还能找到更小的正整数，让两项也都变成整数吗？');\n  ",'')
+  .replace('hint=t.shareHint||','hint=')
+  .replace(" if(t.questions?.[0]?.requireFraction&&eqExact(m.answers[0],t.questions[0].value)&&!/^\\d+\\/\\d+$/.test(tidy(m.answers[0]))){\n   ok=false;\n   hint='甲占全部的数值对了。请用分数写，分子和分母之间用 / 隔开。';\n }\n",'');
+ assert.equal(digest(pair),'e711df8e70e1fd9c3aa1d51a6d6148f8d7c969d6ccda2202c0b29b81412db5e7');
  const start=pair.indexOf('// The reviewed source is shared by the lesson');
  const end=pair.indexOf('export function inspect(t,m){');
  assert.ok(start>0&&end>start);
