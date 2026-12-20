@@ -1,3 +1,4 @@
+import {requiresWrittenFraction} from './phase5/b37-model.js';
 import {completionApplies} from './phase5/b19-model.js';
 import {LESSONS} from './catalog.js';
 import {defaultModel,validModel,inspect} from './tasks.js';
@@ -51,9 +52,8 @@ export function enterUnifiedTask(a){
 // not automatically the result of a subsequently modified current workpiece.
 function inspectAttempt(t,m){
  // Only unversioned, already stored answers used the old numeric rule.
- if(t.questions?.[0]?.requireFraction && m && !Object.hasOwn(m,'fractionFormat')){
-  const [first,...rest]=t.questions;
-  return inspect({...t,questions:[{...first,requireFraction:false},...rest]},m);
+ if(requiresWrittenFraction(t) && m && !Object.hasOwn(m,'fractionFormat')){
+  return inspect({...t,legacyNumericReplay:true},m);
  }
  return inspect(t,m);
 }
@@ -67,9 +67,9 @@ export function currentSubmission(a){
  return {status:result.correct?'correct':'revise',result};
 }
 export function supportLesson(a){if(a.view!=='task')return;const r=a.cases[a.index]??={support:false,attempts:[]};r.support=true;a.updatedAt=stamp();}
-export function submitLesson(a){if(a.view!=='task')throw new Error('请先进入实际任务');const t=taskFor(a.id,a.index),m=modelForLesson(a);if(numericCompatibility(t,m))return {correct:false,code:'numeric-legacy',feedback:'旧作品中的负带分数需要重新核对。请先导出备份，再重新操作本题。'};if(!validModel(t,m))throw new Error('作品格式无效');if(t.questions?.[0]?.requireFraction)m.fractionFormat=1;
+export function submitLesson(a){if(a.view!=='task')throw new Error('请先进入实际任务');const t=taskFor(a.id,a.index),m=modelForLesson(a);if(numericCompatibility(t,m))return {correct:false,code:'numeric-legacy',feedback:'旧作品中的负带分数需要重新核对。请先导出备份，再重新操作本题。'};if(!validModel(t,m))throw new Error('作品格式无效');if(requiresWrittenFraction(t))m.fractionFormat=1;
  const r=a.cases[a.index]??={support:false,attempts:[]},result=inspect(t,m);r.attempts.push(event({value:structuredClone(m),supported:r.support,exposed:r.attempts.length>0}));a.updatedAt=stamp();return result;}
-export function lessonSummary(a){if(!a)return {completed:false,independent:false,done:0,total:0};const cases=sessionTasks(a.id).map((t,i)=>{const r=a.cases[i],attempts=r?.attempts||[],last=attempts.at(-1),first=attempts[0],complete=attempts.some(e=>inspectAttempt(t,e.value).correct&&completionApplies(t,a.models[i],e.value));return {complete,independent:complete&&!!first&&inspectAttempt(t,first.value).correct&&!first.supported&&!first.exposed&&!r.support&&inspectAttempt(t,last.value).correct&&(!/^x-(?:r3[78]|s39)-/.test(t.type)||(inspect(t,a.models[i]).correct||!!t.questions?.[0]?.requireFraction&&JSON.stringify(a.models[i])===JSON.stringify(last.value))),attempts:attempts.length};});return {completed:cases.every(c=>c.complete),independent:cases.every(c=>c.independent),done:cases.filter(c=>c.complete).length,total:cases.length,cases,explanation:a.notes.length?'pending':'missing'};}
+export function lessonSummary(a){if(!a)return {completed:false,independent:false,done:0,total:0};const cases=sessionTasks(a.id).map((t,i)=>{const r=a.cases[i],attempts=r?.attempts||[],last=attempts.at(-1),first=attempts[0],complete=attempts.some(e=>inspectAttempt(t,e.value).correct&&completionApplies(t,a.models[i],e.value));return {complete,independent:complete&&!!first&&inspectAttempt(t,first.value).correct&&!first.supported&&!first.exposed&&!r.support&&inspectAttempt(t,last.value).correct&&(!/^x-(?:r3[78]|s39)-/.test(t.type)||(inspect(t,a.models[i]).correct||!!requiresWrittenFraction(t)&&JSON.stringify(a.models[i])===JSON.stringify(last.value))),attempts:attempts.length};});return {completed:cases.every(c=>c.complete),independent:cases.every(c=>c.independent),done:cases.filter(c=>c.complete).length,total:cases.length,cases,explanation:a.notes.length?'pending':'missing'};}
 export function addLessonNote(a,text){if(text.trim()){a.notes.push(event({text:text.trim().slice(0,2000)}));a.draft='';a.updatedAt=stamp();}}
 export function validateLesson(raw,id,{allowBridge=false}={}){const fail=()=>{throw new Error('新活动记录无效，原记录不会被覆盖。');};
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o),date=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\dT/.test(d)&&Number.isFinite(Date.parse(d));

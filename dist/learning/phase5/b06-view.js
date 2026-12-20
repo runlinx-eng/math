@@ -6,6 +6,8 @@ const n=(key,label,value,attrs='')=>`<label class="field">${label}<input type="n
 // In recount, it does not change the positions of the objects.
 // Presentation only: never change the source task or its reviewed fingerprint.
 export const b06PresentationPrompt=t=>{
+ if(t.type==='x-timeplot'&&t.prompt==='仍是同一组温度。改变纵轴刻度，观察陡缓的样子；数值有没有变？')return '回到第1题的五次测温记录。改变纵轴刻度，看看折线的陡缓有什么变化。各点表示的温度变了吗？';
+ if(t.type==='x-r37-share'&&t.prompt==='24颗分成10颗和14颗。把它们写成最简单的5:7。')return '甲分到10颗糖，乙分到14颗糖。把24颗糖分成一样大的小份，写出甲和乙颗数的最简整数比。';
  if(t.type==='x-r37-pair')return ratioLinkPrompt(t)??t.prompt;
  return t.type==='x-counttrail'&&t.recount?'先数一次。换个起点或顺序再数，比较两次总数。':t.type==='x-statbrief'?(t.prompt==='“平均是14”还不够。按给定记录补出谁、多少份、哪种中间、单位和中间一半。'?'有人把这组记录简写成“平均是14”（这个说法尚未核对）。按给定记录补全摘要：说明记录对象、份数、中心统计量、单位和离散程度统计量。':t.prompt.replace('代表位置、散开程度','中心位置、离散程度').replace('“位置与散开”','中心与离散程度统计量').replace('哪种中间、单位和中间一半','中心统计量、单位和离散程度统计量')):t.prompt;
 };

@@ -7,7 +7,7 @@ import {currentReviewedViewHash} from './helpers/teaching-tool-reviewed-view-has
 test('#378 current reviewed view pins are exact and limited to known historical fingerprints',()=>{
  const rows=[
   ["dist/learning/phase5/b24-model.js","2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"],
-  ["dist/learning/phase5/b37-model.js","b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","4958f24563190c9a4958ae4487bee1970869e93565173b7a34d1f25edd01b216"],
+  ["dist/learning/phase5/b37-model.js","b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","6a064eef7e9e51e5cbdc4a3792ef1e5aa8d164fba6bab19b439b62756208c188"],
   ["dist/learning/learn.js","9dd2cfd86bef5f91771c7f777e812b0ce05bbd7012e1652666ee2a440a19a375","65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9"],
   ["dist/learning/phase5/b17.js","7598232e6f0d99ffbfedbd1e2bd923c45dec5afc935bfc7fca415ed5370bb9b2","814176c2bc5f50bd5c54c0d38f23390535dfe78874a1efbafa8727a09b4bbd9d"],
   ["dist/learning/phase5/b17-model.js","52e8665b482c26ad444c95096130ef87c89b0793038db101fcc2cce23320ae78","c213a0eeba845b580fcdb9946f7f98d82060aa2d46183bcc2f9e5027d030ff20"],
@@ -36,7 +36,7 @@ test('#378 current reviewed view pins are exact and limited to known historical 
   [
     "dist/learning/phase5/b37-view.js",
     "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
-    "096b9681c8852df8f40d279a38bd0c39b1637e77dd8a34a3bb1a2147ed1d6d23"
+    "efabdbe2b7273a9e2f50bcee6a1245dbeeb3f12cecb073770676cb8cbf8039bf"
   ],
   ["dist/learning/phase5/b33-view.js","9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"],
   ["dist/learning/phase5/b29-view.js","9333c05ee6efae18aa7a6e0dc3e2069555f18cb0db68d609d5e1a010ddf95836","cb9206ed78b7be8e45dd6a2ed0725e886d1c57285637f54a2add678c562cc9d8"],
@@ -205,16 +205,17 @@ test('grade 5–6 guidance leaves previous grading, replay, controls and learnin
   '每个点从镜线垂直走到另一侧同样远，再折过去检查。');
  assert.equal(digest(mirror),'2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04');
  const pair=read('phase5/b37-model.js')
-  .replace("else if(step.minimumMultiplier&&Number.isSafeInteger(val(answer))&&val(answer)>2&&val(answer)%2===0)\n   fail('两项都变成了整数。还能找到更小的正整数，让两项也都变成整数吗？');\n  ",'')
-  .replace('hint=t.shareHint||','hint=')
-  .replace(" if(t.questions?.[0]?.requireFraction&&eqExact(m.answers[0],t.questions[0].value)&&!/^\\d+\\/\\d+$/.test(tidy(m.answers[0]))){\n   ok=false;\n   hint='甲占全部的数值对了。请用分数写，分子和分母之间用 / 隔开。';\n }\n",'');
+  .replace("else if(t.prompt==='把0.5:1.5写成最简整数比。'&&b.index===0&&Number.isSafeInteger(val(answer))&&val(answer)>2&&val(answer)%2===0)\n   fail('两项都变成了整数。还能找到更小的正整数，让两项也都变成整数吗？');\n  ",'')
+  .replace("hint=t.prompt==='24颗分成10颗和14颗。把它们写成最简单的5:7。'?'想一想，10和14最多能同时除以几？把这个数当作每一小份的颗数。':",'hint=')
+  .replace(" if(requiresWrittenFraction(t)&&!t.legacyNumericReplay&&eqExact(m.answers[0],t.questions[0].value)&&!/^\\d+\\/\\d+$/.test(tidy(m.answers[0]))){\n   ok=false;\n   hint='甲占全部的数值对了。请用分数写，分子和分母之间用 / 隔开。';\n }\n",'')
+  .replace("export const requiresWrittenFraction=t=>t?.type==='x-r37-share'&&t.prompt==='50颗按2:3分，甲拿到整个的几分之几？'&&t.questions?.[0]?.value==='2/5';\n",'');
  assert.equal(digest(pair),'e711df8e70e1fd9c3aa1d51a6d6148f8d7c969d6ccda2202c0b29b81412db5e7');
  const start=pair.indexOf('// The reviewed source is shared by the lesson');
  const end=pair.indexOf('export function inspect(t,m){');
  assert.ok(start>0&&end>start);
  const prior=(pair.slice(0,start)+pair.slice(end)).replace('hint=ratioLinkHint(t,m,ok)??','hint=');
  assert.equal(digest(prior),'b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf');
- const view=read('phase5/b37-view.js').replace("import {ratioLinkHint} from './b37-model.js';\n",'')
+ const view=read('phase5/b37-view.js').replace("t.prompt==='把0.5:1.5写成最简整数比。'&&b.index===0?'两项同时乘哪个最小的正整数，才能让两项都变成整数？':st.label",'st.label').replace("import {ratioLinkHint} from './b37-model.js';\n",'')
   .replace(/ if\(!ready&&\(t\.questions\|\|\[\]\)\.length\)\{\n[^\n]*\n[^\n]*\n \}/,
    ' if(!ready&&(t.questions||[]).length)s+=\'<p class="r37-note">先把图中的这一步做完，接着再记录发现。</p>\';');
  assert.equal(digest(view),'4091340c076cec20d91951907ac7ac60dc896758e0ef8c31cf9dec488fcadd17');

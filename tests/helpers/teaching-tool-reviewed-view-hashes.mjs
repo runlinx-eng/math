@@ -8,7 +8,7 @@ const changes=new Map([
   // Grade 5–6: mirror retry copy and ratio comparison guidance only.
   // The inverse-edit tests pin the unchanged grading and replay code.
   ["dist/learning/phase5/b24-model.js",["2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"]],
-  ["dist/learning/phase5/b37-model.js",["b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","4958f24563190c9a4958ae4487bee1970869e93565173b7a34d1f25edd01b216"]],
+  ["dist/learning/phase5/b37-model.js",["b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","6a064eef7e9e51e5cbdc4a3792ef1e5aa8d164fba6bab19b439b62756208c188"]],
   // PR #524: exactly two B17 prompt strings and x-fracrename feedback text/selection.
   // The original pass predicate, action replay, task options and stored records are unchanged.
   // Historical hashes remain literal and the inverse-edit regression verifies their exact bytes.
@@ -64,7 +64,7 @@ const changes=new Map([
     "dist/learning/phase5/b37-view.js",
     [
       "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
-      "096b9681c8852df8f40d279a38bd0c39b1637e77dd8a34a3bb1a2147ed1d6d23"
+      "efabdbe2b7273a9e2f50bcee6a1245dbeeb3f12cecb073770676cb8cbf8039bf"
     ]
   ],
   ["dist/learning/phase5/b33-view.js",["9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"]],

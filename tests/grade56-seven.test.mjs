@@ -1,3 +1,5 @@
+import {b06PresentationPrompt as promptFor} from '../dist/learning/phase5/b06-view.js';
+import {controls} from '../dist/learning/phase5/b37-view.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TASKS,LESSONS} from '../dist/learning/phase5/b37.js';
@@ -8,7 +10,7 @@ import {conceptHelpFor} from '../dist/concept-explanations.js';
 
 test('smallest multiplier acknowledges larger valid multiples without advancing',()=>{
  const t=TASKS.ratioNotation37[1],m=initial(t);
- assert.match(t.steps[0].label,/最小的正整数/);
+ assert.match(controls(t,m),/最小的正整数/);
  for(const v of ['3','4','6','2']){
   m.value=v;
   act(t,m,'r37-step');
@@ -18,7 +20,7 @@ test('smallest multiplier acknowledges larger valid multiples without advancing'
 });
 test('simplification asks for both terms without supplying them',()=>{
  const t=TASKS.ratioDivide37[1];
- assert.doesNotMatch(t.prompt+LESSONS.ratioDivide37.reflection,/5[:∶]7/);
+ assert.doesNotMatch(promptFor(t)+LESSONS.ratioDivide37.reflection,/5[:∶]7/);
  assert.match(LESSONS.ratioDivide37.reflection,/12:18/);
  const m=example(t);
  assert.deepEqual(m.answers,['2','5','7']);
@@ -55,7 +57,7 @@ test('historical credit survives import and a new decimal attempt cannot earn it
 });
 test('third temperature plot reuses all five points from task one',()=>{
  const [a,b,c]=charts.timebuilder;
- assert.match(c.prompt,/第1题的五次测温/);
+ assert.match(promptFor(c),/第1题的五次测温/);
  assert.deepEqual(c.points,a.points);
  assert.notDeepEqual(c.points,b.points);
  assert.equal(c.changeScale,true);
