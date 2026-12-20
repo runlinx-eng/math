@@ -182,3 +182,66 @@ test('B21 closeout treats the quoted average as an unverified claim and preserve
  assert.deepEqual(t,original);assert.deepEqual(model,before);
  assert.equal(M.inspect(t,model).correct,false);assert.equal(M.inspect(t,M.example(t)).correct,true);
 });
+
+test('reaction summary distinguishes missing and incorrect remote values and reasons without giving the answer',()=>{
+ const t=TASKS.datasummary[0];
+ for(const [field,value,pattern] of [
+  ['outlier','',/请填写「还要提到哪个远处记录」/],
+  ['outlier','  ',/请填写「还要提到哪个远处记录」/],
+  ['outlier','0.42',/请核对「还要提到哪个远处记录」/],
+  ['reason','',/请选择「这对统计量侧重什么」/],
+  ['reason','all',/请核对「这对统计量侧重什么」/]
+ ]){
+  const m=M.example(t);
+  m[field]=value;
+  M.act(t,m,'b21-report');
+  const before=structuredClone(m),r=M.inspect(t,m);
+  assert.equal(r.correct,false);
+  assert.equal(r.feedbackField,field);
+  assert.match(r.feedback,pattern);
+  assert.match(r.feedback,/重新.*摘要/);
+  assert.doesNotMatch(r.feedback,/4\.2|4\.20/);
+  const preview=V.visual(t,m).split('你拼出的摘要')[1];
+  if(field==='outlier'&&!value.trim()){
+   assert.match(preview,/远处记录还没填/);
+   assert.doesNotMatch(preview,/远处记录\s*秒|4\.2/);
+  }
+  assert.deepEqual(m,before);
+  m[field]=field==='outlier'?'4.20':'middle';
+  assert.match(M.inspect(t,m).feedback,/重新点「把它们拼成一段摘要」/);
+  M.act(t,m,'b21-report');
+  assert.ok(M.inspect(t,m).correct);
+  assert.equal(M.inspect(t,m).feedbackField,undefined);
+  assert.ok(M.valid(t,m));
+ }
+ const mean=M.example(t);
+ Object.assign(mean,{pair:'mean',center:'0.478',spread:'0.29792',reason:'middle'});
+ M.act(t,mean,'b21-report');
+ assert.match(M.inspect(t,mean).feedback,/请核对「这对统计量侧重什么」.*平均数/);
+ mean.reason='all';M.act(t,mean,'b21-report');
+ assert.ok(M.inspect(t,mean).correct);
+});
+
+test('commute summary requests only the follow-up reason when the saved report is right',()=>{
+ const t=TASKS.datasummary[1],m=M.example(t),saved=structuredClone(m.board.saved),history=structuredClone(m.history);
+ for(const [answer,pattern] of [['',/还没选/],['always',/再想想/]]){
+  m.answers[0]=answer;
+  const r=M.inspect(t,m);
+  assert.equal(r.correct,false);
+  assert.equal(r.feedbackField,'answers.0');
+  assert.match(r.feedback,pattern);
+  assert.match(r.feedback,/「选这对量的理由」/);
+  assert.match(r.feedback,/直接.*检查/);
+  assert.doesNotMatch(r.feedback,/重新.*摘要|长尾会拉动均分位置/);
+ }
+ m.answers[0]='tail';
+ assert.equal(M.inspect(t,m).correct,true);
+ assert.deepEqual(m.board.saved,saved);
+ assert.deepEqual(m.history,history);
+ m.answers[0]='';
+ m.n='10';
+ assert.match(M.inspect(t,m).feedback,/重新点「把它们拼成一段摘要」/);
+ M.act(t,m,'b21-report');
+ assert.doesNotMatch(M.inspect(t,m).feedback,/直接.*检查|摘要已正确/);
+ assert.equal(M.inspect(t,m).feedbackField,undefined);
+});

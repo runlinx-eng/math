@@ -1,6 +1,5 @@
 'use strict';
-// #378: exact three first-pass extension risk positions. No production edits,
-// synthetic answers in storage, or transfer of core/bridge coverage.
+// #378 / #535: five native tasks, using the original controls in isolated contexts.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
@@ -135,8 +134,101 @@ async function run(){
    mark((await snap()).index===index+1,tag+' reaches actual next task');
    await shot(tag+'-next');
   }
+  // Replay the five alternative paths from #535 with explicit expected outcomes.
+  await context.close();
+  context=await newDesktopContext(browser,{reducedMotion:'reduce'});
+  page=await context.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin.base))errors.push('remote '+r.url());});
+  const fill=async values=>{for(const [key,value] of Object.entries(values))await field(key,value);};
+  async function verify(tag,expected,fieldName,pattern){
+   current=tag;
+   const {id,index}=await snap();
+   const row={id,index,task:sessionTaskFor(id,index)};
+   await check();
+   const r=await record(row,tag);
+   same(r.attempts.at(-1)?.value,r.model,tag+' Check retains the displayed work');
+   same(inspect(row.task,r.model).correct,expected,tag+' expected grade');
+   same(await page.locator('#actions [data-do="next"]:not([disabled])').count(),expected?1:0,tag+' advances only on success');
+   const feedback=await page.locator('#check-feedback').innerText();
+   if(pattern)mark(pattern.test(feedback),tag+' specific feedback');
+   const inline=page.locator('#b21-field-hint');
+   if(fieldName){
+    const el=await control('[data-xfield="'+fieldName+'"]');
+    same(await el.getAttribute('aria-describedby'),'b21-field-hint',tag+' feedback describes the field');
+    mark(await inline.isVisible()&&pattern.test(await inline.innerText()),tag+' visible next to the field');
+   }else same(await inline.count(),0,tag+' no stale field feedback');
+   await shot(tag);
+   return r;
+  }
+  async function verifyVotes(id,index){
+   const tag=id+'-'+index;
+   await wait(id,index);
+   for(const [i,n] of [15,10,5].entries())await field('heights.'+i,n);
+   const vocab=id==='datavocab';
+   for(const value of vocab?['table','picture','tally','bar']:['table','bar'])await action('chart-view',{value});
+   await fill(vocab?{title:'preference',x:'category',y:'count',answer:10,
+    'terms.tally':'marks','terms.frequency':'times','terms.picture':'symbols'}
+    :{most:'0',preferred:index?'bar':'table',reason:index?'compare':'exact',answer:10});
+   const one=await verify(tag+'-one',true);
+   same(one.model.scale,1,tag+' default one-vote scale');
+   await page.reload();await wait(id,index);
+   const restored=await record({id,index,task:sessionTaskFor(id,index)},'one-reload');
+   same(restored.attempts,one.attempts,tag+' default-scale success persists');
+   mark((await snap()).summary.cases[index].complete,tag+' default-scale chart stays complete');
+   await field('scale',5);
+   await verify(tag+'-wrong-counts',false);
+   for(const [i,n] of [3,2,1].entries())await field('heights.'+i,n);
+   await verify(tag+'-five',true);
+  }
+  await open('datavocab');
+  await verifyVotes('datavocab',0);
+  await open('displaypurpose');
+  await verifyVotes('displaypurpose',0);
+  await next();
+  await verifyVotes('displaypurpose',1);
+  await open('scaledgraphs');
+  await fill({'heights.0':20,'heights.1':15,'heights.2':5,answer:15});
+  await verify('pets-specified-scale-missing',false);
+  await fill({scale:5,'heights.0':4,'heights.1':3,'heights.2':1});
+  await verify('pets-specified-scale',true);
+  await open('datasummary');
+  const report=()=>action('b21-report');
+  await fill({who:'who',n:'25',attribute:'attribute',method:'method',unit:'秒',pair:'median',
+   center:'0.32',spread:'0.12',scope:'records',reason:'middle'});
+  await report();
+  await verify('reaction-outlier-blank',false,'outlier',/请填写「还要提到哪个远处记录」/);
+  const preview=await page.locator('.b21-card').filter({hasText:'你拼出的摘要'}).innerText();
+  mark(preview.includes('远处记录还没填')&&!/远处记录秒|4\.2/.test(preview),'complete preview without revealing the missing value');
+  await field('outlier','4.2');
+  same(await page.locator('#b21-field-hint').count(),0,'editing clears previous outlier hint');
+  await verify('reaction-edited',false,null,/重新点「把它们拼成一段摘要」/);
+  await field('reason','all');
+  await report();
+  await verify('reaction-mismatched-reason',false,'reason',/请核对「这对统计量侧重什么」/);
+  await field('reason','middle');
+  await report();
+  await verify('reaction-median',true);
+  await fill({pair:'mean',center:'0.478',spread:'0.29792',reason:'all'});
+  await report();
+  await verify('reaction-mean',true);
+  await next();await wait('datasummary',1);
+  await fill({who:'who',n:'11',attribute:'attribute',method:'method',unit:'分钟',pair:'median',
+   center:'10',spread:'11',scope:'records'});
+  await report();
+  const blankReason=await verify('commute-reason-blank',false,'answers.0',/还没选「选这对量的理由」/);
+  await page.reload();await wait('datasummary',1);
+  mark((await page.locator('#b21-field-hint').innerText()).includes('还没选'),'reload restores the reason hint');
+  await field('answers.0','always');
+  same(await page.locator('#b21-field-hint').count(),0,'editing clears the previous reason hint');
+  await verify('commute-reason-wrong',false,'answers.0',/再想想「选这对量的理由」/);
+  await field('answers.0','tail');
+  const corrected=await verify('commute-reason-only',true);
+  same(corrected.model.history,blankReason.model.history,'reason correction needs no new report');
+  same(corrected.model.board.saved,blankReason.model.board.saved,'saved commute summary stays intact');
+  await next();await wait('datasummary',2);
   same(errors,[],'no page errors or external HTTP requests');
-  console.log('STAGE3_EXTENSION_RISK_CHROMIUM_OK '+JSON.stringify({testedCheckoutSha:sha,positions:3,checks:checks.length,observations:observations.length}));
+  console.log('STAGE3_EXTENSION_RISK_CHROMIUM_OK '+JSON.stringify({testedCheckoutSha:sha,positions:5,fixedScaleControls:1,checks:checks.length,observations:observations.length}));
  }catch(e){
   failure=String(e.stack||e);
   if(page)await page.screenshot({path:path.join(out,'failure.png'),fullPage:true}).catch(()=>{});
