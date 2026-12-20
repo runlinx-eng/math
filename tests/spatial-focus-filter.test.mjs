@@ -2,6 +2,7 @@
 import "./grade56-navigation.cases.mjs";
 import "./grade56-practice.cases.mjs";
 import "./grade56-backup.cases.mjs";
+import "./grade56-fraction-story.cases.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
