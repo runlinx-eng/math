@@ -5,12 +5,15 @@ import * as M from '../dist/learning/phase4/b04-model.js';
 import * as V from '../dist/learning/phase4/b04-view.js';
 import {executionCue} from '../dist/learning/workspace-flow.js';
 
+import {freshLesson,submitLesson,validateLesson,currentSubmission,lessonSummary} from '../dist/learning/state.js';
+import {workflowFor} from '../dist/learning/p3-workflow.js';
+
 const generic='每格代表的量 × 格数才是记录里的数量。换画法也不能换数据。选择画法的理由要对应眼前要回答的问题；不按某个唯一按钮判理解。';
 function original(t,m){
  const answer=t.topTwo?[...t.counts].sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b):t.purpose==='exact'?t.counts[1]:Math.max(...t.counts)-Math.min(...t.counts);
  return m.scale===t.scale&&m.heights.every((v,i)=>v*m.scale===t.counts[i])&&m.answer===answer&&(!t.diffPair||m.difference===t.counts[t.diffPair[0]]-t.counts[t.diffPair[1]])&&(!t.vocab||(m.title==='preference'&&m.x==='category'&&m.y==='count'&&JSON.stringify(m.terms)===JSON.stringify({tally:'marks',frequency:'times',picture:'symbols'})&&m.visited.length===4))&&(!t.compare||(m.visited.includes('bar')&&m.visited.includes('table')&&m.most!==''&&t.counts[+m.most]===Math.max(...t.counts)&&['bar','table'].includes(m.preferred)&&m.reason===t.purpose));
 }
-test('B04 chart Check identifies missing and wrong difference without changing the grader',()=>{
+test('B04 chart Check preserves original results and guidance at the specified or example scale',()=>{
  const positions=[...Object.entries(TASKS).flatMap(([id,ts])=>ts.map((t,index)=>({kind:'native',id,index,t}))),...Object.entries(PRACTICE).map(([id,t])=>({kind:'practice',id,index:-1,t})),...BRIDGES.flatMap(b=>b.tasks.map((t,index)=>({kind:'bridge',id:b.from+'-'+b.to,index,t})))].filter(x=>x.t.type==='x-chartlab');
  const targets=positions.filter(x=>x.t.vocab);
  assert.deepEqual(targets.filter(x=>x.kind==='native').map(x=>x.id+':'+x.index),['datavocab:0']);
@@ -76,4 +79,67 @@ test('B04 separates chart construction, reading and vocabulary without changing 
   const before=structuredClone(wrong);assert.equal(M.inspect(t,wrong).correct,false);assert.match(M.inspect(t,wrong).feedback,pattern);assert.deepEqual(wrong,before);
  }
  assert.equal(M.inspect(t,good).correct,true);
+});
+
+const voteCharts=[['datavocab',0],['displaypurpose',0],['displaypurpose',1]];
+for(const [id,index] of voteCharts){
+ const t=TASKS[id][index];
+ test(id+':'+index+' accepts equivalent votes, still checks each category and every required response',()=>{
+  for(const scale of [1,5]){
+   const m={...M.example(t),scale,heights:scale===1?[15,10,5]:[3,2,1]};
+   const before=structuredClone(m);
+   assert.equal(M.inspect(t,m).correct,true);
+   assert.deepEqual(m,before);
+   for(let i=0;i<3;i++){
+    const wrong=structuredClone(m);
+    wrong.heights[i]++;
+    assert.equal(M.inspect(t,wrong).correct,false);
+   }
+   const invalid=t.vocab
+    ? [{title:''},{x:''},{y:''},{visited:['bar','table','picture']},{terms:{...m.terms,tally:''}}]
+    : [{most:'1'},{preferred:''},{reason:t.purpose==='exact'?'compare':'exact'},{visited:['bar']}];
+   for(const change of [...invalid,{answer:null},{answer:9},{scale:scale===1?5:1},{heights:[...m.heights].reverse()}]){
+    assert.equal(M.inspect(t,{...m,...change}).correct,false,JSON.stringify(change));
+   }
+   if(t.vocab){
+    assert.match(M.inspect(t,{...m,answer:null}).feedback,/请补填「最多与最少相差」/);
+    assert.match(M.inspect(t,{...m,x:''}).feedback,/横轴放什么/);
+   }
+  }
+ });
+ test(id+':'+index+' rechecks old work without giving past failures first-try credit',()=>{
+  const a=freshLesson(id);
+  a.index=index;
+  const m=a.models[index]={...M.example(t),scale:1,heights:[15,10,5]};
+  assert.equal(submitLesson(a).correct,true);
+  const restored=()=>validateLesson(JSON.parse(JSON.stringify(a)),id);
+  assert.equal(currentSubmission(restored()).status,'correct');
+  assert.equal(lessonSummary(restored()).cases[index].independent,true);
+  delete m.chartScaleRule;
+  delete a.cases[index].attempts[0].value.chartScaleRule;
+  const old=restored(),first=structuredClone(old.cases[index].attempts[0]);
+  assert.equal(currentSubmission(old).status,'revise');
+  assert.equal(lessonSummary(old).cases[index].complete,false);
+  assert.equal(workflowFor({nodes:[],edges:[]},id,old).latestCheck,'revise');
+  assert.equal(submitLesson(old).correct,true);
+  const reloaded=validateLesson(JSON.parse(JSON.stringify(old)),id);
+  assert.equal(currentSubmission(reloaded).status,'correct');
+  assert.equal(lessonSummary(reloaded).cases[index].independent,false);
+  assert.deepEqual(reloaded.cases[index].attempts[0],first);
+  for(const x of [m,a.cases[index].attempts[0].value])Object.assign(x,{scale:5,heights:[3,2,1]});
+  assert.equal(currentSubmission(restored()).status,'correct');
+  assert.equal(lessonSummary(restored()).cases[index].independent,true);
+ });
+}
+test('B04 keeps specified scales and separate bridge tasks fixed even for equal totals',()=>{
+ const fixed=[...TASKS.scaledgraphs,PRACTICE.scaledgraphs,...BRIDGES.flatMap(b=>b.tasks).filter(t=>t.type==='x-chartlab'&&!t.vocab)];
+ assert.equal(fixed.length,6);
+ for(const t of fixed){
+  const m=M.example(t);
+  assert.equal(M.inspect(t,m).correct,true);
+  assert.equal(M.inspect(t,{...m,scale:1,heights:t.counts,chartScaleRule:1}).correct,false);
+ }
+ for(const t of [PRACTICE.datavocab,PRACTICE.displaypurpose,...BRIDGES.flatMap(b=>b.tasks).filter(t=>t.vocab)]){
+  assert.equal(M.inspect(t,{...M.example(t),scale:1,heights:t.counts}).correct,true);
+ }
 });

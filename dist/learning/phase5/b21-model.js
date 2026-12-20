@@ -81,27 +81,42 @@ const qs=(t,m)=>(t.questions||[]).every((q,i)=>Array.isArray(q.value)?q.value.in
 export const heights=t=>[...t.a.map(n=>t.mode==='ordinal'?100*n/stats(t.a).sum:n),...t.b.map(n=>t.mode==='ordinal'?100*n/stats(t.b).sum:n)];
 // #378: Check guidance reflects the saved report and current visible fields.
  // Only the feedback text changes; the original correctness predicate is unchanged.
-function statBriefCheckHint(t,m){
+function statBriefCheckHint(t,m,reportOK){
  const p=m.board.saved;
- if(!p)return '先填写摘要，再点「把它们拼成一段摘要」，然后检查。';
- if(['who','attribute','method','unit','pair','center','spread','n','outlier','scope','reason'].some(k=>p[k]!==m[k]))return '摘要的填写内容已修改。请重新点「把它们拼成一段摘要」，再检查。';
- if(p.unit!==t.unit)return '先核对「使用的单位」是否与原记录一致。修改后重新生成摘要。';
- if(!(t.allowedPairs||[t.pair]).includes(p.pair))return '先选择适合这份记录的统计量，再重新生成摘要。';
+ const issue=(hint,feedbackField)=>({hint,feedbackField});
+ if(!p)return issue('先填写摘要，再点「把它们拼成一段摘要」，然后检查。');
+ if(['who','attribute','method','unit','pair','center','spread','n','outlier','scope','reason'].some(k=>p[k]!==m[k]))return issue('摘要的填写内容已修改。请重新点「把它们拼成一段摘要」，再检查。');
+ if(p.unit!==t.unit)return issue('先核对「使用的单位」是否与原记录一致。修改后重新生成摘要。');
+ if(!(t.allowedPairs||[t.pair]).includes(p.pair))return issue('先选择适合这份记录的统计量，再重新生成摘要。');
  const s=stats(t.values),medianPair=p.pair==='median',centerName=medianPair?'中位数':'平均数',spreadName=medianPair?'四分位距（IQR）':'平均绝对离差（MAD）';
- if(!near(p.center,medianPair?s.median:s.mean))return (p.center.trim()===''?'请填写':'请核对')+'「'+centerName+'」；可展开「查看本组统计量参考值（可选）」核对，再重新生成摘要。';
- if(!near(p.spread,medianPair?s.iqr:s.mad))return (p.spread.trim()===''?'请填写':'请核对')+'「'+spreadName+'」；'+'可展开「查看本组统计量参考值（可选）」核对'+(medianPair?'四分位距':'平均绝对离差')+'，需要时查阅计算方法。修改后重新生成摘要。';
- return '交代几份、量了什么、怎么量和单位，再核对所选的中心位置与离散程度统计量，以及结论适用的范围。';
+ if(!near(p.center,medianPair?s.median:s.mean))return issue((p.center.trim()===''?'请填写':'请核对')+'「'+centerName+'」；可展开「查看本组统计量参考值（可选）」核对，再重新生成摘要。');
+ if(!near(p.spread,medianPair?s.iqr:s.mad))return issue((p.spread.trim()===''?'请填写':'请核对')+'「'+spreadName+'」；'+'可展开「查看本组统计量参考值（可选）」核对'+(medianPair?'四分位距':'平均绝对离差')+'，需要时查阅计算方法。修改后重新生成摘要。');
+ if(t.unusual&&!eq(number(p.outlier),t.unusual)){
+  const action=p.outlier.trim()?'请核对':'请填写';
+  return issue(action+'「还要提到哪个远处记录」。看全部记录的点图，哪个点离其他点最远？填好后重新拼摘要。','outlier');
+ }
+ if(t.allowedPairs&&p.reason!==(medianPair?'middle':'all')){
+  const action=p.reason?'请核对':'请选择';
+  const question=medianPair?'中位数和四分位距描述的是哪一部分？':'很远的那个数会怎样影响平均数？';
+  return issue(action+'「这对统计量侧重什么」。'+question+'选好后重新拼摘要。','reason');
+ }
+ // The commute reason is answered separately and never copied into the saved report.
+ if(reportOK&&t.questions?.[0]?.label==='选这对量的理由'&&!qs(t,m)){
+  const prompt=m.answers[0]?'再想想「选这对量的理由」。右边拖着长尾，会怎样影响平均数？':'还没选「选这对量的理由」。请看拼摘要按钮下方。';
+  return issue('摘要已正确。'+prompt+'选好后直接点「检查」。','answers.0');
+ }
+ return issue('交代几份、量了什么、怎么量和单位，再核对所选的中心位置与离散程度统计量，以及结论适用的范围。');
 }
-export function inspect(t,m){const b=m.board;let ok=false,hint='让操作、原记录和这次结论互相对得上。';
+export function inspect(t,m){const b=m.board;let feedbackField,ok=false,hint='让操作、原记录和这次结论互相对得上。';
  if(t.type==='x-statcentre'){const s=stats(t.values);ok=t.mode==='level'?b.moves>0&&b.piles.every(n=>eq(n,s.mean)):t.mode==='change'||t.mode==='append'?b.changed:t.mode==='missing'?b.total===totals(t).total&&b.values.length===t.targetCount&&b.values.at(-1)===totals(t).missing:b.order.length===t.values.length&&b.order.every((id,i)=>i===0||t.values[b.order[i-1]]<=t.values[id]);ok=ok&&rightMetrics(t,m);hint='先做出同总量的均分或完整排队。中间位置要看排序；最常出现要算次数；最大最小之差才是一个距离。';}
  if(t.type==='x-meandistance'){const s=stats(t.values);ok=b.anchor!==null&&b.distances.every((n,i)=>n!==null&&eq(n,Math.abs(t.values[i]-s.mean)))&&eq(number(m.value),s.mad);hint='距离不带正负，等于共同位置的那条距离是0，但仍算一份。最后把所有距离再平均。';}
  if(t.type==='x-distribution'){const a=stats(b.a),z=b.b?stats(b.b):null,p=b.marked;ok=!!p&&(t.mode==='cluster'?['lowA','highA','outlier']:['lowA','highA','lowB','highB']).every(k=>eq(number(m[k]),p[k]))&&(t.mode==='cluster'?p.lowA<=t.cluster[0]&&p.lowA>=.2&&p.highA>=t.cluster[1]&&p.highA<=.5&&eq(p.outlier,t.unusual):eq(p.lowA,a.min)&&eq(p.highA,a.max)&&eq(p.lowB,z.min)&&eq(p.highB,z.max))&&(!t.swap||b.swapped);hint='比较需要同一把尺，既看位置也看散开。先用端点留下你读到的范围；原因还需要额外证据。';}
- if(t.type==='x-statbrief'){const s=stats(t.values),p=b.saved;ok=!!p&&p.who==='who'&&p.attribute==='attribute'&&p.method==='method'&&p.unit===t.unit&&(t.allowedPairs||[t.pair]).includes(p.pair)&&number(p.n)===t.values.length&&near(p.center,p.pair==='median'?s.median:s.mean)&&near(p.spread,p.pair==='median'?s.iqr:s.mad)&&(!t.allowedPairs||p.reason===(p.pair==='median'?'middle':'all'))&&p.scope==='records'&&(!t.unusual||eq(number(p.outlier),t.unusual))&&['who','attribute','method','unit','pair','center','spread','n','outlier','scope','reason'].every(k=>p[k]===m[k]);hint=statBriefCheckHint(t,m);}
+ if(t.type==='x-statbrief'){const s=stats(t.values),p=b.saved;ok=!!p&&p.who==='who'&&p.attribute==='attribute'&&p.method==='method'&&p.unit===t.unit&&(t.allowedPairs||[t.pair]).includes(p.pair)&&number(p.n)===t.values.length&&near(p.center,p.pair==='median'?s.median:s.mean)&&near(p.spread,p.pair==='median'?s.iqr:s.mad)&&(!t.allowedPairs||p.reason===(p.pair==='median'?'middle':'all'))&&p.scope==='records'&&(!t.unusual||eq(number(p.outlier),t.unusual))&&['who','attribute','method','unit','pair','center','spread','n','outlier','scope','reason'].every(k=>p[k]===m[k]);({hint,feedbackField}=statBriefCheckHint(t,m,ok));}
  if(t.type==='x-digitalsets'){ok=!!b.heights&&b.heights.every((n,i)=>eq(n,heights(t)[i])&&eq(n,number(m.heights[i])))&&m.axis==='same'&&(t.mode!=='ordinal'||m.choice==='ordered');hint='两组用同一零点和刻度。人数不同的等级比较先换比例，类别按同一顺序对齐，不能任意重排等级。';}
  if(t.type==='x-mediarepair'){ok=t.mode==='axis'?b.seen.includes(0)&&b.seen.includes(90):t.mode==='context'?b.cursor===t.records.length&&t.records.every((r,i)=>b.decisions[i]===r.answer):!!b.saved&&b.saved.scope==='sample'&&b.saved.headline==='bounded'&&b.saved.precision==='limited'&&number(b.saved.n)===t.n&&number(b.saved.k)===t.k&&['scope','headline','precision','n','k'].every(k=>b.saved[k]===m[k]);hint='查看轴的起点、到底问了谁、样本怎样选。标题只说记录支持的范围；异常记录凭证据处理。';}
  if(t.type==='x-samplelab'){ok=b.runs.length===t.runs&&!b.pending;if(ok&&t.compareSizes){const a=b.runs.slice(0,5).map(r=>r.estimate),z=b.runs.slice(5).map(r=>r.estimate);ok=near(m.lowA,Math.min(...a))&&near(m.highA,Math.max(...a))&&near(m.lowB,Math.min(...z))&&near(m.highB,Math.max(...z));}hint='每次抽完，按这一份记录计算，再放回整个总体重新抽。所有实际抽到的编号会保存，结果不同不等于做错。';}
  if(t.type==='x-estimate'){const p=b.saved;ok=!!p&&number(p.population)===t.N&&number(p.n)===t.n&&p.target==='population'&&p.precision==='approx'&&p.scope===(t.validSample===false?'invalid':'random')&&(t.mode==='mean'?eq(number(p.estimate),t.mean):b.parts===t.N/t.n&&eq(number(p.rate),t.k/t.n)&&eq(number(p.estimate),t.N*t.k/t.n))&&['target','population','n','rate','estimate','precision','scope'].every(k=>p[k]===m[k]);hint='比例放大得到估计，不是精确清点。样本平均估计的是总体平均；选人方法若不合适，数字能算也不能放心推广。';}
- ok=ok&&qs(t,m);return{correct:!!ok,feedback:ok?'这次操作与记录对上了。别忘了结论能说到哪里。':hint,evidence:{kind:'B21 bounded statistical reasoning',board:cp(b),history:cp(m.history),fields:Object.fromEntries(Object.keys(fields(t)).map(k=>[k,cp(m[k])])),freeTextMeaningAssessed:false,generalMasteryAssessed:false,realSurveyAssessed:false}};
+ ok=ok&&qs(t,m);return{correct:!!ok,...(feedbackField?{feedbackField}:{}),feedback:ok?'这次操作与记录对上了。别忘了结论能说到哪里。':hint,evidence:{kind:'B21 bounded statistical reasoning',board:cp(b),history:cp(m.history),fields:Object.fromEntries(Object.keys(fields(t)).map(k=>[k,cp(m[k])])),freeTextMeaningAssessed:false,generalMasteryAssessed:false,realSurveyAssessed:false}};
 }
 export function solveSteps(t){const ss=[],f=(field,value)=>value!==''&&ss.push({field,value:String(value)}),a=(action,data={})=>ss.push({action:'b21-'+action,data});
  if(t.type==='x-statcentre'){

@@ -103,7 +103,7 @@ export function visual(t,m){const b=m.board;let s='';
  }
  if(t.type==='x-meandistance'){s=dots(t.values,null,t.unit,{center:b.anchor!==null});if(b.anchor!==null){const max=Math.max(...t.values.map(n=>Math.abs(n-b.anchor)),1);s+=svg(55+t.values.length*36,t.values.map((n,i)=>text(25,32+i*36,fmt(n))+(b.distances[i]===null?text(110,32+i*36,'还没量'):line(100,27+i*36,100+460*b.distances[i]/max,27+i*36,'style="stroke:#718db4;stroke-width:8"')+text(575,32+i*36,fmt(b.distances[i])))).join('')+text(100,45+t.values.length*36,'从共同位置出发，距离0也算一份'),'逐条距离，同一刻度');}s+=note(`现在量第${b.cursor+1}份：${t.values[b.cursor]}${t.unit}。共同位置：${fmt(b.anchor)}。`);}
  if(t.type==='x-distribution'){s=dots(b.a,b.b,t.unit,{back:t.backToBack,center:t.showMad,bounds:b.marked?[b.marked.lowA,b.marked.highA,b.marked.lowB,b.marked.highB]:null});if(t.showMad)s+=table(['记录','均分位置','离均分位置的平均距离'],[["甲",fmt(stats(b.a).mean),fmt(stats(b.a).mad)],["乙",fmt(stats(b.b).mean),fmt(stats(b.b).mad)]]);if(t.mode==='cluster')s+=raw(b.a,t.unit)+note('全图保留0.21到4.2秒的真实间距。近处挤在一起时，可展开原记录核对；没有把空隙偷偷压短。');else s+=raw(b.a,t.unit)+raw(b.b,t.unit);if(t.repeats)s+=card('同一总体重复抽样，中间位置：'+t.repeats.join('、')+'。');if(t.swap&&b.swapped)s+=note('已换成新形状：中心之差和平均距离保持不变，再看共同覆盖的区间。');}
- if(t.type==='x-statbrief'){s=(reactionSummaryGuide(t)||commuteSummaryGuide(t)||dots(t.values,null,t.unit))+card(`<b>这份记录从哪里来</b><p>${esc(t.who)} · ${esc(t.attribute)} · ${esc(t.method)} · 单位${esc(t.unit)}</p>`)+raw(t.values,t.unit);if(b.saved){const p=b.saved,unitLabel=p.unit==='none'?'（没有单位）':p.unit||'（单位待核对）';s+=card(`<b>你拼出的摘要</b><p>${p.who==='who'?esc(t.who):'对象待核对'}，共${esc(p.n)}份；${p.attribute==='attribute'?esc(t.attribute):'测量内容待核对'}。${p.method==='method'?esc(t.method):'方法待核对'}。</p><p>${p.pair==='median'?'中位数 / 四分位距（IQR）':p.pair==='mean'?'平均数 / 平均绝对离差（MAD）':'统计量待选择'}：${esc(p.center)} / ${esc(p.spread)} ${esc(unitLabel)}。${t.unusual?'另有远处记录'+esc(p.outlier)+esc(unitLabel)+'，需要核对背景。':''}</p><small>${p.scope==='records'?'这份摘要只描述这些记录。':'结论范围待核对。'}</small>`);}}
+ if(t.type==='x-statbrief'){s=(reactionSummaryGuide(t)||commuteSummaryGuide(t)||dots(t.values,null,t.unit))+card(`<b>这份记录从哪里来</b><p>${esc(t.who)} · ${esc(t.attribute)} · ${esc(t.method)} · 单位${esc(t.unit)}</p>`)+raw(t.values,t.unit);if(b.saved){const p=b.saved,unitLabel=p.unit==='none'?'（没有单位）':p.unit||'（单位待核对）';s+=card(`<b>你拼出的摘要</b><p>${p.who==='who'?esc(t.who):'对象待核对'}，共${esc(p.n)}份；${p.attribute==='attribute'?esc(t.attribute):'测量内容待核对'}。${p.method==='method'?esc(t.method):'方法待核对'}。</p><p>${p.pair==='median'?'中位数 / 四分位距（IQR）':p.pair==='mean'?'平均数 / 平均绝对离差（MAD）':'统计量待选择'}：${esc(p.center)} / ${esc(p.spread)} ${esc(unitLabel)}。${t.unusual?(p.outlier.trim()?'另有远处记录'+esc(p.outlier)+esc(unitLabel)+'，需要核对背景。':'远处记录还没填。'):''}</p><small>${p.scope==='records'?'这份摘要只描述这些记录。':'结论范围待核对。'}</small>`);}}
  if(t.type==='x-digitalsets')s=table(['原人数','甲','乙'],t.labels.map((l,i)=>[l,t.a[i],t.b[i]]))+bars(t,b.heights||Array(t.a.length*2).fill(null))+note(t.mode==='ordinal'?'甲20人，乙40人。图用百分比；等级有顺序，不代表相邻感受差一样大。':'同类别两根柱子用相同的零点和刻度。');
  if(t.type==='x-mediarepair'){
   if(t.mode==='axis')s=bars(t,t.values,b.axis)+note(b.axis===90?'这张柱图从90开始，零到90没有画出。':'现在从0开始，原数据仍是94和96。');
@@ -139,3 +139,24 @@ export function controls(t,m){const b=m.board;let s='',ready=true;
  return`<div class="b21-controls">${s}<details class="b21-fold"><summary>用自己的话留下发现（可选）</summary>${f('prose','我的解释或新问题',m.prose)}<small>原话会保存，暂不自动判断这段解释。</small></details></div>`;
 }
 export const render=(t,m)=>`<div id="extra-visual">${visual(t,m)}</div><div id="extra-controls">${controls(t,m)}</div>`;
+
+// Render only a checked error. Input changes invalidate it even without a full render.
+export function syncStatBriefHint(root,checked){
+ const previous=root.querySelector('[aria-describedby="b21-field-hint"]');
+ if(previous){
+  previous.removeAttribute('aria-invalid');
+  previous.removeAttribute('aria-describedby');
+  root.querySelector('#b21-field-hint')?.remove();
+ }
+ const field=checked.result?.feedbackField;
+ if(checked.status!=='revise'||!field)return;
+ const control=root.querySelector('[data-xfield="'+field+'"]');
+ if(!control)return;
+ const hint=document.createElement('small');
+ hint.id='b21-field-hint';
+ hint.className='b21-issue';
+ hint.textContent=checked.result.feedback;
+ control.after(hint);
+ control.setAttribute('aria-invalid','true');
+ control.setAttribute('aria-describedby',hint.id);
+}

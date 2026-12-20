@@ -1,3 +1,4 @@
+import {TASKS} from './b04.js';
 import{int,shape,same,near,outcome}from'./common.js';
 export const TYPES=new Set(['x-sort','x-questionsort','x-questionbuild','x-chartlab','x-variable','x-likelihood','x-experiment','x-spinner','x-simulation']);
 export const likelihoodEvents=[['袋中没有绿珠，抽到绿珠',0],['袋中 1 红 3 蓝，抽到红珠',1],['袋中 2 红 2 蓝，抽到红珠',2],['袋中 3 红 1 蓝，抽到红珠',3],['袋里全是红珠，抽到红珠',4]];
@@ -7,7 +8,16 @@ const seed=()=>Math.floor(Math.random()*4294967295)+1;
 export function randoms(s,n,weights){let x=s>>>0;const sum=weights.reduce((a,b)=>a+b,0),out=[];for(let i=0;i<n;i++){x^=x<<13;x^=x>>>17;x^=x<<5;x>>>=0;let u=x/4294967296*sum,j=0;while(j<weights.length-1&&u>=weights[j]){u-=weights[j];j++;}out.push(j);}return out;}
 export const tally=(draws,k)=>Array.from({length:k},(_,i)=>draws.filter(x=>x===i).length);
 export const simRun=(s,n,index)=>{const start=((s+Math.imul(index+1,2654435761))>>>0)||1;return{n,seed:start,hits:randoms(start,n,[1,1,1,1,1,1]).filter(x=>x===5).length};};
-export function initial(t){switch(t.type){
+// Only the three original vote prompts (including their copies) leave the scale open.
+// A bridge with a new prompt and the fixed-scale lessons retain their own requirements.
+const votePrompts=new Set([TASKS.datavocab[0],TASKS.displaypurpose[0],TASKS.displaypurpose[1]].map(t=>t.prompt));
+export const allowsVoteScale=t=>t?.type==='x-chartlab'&&votePrompts.has(t.prompt);
+export function initial(t){
+ const model=initialFields(t);
+ if(allowsVoteScale(t))model.chartScaleRule=1;
+ return model;
+}
+function initialFields(t){switch(t.type){
 case'x-sort':return{bin:0,dest:Array(t.items.length).fill(-1),counts:t.labels.map(()=>null),most:'',fewest:'',order:[]};
 case'x-questionsort':return{choices:statisticalQuestions.map(()=>''),reason:''};
 case'x-questionbuild':return{population:'',variable:'',expected:'',answerA:'',answerB:'',question:'',why:''};
@@ -18,11 +28,11 @@ case'x-experiment':return{seed:seed(),guess:null,prediction:null,draws:[],counts
 case'x-spinner':return{seed:seed(),color:0,sectors:Array(t.sectors).fill(-1),prediction:'',runs:[],why:''};
 case'x-simulation':return{seed:seed(),sample:'10',runs:[],trend:'',guarantee:'',why:''};
 }}
-export function valid(t,m){if(!shape({...m,seed:m.seed===undefined?undefined:1},{...initial(t),...(m.seed===undefined?{}:{seed:1})}))return false;const seedOK=()=>int(m.seed,1,4294967295);switch(t.type){
+export function valid(t,m){if(!shape({...m,seed:m.seed===undefined?undefined:1},{...initialFields(t),...(m.seed===undefined?{}:{seed:1})}))return false;const seedOK=()=>int(m.seed,1,4294967295);switch(t.type){
 case'x-sort':return int(m.bin,0,t.labels.length-1)&&m.dest.length===t.items.length&&m.dest.every(n=>int(n,-1,t.labels.length-1))&&m.counts.length===t.labels.length&&m.counts.every(v=>v===null||int(v,0,100))&&m.order.length<=t.labels.length&&new Set(m.order).size===m.order.length&&m.order.every(v=>int(v,0,t.labels.length-1));
 case'x-questionsort':return m.choices.length===6&&m.choices.every(v=>['','fixed','vary'].includes(v));
 case'x-questionbuild':return true;
-case'x-chartlab':return int(m.scale,1,10)&&m.heights.length===t.counts.length&&m.heights.every(v=>int(v,0,30))&&m.visited.length<=4&&new Set(m.visited).size===m.visited.length&&m.visited.every(v=>['bar','table','picture','tally'].includes(v));
+case'x-chartlab':return (!Object.hasOwn(m,'chartScaleRule')||m.chartScaleRule===1)&&int(m.scale,1,10)&&m.heights.length===t.counts.length&&m.heights.every(v=>int(v,0,30))&&m.visited.length<=4&&new Set(m.visited).size===m.visited.length&&m.visited.every(v=>['bar','table','picture','tally'].includes(v));
 case'x-variable':return m.choices.length===t.labels.length&&m.choices.every(v=>['','count','measure'].includes(v));
 case'x-likelihood':return int(m.event,0,4)&&m.places.length===5&&m.places.every(v=>v===null||int(v,0,4));
 case'x-experiment':return seedOK()&&m.draws.length<=t.count&&same(m.draws,randoms(m.seed,m.draws.length,t.weights))&&m.counts.length===t.labels.length&&m.counts.every(v=>int(v,0,t.count));
@@ -33,9 +43,14 @@ export function inspect(t,m){let ok=false,help='';switch(t.type){
 case'x-sort':{const c=countsOf(t);ok=m.dest.every((v,i)=>v===t.items[i][t.rule])&&same(m.counts,c)&&c[+m.most]===Math.max(...c)&&m.most!==''&&c[+m.fewest]===Math.min(...c)&&m.fewest!==''&&(!t.ordered||(m.order.length===c.length&&m.order.every((v,i)=>i===0||c[m.order[i-1]]>=c[v])));help='每个物品按同一个规则进一组。再数各组，核对总数。数量并列时，先后都可以。';break;}
 case'x-questionsort':ok=m.choices.every((v,i)=>v===statisticalQuestions[i][1])&&m.reason==='one-total';help='想的是答案有没有需要研究的变化。“班里有几人”虽提到一群人，仍只问一个固定总数。';break;
 case'x-questionbuild':ok=m.population===(t.self?'self-days':'group')&&m.variable===t.variable&&m.expected==='vary'&&m.answerA!==m.answerB&&(t.variable==='sport'?['足球','游泳','羽毛球'].includes(m.answerA)&&['足球','游泳','羽毛球'].includes(m.answerB):['10','20','30'].includes(m.answerA)&&['10','20','30'].includes(m.answerB));help='问题要说清观察谁、记录什么，并允许得到不同结果。一个人的不同日子也能产生一组变化的记录。自由写的解释只保存，不自动判懂。';break;
-case'x-chartlab':{const answer=t.topTwo?[...t.counts].sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b):t.purpose==='exact'?t.counts[1]:Math.max(...t.counts)-Math.min(...t.counts);const ready=m.scale===t.scale&&m.heights.every((v,i)=>v*m.scale===t.counts[i])&&(!t.diffPair||m.difference===t.counts[t.diffPair[0]]-t.counts[t.diffPair[1]])&&(!t.vocab||(m.title==='preference'&&m.x==='category'&&m.y==='count'&&same(m.terms,{tally:'marks',frequency:'times',picture:'symbols'})&&m.visited.length===4))&&(!t.compare||(m.visited.includes('bar')&&m.visited.includes('table')&&m.most!==''&&t.counts[+m.most]===Math.max(...t.counts)&&['bar','table'].includes(m.preferred)&&m.reason===t.purpose));ok=ready&&m.answer===answer;help='每格代表的量 × 格数才是记录里的数量。换画法也不能换数据。选择画法的理由要对应眼前要回答的问题；不按某个唯一按钮判理解。';if(!ok&&t.vocab&&!t.topTwo&&t.purpose!=='exact'){
+case'x-chartlab':{
+ const countsMatch=m.heights.length===t.counts.length&&t.counts.every((count,i)=>int(m.heights[i],0,30)&&m.heights[i]*m.scale===count);
+ const flexible=allowsVoteScale(t);
+ const chartMatches=countsMatch&&int(m.scale,1,10)&&(m.scale===t.scale||(flexible&&m.chartScaleRule===1));
+ const answer=t.topTwo?[...t.counts].sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b):t.purpose==='exact'?t.counts[1]:Math.max(...t.counts)-Math.min(...t.counts);
+ const ready=chartMatches&&(!t.diffPair||m.difference===t.counts[t.diffPair[0]]-t.counts[t.diffPair[1]])&&(!t.vocab||(m.title==='preference'&&m.x==='category'&&m.y==='count'&&same(m.terms,{tally:'marks',frequency:'times',picture:'symbols'})&&m.visited.length===4))&&(!t.compare||(m.visited.includes('bar')&&m.visited.includes('table')&&m.most!==''&&t.counts[+m.most]===Math.max(...t.counts)&&['bar','table'].includes(m.preferred)&&m.reason===t.purpose));ok=ready&&m.answer===answer;help='每格代表的量 × 格数才是记录里的数量。换画法也不能换数据。选择画法的理由要对应眼前要回答的问题；不按某个唯一按钮判理解。';if(!ok&&t.vocab&&!t.topTwo&&t.purpose!=='exact'){
  if(ready)help=m.answer===null?'请补填「最多与最少相差」：找出数量最多和最少的项目，再比较它们相差多少。':'请核对「最多与最少相差」：比较两个项目的实际数量，不是格数。';
- else if(m.scale===t.scale&&m.heights.every((v,i)=>v*m.scale===t.counts[i])){
+ else if(chartMatches){
   if(m.title!=='preference')help='请核对「标题说明什么」：这份原始记录调查的是什么？';
   else if(m.x!=='category')help='请核对「横轴放什么」：看图中横向排列的项目，它们表示什么？';
   else if(m.y!=='count')help='请核对「纵轴放什么」：观察条形高度和刻度，想想它们反映什么。';
@@ -44,7 +59,11 @@ case'x-chartlab':{const answer=t.topTwo?[...t.counts].sort((a,b)=>b-a).slice(0,2
   else if(m.terms.picture!=='symbols')help='请核对统计术语「图案记录」：切换图案，观察图案和图例怎样表示数量。';
   else if(m.visited.length!==4)help='请切换四种表示，观察同一份记录在条形图、表格、图案和计数笔画中怎样呈现。';
  }
-}break;}
+}
+ if(flexible&&countsMatch&&m.scale!==t.scale&&!Object.hasOwn(m,'chartScaleRule')){
+  help='这份图上次按固定刻度检查。请再点一次「检查」，按每项的实际票数核对。';
+ }
+ break;}
 case'x-variable':ok=same(m.choices,t.answers)&&m.half==='height';help='身高可以在两个整数中间，写成整数也没有改变它的性质；宠物只数不能有半只。';break;
 case'x-likelihood':ok=m.places.every((v,i)=>v===likelihoodEvents[i][1])&&m.shown&&m.word==='likely';help='没有这种颜色才是不可能，全是这种颜色才是一定。展示一颗蓝珠是专门举出的反例，不是伪装的随机抽取。';break;
 case'x-experiment':{const c=tally(m.draws,t.labels.length),actual=c[0],cmp=actual===m.prediction?'same':actual>m.prediction?'higher':'lower';ok=m.prediction!==null&&m.draws.length===t.count&&same(m.counts,c)&&m.comparison===cmp;help='每次结果只记一笔，记录必须和已经发生的结果对应。预测不必准确，最后按这次真实结果比较。';break;}
