@@ -1,4 +1,4 @@
-import {b06PresentationPrompt as promptFor} from '../dist/learning/phase5/b06-view.js';
+import {b06PresentationPrompt as promptFor,b21PresentationReflection as reflect} from '../dist/learning/phase5/b06-view.js';
 import {controls} from '../dist/learning/phase5/b37-view.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,8 +20,8 @@ test('smallest multiplier acknowledges larger valid multiples without advancing'
 });
 test('simplification asks for both terms without supplying them',()=>{
  const t=TASKS.ratioDivide37[1];
- assert.doesNotMatch(promptFor(t)+LESSONS.ratioDivide37.reflection,/5[:∶]7/);
- assert.match(LESSONS.ratioDivide37.reflection,/12:18/);
+ assert.doesNotMatch(promptFor(t)+reflect('ratioDivide37',LESSONS.ratioDivide37.reflection),/5[:∶]7/);
+ assert.match(reflect('ratioDivide37',LESSONS.ratioDivide37.reflection),/12:18/);
  const m=example(t);
  assert.deepEqual(m.answers,['2','5','7']);
  assert.ok(inspect(t,m).correct);

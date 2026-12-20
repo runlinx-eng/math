@@ -5,6 +5,8 @@
 // Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
+  // #533 distinguishes newly checked fraction notation from historical numeric credit.
+  ["dist/learning/state.js",["e20c834d9741761b57c60cc0ca385d604b9b9e16e7e6a383e36ef0696a21e8db","5eaa02d8dcc1f144b86945f4df7bb32cf4e39f73887f5947da87c6a1b2e66ef3"]],
   // Grade 5–6: mirror retry copy and ratio comparison guidance only.
   // The inverse-edit tests pin the unchanged grading and replay code.
   ["dist/learning/phase5/b24-model.js",["2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"]],

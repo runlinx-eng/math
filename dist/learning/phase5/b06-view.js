@@ -13,7 +13,9 @@ export const b06PresentationPrompt=t=>{
 };
 // B21 closeout: presentation-only exact matches; preserve frozen catalog and task data.
 export const b21PresentationSummary=(id,summary)=>id==='datasummary'&&summary==='摘要要交代几份、量什么、怎样量、单位，以及中心和匹配的散开程度。平均数配MAD，中位数配IQR；长尾时后一组通常更稳健。'?'摘要要交代几份、量什么、怎样量、单位，以及中心位置和与之匹配的离散程度统计量。平均数配平均绝对离差（MAD），中位数配四分位距（IQR）；长尾时后一组通常更稳健。':summary;
-export const b21PresentationReflection=(id,reflection)=>id==='datasummary'&&reflection==='只写“平均是14”，别人还缺哪些信息？'?'只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？':reflection;
+export const b21PresentationReflection=(id,reflection)=>id==='ratioDivide37'&&reflection==='把10:14写成5:7，为什么没有改变两人的关系？'
+ ?'试一试，把12:18化成最简整数比。为什么两项可以同时除以同一个非零数？'
+ :id==='datasummary'&&reflection==='只写“平均是14”，别人还缺哪些信息？'?'只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？':reflection;
 export const recountReady=(t,m)=>!m.moved&&m.taps.length===t.n&&new Set(m.taps).size===t.n&&m.taps.every(i=>Number.isInteger(i)&&i>=0&&i<t.n)&&m.total!==null;
 const beadName=i=>String.fromCharCode(65+i);
 const recountBeads=(t,m,taps)=>{
