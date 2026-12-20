@@ -135,6 +135,97 @@ async function run(){
    mark((await snap()).index===index+1,tag+' reaches actual next task');
    await shot(tag+'-next');
   }
+  // #378: independently try plausible paths that the original model solution
+  // skips. Keep observations separate from the mandatory baseline. A rejected
+  // alternative is evidence to review, not a requirement to keep rejecting it.
+  await context.close();
+  context=await newDesktopContext(browser,{reducedMotion:'reduce'});
+  page=await context.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin.base))errors.push('remote '+r.url());});
+  const probes=[];
+  async function observe(tag,submit=false){
+   current=tag;
+   if(submit)await check();
+   const {id,index}=await snap();
+   const r=await capture(page,out,'audit-'+id,{id,index},tag);
+   const state=await page.evaluate(()=>{
+    const text=selector=>document.querySelector(selector)?.innerText||'';
+    const rect=el=>{
+     const {top,bottom,left,right}=el.getBoundingClientRect();
+     return {top,bottom,left,right};
+    };
+    const controlList=Array.from(document.querySelectorAll('#work [data-xfield],#work [data-x]')).map(el=>({
+     key:el.dataset.xfield||el.dataset.x,visible:!!el.getClientRects().length,
+     box:rect(el),label:el.labels?.[0]?.innerText.split('\n')[0]||el.textContent.trim()
+    }));
+    return {prompt:text('#instruction'),cue:text('#action-cue'),work:text('#work'),
+     feedback:text('#check-feedback'),feedbackBox:rect(document.querySelector('#check-feedback')),
+     next:!!document.querySelector('#actions [data-do="next"]:not([disabled])'),
+     controls:controlList,scrollY,width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth};
+   });
+   probes.push({id,index,tag,submit,checks:r.attempts.length,storage:r.storage,...state});
+   fs.writeFileSync(path.join(out,'control-paths.json'),JSON.stringify({sha,probes},null,2));
+   await shot('audit-'+tag);
+   if(submit){
+    same(r.attempts.at(-1)?.value,r.model,tag+' Check retained displayed work');
+    same(state.next,inspect(sessionTaskFor(id,index),r.model).correct,tag+' Next tracks the actual Check result');
+   }
+   return state;
+  }
+  const fill=async values=>{for(const [key,value] of Object.entries(values))await field(key,value);};
+  const draw=async scale=>{
+   await field('scale',scale);
+   for(const [i,n] of [15,10,5].entries())await field('heights.'+i,n/scale);
+  };
+  await open('datavocab');
+  await observe('chart-entry');
+  await draw(1);
+  for(const value of ['table','picture','tally','bar'])await action('chart-view',{value});
+  await fill({title:'preference',x:'category',y:'count',answer:10,
+   'terms.tally':'marks','terms.frequency':'times','terms.picture':'symbols'});
+  await observe('chart-one-vote',true);
+  await draw(5);
+  mark((await observe('chart-five-votes',true)).next,'explicit five-vote scale completes');
+  await open('datasummary');
+  const report=()=>action('b21-report');
+  await fill({who:'who',n:'25',attribute:'attribute',method:'method',unit:'秒',pair:'median',
+   center:'0.32',spread:'0.12',scope:'records',reason:'middle'});
+  await report();
+  await observe('reaction-outlier-blank',true);
+  await field('outlier','4.2');
+  await observe('reaction-edited',true);
+  await field('reason','all');
+  await report();
+  await observe('reaction-mismatched-reason',true);
+  await field('reason','middle');
+  await report();
+  mark((await observe('reaction-median',true)).next,'median and IQR accepted');
+  await fill({pair:'mean',center:'0.478',spread:'0.29792',reason:'all'});
+  await report();
+  mark((await observe('reaction-mean',true)).next,'mean and MAD accepted');
+  await next();await wait('datasummary',1);
+  await fill({who:'who',n:'11',attribute:'attribute',method:'method',unit:'分钟',pair:'median',
+   center:'10',spread:'11',scope:'records'});
+  await report();
+  await observe('commute-reason-blank',true);
+  await field('answers.0','always');
+  await observe('commute-reason-wrong',true);
+  await field('answers.0','tail');
+  mark((await observe('commute-reason-only',true)).next,'correcting the follow-up alone suffices');
+  await next();await wait('datasummary',2);
+  // Compare the two sibling tasks using the same chart data and scale check.
+  await open('displaypurpose');
+  for(const [index,reason] of ['exact','compare'].entries()){
+   await wait('displaypurpose',index);
+   await draw(1);
+   for(const value of ['table','bar'])await action('chart-view',{value});
+   await fill({most:'0',preferred:index?'bar':'table',reason,answer:10});
+   await observe('purpose-'+index+'-one',true);
+   await draw(5);
+   mark((await observe('purpose-'+index+'-five',true)).next,'sibling chart verifies at original scale');
+   if(!index)await next();
+  }
   same(errors,[],'no page errors or external HTTP requests');
   console.log('STAGE3_EXTENSION_RISK_CHROMIUM_OK '+JSON.stringify({testedCheckoutSha:sha,positions:3,checks:checks.length,observations:observations.length}));
  }catch(e){
