@@ -173,7 +173,9 @@ test('B21 closeout treats the quoted average as an unverified claim and preserve
  assert.equal(b21PresentationReflection('datasummary',REFLECTIONS.datasummary),"只写“平均是14”（说法待核对），要让摘要准确、清楚，还需要核对或补充哪些信息？");
  for(const [id,lesson] of Object.entries(LESSONS))if(id!=='datasummary'){
   assert.equal(b21PresentationSummary(id,lesson.summary),lesson.summary);
-  assert.equal(b21PresentationReflection(id,REFLECTIONS[id]),REFLECTIONS[id]);
+  assert.equal(b21PresentationReflection(id,REFLECTIONS[id]),id==='ratioDivide37'
+   ?'试一试，把12:18化成最简整数比。为什么两项可以同时除以同一个非零数？'
+   :REFLECTIONS[id]);
  }
  assert.equal(b21PresentationSummary('datasummary','另一个说明'),'另一个说明');
  assert.equal(b21PresentationReflection('datasummary',undefined),undefined);

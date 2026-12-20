@@ -5,10 +5,12 @@
 // Base: fb9e213b024d0f3bdda4554980d4d960c5efed3d; reviewed PR #407 HEAD: 8dc9281c6d0fc95d0dd59c9cb4e036aa5e0fef0f.
 // Keep old+new hashes literal; never calculate the expected value from the current file.
 const changes=new Map([
+  // #533 distinguishes newly checked fraction notation from historical numeric credit.
+  ["dist/learning/state.js",["e20c834d9741761b57c60cc0ca385d604b9b9e16e7e6a383e36ef0696a21e8db","5eaa02d8dcc1f144b86945f4df7bb32cf4e39f73887f5947da87c6a1b2e66ef3"]],
   // Grade 5–6: mirror retry copy and ratio comparison guidance only.
   // The inverse-edit tests pin the unchanged grading and replay code.
   ["dist/learning/phase5/b24-model.js",["2d7ac1bba93bc201990e4c94452592cdb78d0c4e490f4f6e647744c0d9e93b04","10585ceeb553941bbcc3d321127b31e739cca06c36ba50be55b92312f6269514"]],
-  ["dist/learning/phase5/b37-model.js",["b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","e711df8e70e1fd9c3aa1d51a6d6148f8d7c969d6ccda2202c0b29b81412db5e7"]],
+  ["dist/learning/phase5/b37-model.js",["b29141ed6ce37ed6e0324d4d65f7cd0fcdcbf25f17a9e461b9206867922d8faf","6a064eef7e9e51e5cbdc4a3792ef1e5aa8d164fba6bab19b439b62756208c188"]],
   // PR #524: exactly two B17 prompt strings and x-fracrename feedback text/selection.
   // The original pass predicate, action replay, task options and stored records are unchanged.
   // Historical hashes remain literal and the inverse-edit regression verifies their exact bytes.
@@ -64,7 +66,7 @@ const changes=new Map([
     "dist/learning/phase5/b37-view.js",
     [
       "74a05e555a7bb36c15513a66399383ceb8af723e90817e142d8e7c07ad19b598",
-      "096b9681c8852df8f40d279a38bd0c39b1637e77dd8a34a3bb1a2147ed1d6d23"
+      "efabdbe2b7273a9e2f50bcee6a1245dbeeb3f12cecb073770676cb8cbf8039bf"
     ]
   ],
   ["dist/learning/phase5/b33-view.js",["9d6d88df23878b4c46059c37b01a9fc34c2d501f66c6dac9e985cdb265a50e26","b06eacfc08f1256da5da35c426ef7fa31291140576cc000c450c0b5869ab27b5"]],
@@ -81,7 +83,7 @@ const changes=new Map([
   ["dist/learning/workspace-flow.js",["3cc0df920ad27d7dc803ac0c85a361b88a925288eaa483acea1eaddf5614ea05","d70c842f6a7860e03b80f6560adb7be2319e464e4aa562cc1dfa070770df62db"]],
   // Grade 5–6 P2 and the independent backup only advance the release identifier in learn.js. P1 adds optional entry, continuation and review links. The test reverses the exact edits.
   // Previously accepted exact source pins remain frozen in reviewed fixtures.
-  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","685f36ebcc62618fd7917a10f03e2db5f4c4d4ac4c1afef7ab3e38ca68474ab6"]]
+  ["dist/learning/learn.js",["e5f29c4cd8ca876e8b99dae7cac0aae1a4e76a6d6f7cec5c10f3aa1018c2c244","65fe7daa69feee650841d08b12b8d90e80b2e0fd4c1bcd29011d9e748f3e89a9"]]
 ]);
 export function currentReviewedViewHash(path,historical){
  const change=changes.get(path);
