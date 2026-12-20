@@ -1750,3 +1750,14 @@ dialog.g56::backdrop{background:#061426a8}
 @media(max-width:375px){
   .g56 .g56-field:has(select){grid-template-columns:minmax(0,1fr);gap:4px}
 }
+
+dialog.g56-backup{width:min(530px,calc(100vw - 24px));font-size:15px;overflow-wrap:anywhere}
+.g56-backup .g56-backup-panel{padding:16px;margin:12px 0;border-radius:14px;background:#eef6f1}
+.g56-backup-panel p{margin:6px 0 13px}
+.g56-backup-panel button{background:#fff}
+.g56-backup [data-backup="preview"]{margin-top:14px;padding-top:6px;border-top:1px solid #bed6cc}
+.g56-backup [data-backup="confirm"],.g56-backup [data-backup="export"]{background:#086b5c;color:#fff;border-color:#086b5c}
+.g56-restore-actions{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.g56-backup-status{margin:12px 0 0;color:#075b4b;font-size:15px}
+.g56-backup-status[data-error="true"]{color:#9c3515}
+.g56-log [data-practice="backup"]{margin-top:6px}

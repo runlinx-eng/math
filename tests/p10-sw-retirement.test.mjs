@@ -53,6 +53,43 @@ function worker({clients=[client('new-page')],missing=false,enumerate,registrati
   ports:[{postMessage:value=>result=value}],waitUntil:p=>pending=p});await pending;return result;};
  return {activate,cleanup,deleted,calls,store};
 }
+function installWith(active,fill=async()=>{}){
+ const handlers={},requests=[];
+ const self={registration:{active},addEventListener:(name,fn)=>handlers[name]=fn,
+  skipWaiting:async()=>{requests.push(active?.state||'first install');}};
+ vm.runInNewContext(source,{self,caches:{open:async name=>{
+  assert.equal(name,release);
+  return {addAll:async files=>{
+   assert.ok(files.includes('./grade56-backup.js')&&files.includes('./grade56-backup-dialog.js'));
+   await fill();
+  }};
+ }}});
+ let done;
+ handlers.install({waitUntil:p=>done=p});
+ return {requests,done};
+}
+test('a versioned worker waits for an overlapping plain worker activation before requesting takeover',async()=>{
+ const prior={...lifecycleEvents(),state:'activating'};
+ const install=installWith(prior);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(prior.listenerCount('statechange'),1);
+ assert.deepEqual(install.requests,[]);
+ prior.state='activated';
+ await prior.emit('statechange');
+ await install.done;
+ assert.deepEqual(install.requests,['activated']);
+ assert.equal(prior.listenerCount('statechange'),0);
+});
+test('first install and an already active release need no extra signal, a failed cache never takes over',async()=>{
+ for(const prior of [null,{state:'activated'}]){
+  const install=installWith(prior);
+  await install.done;
+  assert.deepEqual(install.requests,[prior?.state||'first install']);
+ }
+ const failed=installWith({state:'activated'},async()=>{throw Error('incomplete release');});
+ await assert.rejects(failed.done,/incomplete release/);
+ assert.deepEqual(failed.requests,[]);
+});
 test('activation claims clients without deleting any historical offline resources',async()=>{
  const w=worker();await w.activate();assert.equal(w.calls.claim,1);assert.deepEqual(w.deleted,[]);assert.ok(w.store.has(old));
 });

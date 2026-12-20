@@ -102,6 +102,8 @@ async function run(){
       }
       if(id==='fraction'){
         await dlg.locator('summary').click();
+        assert.ok(await action('backup').isVisible());
+        assert.match(await action('download').innerText(),/文字/);
         const download=page.waitForEvent('download');
         await action('download').click();
         const report=await readFile(await (await download).path(),'utf8');

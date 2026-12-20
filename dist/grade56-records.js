@@ -4,7 +4,7 @@ import {topicFor} from './grade56-topics.js';
 import {problem,checkProblem} from './grade56-problems.js';
 
 export const practiceKey='math-grade56-practice-v1';
-function valid(e){
+export function validPracticeEvent(e){
   if(!e||!topicFor(e.id)||![0,1].includes(e.index)||!['查找','节点','练习内切换'].includes(e.via)||
     !['open','hint','tool','check'].includes(e.kind)||typeof e.at!=='string'||!Number.isFinite(Date.parse(e.at)))return false;
   if(e.kind!=='check')return !('answers' in e)&&(e.kind!=='tool'||!!problem(e.id,e.index).tool);
@@ -17,13 +17,13 @@ function valid(e){
 export function practiceHistory(storage){
   const raw=readStored(practiceKey,storage);
   const rows=raw===null?[]:JSON.parse(raw);
-  if(!Array.isArray(rows)||!rows.every(valid))throw Error('练习记录无法读取，已保留原数据。');
+  if(!Array.isArray(rows)||!rows.every(validPracticeEvent))throw Error('练习记录无法读取，已保留原数据。');
   return rows;
 }
 
 export function recordPractice(event,storage){
   const row={...event,at:new Date().toISOString()};
-  if(!valid(row))throw Error('没有保存无效输入。');
+  if(!validPracticeEvent(row))throw Error('没有保存无效输入。');
   const rows=practiceHistory(storage);
   rows.push(row);
   writeStored(practiceKey,JSON.stringify(rows),storage);

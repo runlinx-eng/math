@@ -1,5 +1,5 @@
 import {registerClientRelease,releaseWorkerURL,isReleaseWorker,isCurrentReleaseReady} from './sw-client.js';
-const RELEASE='math-explorer-grade56-p2-20261219';
+const RELEASE='math-explorer-grade56-backup-20261220';
 registerClientRelease(RELEASE);
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from './storage.js';
 import {assertNoImportConflicts} from './import-conflicts.js';
@@ -1341,6 +1341,12 @@ document.addEventListener('click',event=>{
     download(backup(learning),`数学探索-${new Date().toISOString().slice(0,10)}.json`);
   }
   else if(action==='import')$('#import-file').click();
+  else if(action==='practice-backup'){
+    closePopovers();
+    import('./grade56-backup-dialog.js')
+      .then(({openPracticeBackup})=>openPracticeBackup({returnTo:$('[data-action="menu"]')}))
+      .catch(()=>toast('补充练习备份暂时无法打开，请刷新后再试。'));
+  }
   else if(action==='continue'){hideLearningHub();continueLearning();}
   else if(action==='choose-section'){activeRouteId=null;scene.setLearningSection(id||null);renderFocus();scheduleSave();}
   else if(action==='route-page'){scene.learningRoutePage=Math.max(0,Number(el.dataset.page)||0);renderFocus();scheduleSave();}
@@ -1537,7 +1543,12 @@ async function boot(){try {
   const resetViewRequested=starCup&&canonical.searchParams.get('resetView')==='1';
   const cylinder=chosenNetworkVersion!==RELATIONSHIP_VERSION;
   if(cylinder){
-    const [{buildCylinderSpace},grade]=await Promise.all([import('./spatial-cylinder-view.js'),ensureGradePanoramaData()]);
+    const [{buildCylinderSpace},grade]=await Promise.all([import('./spatial-cylinder-view.js').catch(error=>{
+      // Chromium remembers failed module fetches for the life of this document.
+      // Retry the same local asset once with a fresh module URL, without reloading the lesson.
+      if(error?.name!=='TypeError'||!/^Failed to fetch dynamically imported module:/.test(error.message))throw error;
+      return import('./spatial-cylinder-view.js?retry=1');
+    }),ensureGradePanoramaData()]);
     activeMapViewKey=starCup?STAR_CUP_VIEW_KEY:CYLINDER_VIEW_KEY;
     space=buildCylinderSpace(atlas,grade,chosenNetworkVersion);
     // Accepted phase-one navigation is the ordinary V55 default. Old preview URLs remain valid.
@@ -1552,6 +1563,8 @@ async function boot(){try {
     const tools=document.createElement('details');tools.className='cylinder-extra-tools';tools.open=false;tools.innerHTML='<summary>更多视图选项</summary>';tools.addEventListener('toggle',()=>{if(scene?.cylinderMap)scene.dirty=true;});tools.addEventListener('keydown',event=>{if(event.key==='Escape'&&tools.open){event.stopPropagation();tools.open=false;tools.querySelector('summary').focus({preventScroll:true});}});const switches=document.createElement('div');switches.className='cylinder-observation-switches';switches.setAttribute('aria-label','独立观察开关');switches.innerHTML=Object.entries(CYLINDER_OPTION_LABELS).map(([key,label])=>button('cylinder-option',esc(label),`data-option="${key}" aria-pressed="false"`,'cylinder-option')).join('');tools.append($('#network-view-description'),switches,$('#network-edge-controls'),$('#overview-structure-controls'));const origin=document.createElement('button');origin.type='button';origin.dataset.action='cylinder-origin';origin.textContent='回到起点';origin.title='查看五大领域的真实入口';$('.tool-rail [data-action="front"]').before(origin);const entry=document.createElement('section');entry.id='cylinder-entry-nav';entry.hidden=true;entry.setAttribute('aria-label','五大领域入口导航');const inspector=document.createElement('aside');inspector.id='cylinder-hover-inspector';inspector.hidden=true;inspector.setAttribute('aria-hidden','true');document.body.append(entry,inspector);entry.addEventListener('pointerover',event=>{if(event.pointerType!=='touch')previewCylinderEntry(event.target);});entry.addEventListener('pointerout',event=>{if(event.pointerType!=='touch')previewCylinderEntry(event.relatedTarget);});entry.addEventListener('pointercancel',()=>previewCylinderEntry(null));entry.addEventListener('focusin',event=>previewCylinderEntry(event.target));entry.addEventListener('focusout',event=>previewCylinderEntry(event.relatedTarget));entry.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeCylinderEntries();updateOverlays();focusCylinderOriginControl();}});const directory=document.createElement('button');directory.id='cylinder-theme-directory';directory.type='button';directory.className='plain-button';directory.dataset.action='choose';directory.textContent='查看所选主题的知识群';directory.hidden=true;tools.append(directory);const note=document.createElement('p');note.className='cylinder-reference-note';note.textContent='学段参考环取该学段领域节点的中位高度，并非固定分界。真实前置始终优先。';tools.append(note);$('#network-guide').append(tools);const coreKey=document.createElement('div');coreKey.id='cylinder-core-key';coreKey.innerHTML='<i aria-hidden="true"></i><span>数学思维轴核</span><small>'+space.cylinderThinkingCount+'</small>';$('#network-legend').after(coreKey);}else space=buildRelationshipSpace(atlas);
   if(starCup){
     $('[data-action="map-version"]').remove();
+    $('#menu-popover [data-action="import"]').insertAdjacentHTML('afterend',
+      '<button type="button" data-action="practice-backup" aria-haspopup="dialog">补充练习备份</button>');
     // Keep the native camera commands available on demand without a row of presets on the map.
     const presets=document.createElement('div');presets.className='cylinder-camera-presets';
     presets.setAttribute('role','group');presets.setAttribute('aria-label','标准视角');

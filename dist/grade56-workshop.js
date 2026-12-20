@@ -37,8 +37,9 @@ function content(t){
     </form>
     <div class="g56-save" role="status"></div>
     <details class="g56-log"><summary>查看本机练习记录</summary><div data-summary></div>
-      <p>只在本机记录题目入口、检查、提示和演示，原课进度不变。原课备份不含这些记录，可单独下载。</p>
-      ${button('download','下载这组记录')}</details>`;
+      <p>原课备份不含补充练习。想回看这组内容可下载文字记录，换设备时请选择全部备份。</p>
+      ${button('download','下载这组记录（文字）')}
+      ${button('backup','全部备份与恢复','aria-haspopup="dialog"')}</details>`;
 }
 
 export function openWorkshop(initialId,entry='节点'){
@@ -158,6 +159,11 @@ export function openWorkshop(initialId,entry='节点'){
         if(state.step===0)save('tool');
         state.step=(state.step+1)%(task.id==='cone'?4:2);
         draw();break;
+      case 'backup':
+        import('./grade56-backup-dialog.js').then(({openPracticeBackup})=>{
+          if(dlg.open)openPracticeBackup({onRestore:logSummary,returnTo:b});
+        }).catch(()=>show(el('.g56-save'),'备份窗口暂时无法打开，请刷新后再试。'));
+        break;
       case 'download':{
         try{
           const report=practiceReport(practiceHistory(),task.id);
