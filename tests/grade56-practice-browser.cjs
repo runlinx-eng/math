@@ -16,34 +16,54 @@ async function checkRatioControls(browser){
  try{
   await p.route('**/grade56-controls.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
   await p.goto('http://127.0.0.1:43827/grade56-controls.html');
-  await p.evaluate(async()=>{let {TASKS}=await import('./learning/phase5/b37.js'),M=await import('./learning/phase5/b37-model.js'),V=await import('./learning/phase5/b37-view.js');
-  let t,m;
-  function render(){document.body.innerHTML=t.prompt+V.render(t,m)}window.openTask=(id,i)=>{t=TASKS[id][i];
-  m=M.initial(t);
-  render()};
-  window.check=()=>M.inspect(t,m);
-  document.oninput=e=>{let k=e.target.dataset.xfield;
-  if(k.startsWith('answers.'))m.answers[k.split('.')[1]]=e.target.value;
-  else m[k]=e.target.value;
-  M.field(t,m,k)};
-  document.onclick=e=>{if(e.target.dataset.x){M.act(t,m,e.target.dataset.x,e.target.dataset);
-  render()}};
-  openTask('ratioNotation37',1)});
-  
-for(let x of ['4','6','2']){await p.fill('[data-xfield=value]',x);
-  await p.click('[data-x=r37-step]');
-  assert.match(await p.innerText('body'),x==='2'?/前项是多少/:/更小的正整数/)}
-await p.evaluate(()=>openTask('ratioShare37',2));
-  for(let i=0;
-  i<5;
-  i++){if(i===2)await p.click('[data-x=r37-person][data-index="1"]');
-  await p.click('[data-x=r37-slot][data-index="'+i+'"]')}
-await p.fill('[data-xfield="answers.1"]','30');
-  for(let x of ['0.4','2/5','4/10']){await p.fill('[data-xfield="answers.0"]',x);
-  let r=await p.evaluate(()=>check());
-  assert.equal(r.correct,x!=='0.4');
-  if(x==='0.4')assert.match(r.feedback,/数值对了.*分数/)}
-
+  await p.evaluate(async()=>{
+    const {TASKS}=await import('./learning/phase5/b37.js');
+    const M=await import('./learning/phase5/b37-model.js');
+    const V=await import('./learning/phase5/b37-view.js');
+    const {b06PresentationPrompt}=await import('./learning/phase5/b06-view.js');
+    let t,m;
+    function render(){
+      document.body.innerHTML='<p></p>'+V.render(t,m);
+      document.querySelector('p').textContent=b06PresentationPrompt(t);
+    }
+    window.openTask=(id,i)=>{
+      t=TASKS[id][i];
+      m=M.initial(t);
+      render();
+    };
+    window.check=()=>M.inspect(t,m);
+    document.oninput=e=>{
+      const k=e.target.dataset.xfield;
+      if(k.startsWith('answers.'))m.answers[k.split('.')[1]]=e.target.value;
+      else m[k]=e.target.value;
+      M.field(t,m,k);
+    };
+    document.onclick=e=>{
+      if(!e.target.dataset.x)return;
+      M.act(t,m,e.target.dataset.x,e.target.dataset);
+      render();
+    };
+    openTask('ratioNotation37',1);
+  });
+  for(const x of ['4','6','2']){
+    await p.fill('[data-xfield=value]',x);
+    await p.click('[data-x=r37-step]');
+    assert.match(await p.innerText('body'),x==='2'?/前项是多少/:/更小的正整数/);
+  }
+  await p.evaluate(()=>openTask('ratioDivide37',1));
+  assert.doesNotMatch(await p.innerText('body'),/5[:∶]7/);
+  await p.evaluate(()=>openTask('ratioShare37',2));
+  for(let i=0;i<5;i++){
+    if(i===2)await p.click('[data-x=r37-person][data-index="1"]');
+    await p.click('[data-x=r37-slot][data-index="'+i+'"]');
+  }
+  await p.fill('[data-xfield="answers.1"]','30');
+  for(const x of ['0.4','2/5','4/10']){
+    await p.fill('[data-xfield="answers.0"]',x);
+    const r=await p.evaluate(()=>check());
+    assert.equal(r.correct,x!=='0.4');
+    if(x==='0.4')assert.match(r.feedback,/数值对了.*分数/);
+  }
   console.log('GRADE56_RATIO_CONTROLS_OK');
  }finally{await p.close();}
 }
