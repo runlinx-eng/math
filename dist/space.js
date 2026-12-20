@@ -1543,7 +1543,12 @@ async function boot(){try {
   const resetViewRequested=starCup&&canonical.searchParams.get('resetView')==='1';
   const cylinder=chosenNetworkVersion!==RELATIONSHIP_VERSION;
   if(cylinder){
-    const [{buildCylinderSpace},grade]=await Promise.all([import('./spatial-cylinder-view.js'),ensureGradePanoramaData()]);
+    const [{buildCylinderSpace},grade]=await Promise.all([import('./spatial-cylinder-view.js').catch(error=>{
+      // Chromium remembers failed module fetches for the life of this document.
+      // Retry the same local asset once with a fresh module URL, without reloading the lesson.
+      if(error?.name!=='TypeError'||!/^Failed to fetch dynamically imported module:/.test(error.message))throw error;
+      return import('./spatial-cylinder-view.js?retry=1');
+    }),ensureGradePanoramaData()]);
     activeMapViewKey=starCup?STAR_CUP_VIEW_KEY:CYLINDER_VIEW_KEY;
     space=buildCylinderSpace(atlas,grade,chosenNetworkVersion);
     // Accepted phase-one navigation is the ordinary V55 default. Old preview URLs remain valid.
