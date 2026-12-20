@@ -3,13 +3,17 @@
 import {workflowFor,configuredApplications} from './p3-workflow.js';
 import {currentSubmission} from './state.js';
 import {learningStage} from './workspace-flow.js';
+import {sessionTaskFor} from './bridges.js';
+import {storyReview} from './fraction-story-review.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(act,label,attrs='')=>'<button type="button" data-do="'+act+'" '+attrs+'>'+esc(label)+'</button>';
 export function renderP3Flow(host,{atlas,id,record,embedded=false,primarySessionId=null}){
   if(!host||!record)return;
   const flow=workflowFor(atlas,id,record),stage=learningStage(record,currentSubmission(record));
-  const latest=flow.latestCheck==='none'?'尚未提交检查':flow.latestCheck==='correct'?'最近一次操作通过检查':'最近一次操作需要修改';
+  const submission=record.cases?.[record.index]?.attempts?.at(-1);
+  const review=submission&&storyReview(sessionTaskFor(id,record.index),submission.value);
+  const latest=review?review.label:flow.latestCheck==='none'?'尚未提交检查':flow.latestCheck==='correct'?'最近一次操作通过检查':'最近一次操作需要修改';
   const proof=flow.attempts===0?'尚无当前任务的提交记录':flow.independent?'有首次独立正确的操作证据':flow.usedSupport?'本任务使用过提示或支持，不属于首次独立正确':flow.retried?'有重试记录，不属于首次独立正确':'有操作记录，尚无首次独立正确证据';
   const writing=flow.noteCount?'解释已保存，待确认':flow.hasDraft?'文字草稿已保存，尚未提交':'尚未提交文字解释';
   const routes=[

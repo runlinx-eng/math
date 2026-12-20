@@ -67,10 +67,105 @@ async function checkRatioControls(browser){
   console.log('GRADE56_RATIO_CONTROLS_OK');
  }finally{await p.close();}
 }
+// Start from valid constructed work in a throwaway profile. Use the real lesson,
+// Check button, drafts, reload and trail for the story-specific interactions.
+async function checkFractionStories(browser){
+ const context=await newDesktopContext(browser,{reducedMotion:'reduce',serviceWorkers:'block'});
+ const page=await context.newPage();
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ const base='http://127.0.0.1:43827/';
+ const cases=[['countsmallgroups',1],['sharesmallpart',1],['fractiondividewords',2],['fractionquotient',1],['fractionrecipe',2]];
+ try{
+  await page.route('**/story-setup.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+  await page.goto(base+'story-setup.html');
+  await page.evaluate(async cases=>{
+   const {fresh,KEY}=await import('./exploration-core.js');
+   const {freshLesson,submitLesson}=await import('./learning/state.js');
+   const {sessionTasks}=await import('./learning/bridges.js');
+   const {exampleModel}=await import('./learning/tasks.js');
+   const state=fresh();
+   for(const [id,index] of cases){
+    const record=state.lessons[id]=freshLesson(id);
+    sessionTasks(id).forEach((t,i)=>{
+     record.index=i;
+     record.models[i]=exampleModel(t);
+     if(i===index)record.models[i].story='';
+     else submitLesson(record);
+    });
+    record.index=index;
+   }
+   localStorage.setItem(KEY,JSON.stringify(state));
+  },cases);
+  const story=page.locator('#b18-story-input'),feedback=page.locator('#check-feedback');
+  const submit=()=>page.locator('#actions [data-do="check"]').click();
+  const next=page.locator('#actions [data-do="next"]');
+  for(const [id,index] of cases){
+   await page.goto(base+'learn.html#'+id);
+   await page.waitForFunction(id=>window.mathLesson?.snapshot()?.id===id,id);
+   assert.equal(await story.inputValue(),'');
+   await story.fill('   ');
+   await submit();
+   assert.match(await feedback.innerText(),/计算已通过。故事还没写/);
+   assert.equal(await next.count(),0);
+   await story.fill('我不知道');
+   await submit();
+   assert.match(await feedback.innerText(),/计算已通过。故事已保存，待讲解/);
+   assert.ok(await next.isVisible());
+   assert.match(await page.locator('#p3-learning-flow').textContent(),/故事已保存，待讲解/);
+   const label=page.locator('#record-body [data-story-attempt="2"]');
+   assert.match(await label.textContent(),/故事已保存，待讲解.*我不知道/);
+   if(id==='sharesmallpart'){
+    const answer=page.locator('[data-xfield="answer"]');
+    await answer.fill('99');
+    assert.doesNotMatch(await feedback.innerText(),/计算已通过/);
+    await story.fill('把一块饼的1/6平均分给3人，每人能分到多少？');
+    await submit();
+    assert.match(await feedback.innerText(),/还需修改。故事已保存，待讲解/);
+    assert.equal(await next.count(),0);
+    await answer.fill('1/18');
+    await submit();
+    assert.match(await feedback.innerText(),/计算已通过。故事已保存，待讲解/);
+   }
+   if(id==='countsmallgroups'){
+    await story.fill('<b>草稿</b>');
+    assert.doesNotMatch(await page.locator('#record-body').textContent(),/草稿/);
+    await submit();
+    await page.reload();
+    await story.waitFor();
+    assert.equal(await story.inputValue(),'<b>草稿</b>');
+    assert.match(await feedback.innerText(),/故事已保存，待讲解/);
+    assert.equal(await page.locator('[data-story-attempt] b').count(),0);
+   }
+   if(index===2){
+    await next.click();
+    await page.locator('[data-story-reminder]').waitFor();
+    assert.match(await page.locator('[data-story-reminder]').innerText(),/第 3 题的故事已保存，待讲解/);
+   }
+   // Leave the lesson document, so the next hash starts a fresh lesson.
+   await page.goto('about:blank');
+  }
+  await page.goto(base+'v2.html#trail');
+  for(const [id] of cases){
+   const article=page.locator('[data-lesson-record="'+id+'"]');
+   await article.waitFor({state:'attached'});
+   assert.match(await article.locator('.trail-evidence-preview').textContent(),/计算已通过。故事已保存，待讲解/);
+   assert.match(await article.locator('[data-story-attempt="2"]').textContent(),/我不知道/);
+   if(id==='countsmallgroups'){
+    assert.match(await article.textContent(),/<b>草稿<\/b>/);
+    assert.equal(await article.locator('[data-story-attempt] b').count(),0);
+   }
+  }
+  assert.deepEqual(errors,[]);
+  console.log('GRADE56_FRACTION_STORIES_OK',cases.length);
+ }finally{await context.close();}
+}
+
 async function run(){
   const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     await checkRatioControls(browser);
+    await checkFractionStories(browser);
     const context=await newDesktopContext(browser,{reducedMotion:'reduce',acceptDownloads:true});
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
