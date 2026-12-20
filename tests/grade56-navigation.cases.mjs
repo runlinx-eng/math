@@ -7,6 +7,7 @@ import {makeKnowledgeNames} from '../dist/spatial-names.js';
 import {gradeMapSelection} from '../dist/grade-node-filter.js';
 import {buildRelativeNavigation,relativeLabelPresentation} from '../dist/spatial-focus-filter.js';
 import {lessonLinks,nextPractice,practiceProgress,reviewTarget,reviewLesson,searchKnowledge,startingIndex} from '../dist/grade56-navigation.js';
+import {topics} from '../dist/grade56-topics.js';
 import {LESSONS,topicIds} from '../dist/learning/catalog.js';
 import {sessionTasks} from '../dist/learning/bridges.js';
 import {freshLesson,modelForLesson,submitLesson,lessonSummary} from '../dist/learning/state.js';
@@ -126,6 +127,7 @@ test('Only explicit fresh shortcuts jump to a real task. No skipped pass or dead
 });
 
 const find=(q,objects=space.objects)=>searchKnowledge(objects,q,display);
+const findNative=q=>searchKnowledge(space.objects,q,display,{supplements:false});
 test('Textbook words find real tasks, keep pack scope, and distinguish unsupported curriculum',()=>{
   for(const [query,key,hint] of [
     ['最大公因数','primeforest','第 2 题'],['最小公倍数','primeforest','第 2 题'],
@@ -143,11 +145,36 @@ test('Textbook words find real tasks, keep pack scope, and distinguish unsupport
   assert.equal(find(prime.id.toUpperCase())[0].object,prime);
   assert.ok(find(prime.name).some(h=>h.object===prime));
   assert.deepEqual(find('倒数',[prime]),[]);
-  for(const q of ['圆锥体积','圆柱表面积'])assert.deepEqual(find(q),[]);
+  for(const q of ['圆锥体积','圆柱表面积'])assert.deepEqual(findNative(q),[]);
 });
 
-test('Repeat the 55 audit probes. Five unsupported terms stay visible as gaps',()=>{
+test('Repeat the 55 audit probes. Five original gaps now lead to exercises in V55 only',()=>{
   const keys=['圆柱','圆锥','公顷','梯形','最大公因数','最小公倍数','比例尺','倒数','圆的周长','平方千米','圆的面积','圆周率','正方体','小数乘法','小数除法','比值','体积单位','百分率','正比例','扇形统计图','用字母表示数','分数除法','按比分配','通分','约分','公因数','公倍数','反比例','分数乘法','三角形','圆心','半径','直径','因数','因数和倍数','质数','奇数与偶数','商不变','等式的性质','有序数对','数对','可能性','扇形','比的基本性质','小数乘小数','小数除以小数','平均数','分数的基本性质','折线统计图','分数加法','面积单位','合数','质因数','质因数分解','倒数的认识'];
   assert.equal(keys.length,55);
-  assert.deepEqual(keys.filter(q=>!find(q).length),['公顷','平方千米','商不变','小数乘小数','小数除以小数']);
+  assert.deepEqual(keys.filter(q=>!find(q).length),[]);
+  assert.deepEqual(keys.filter(q=>!findNative(q).length),['公顷','平方千米','商不变','小数乘小数','小数除以小数']);
+});
+
+test('Each supplemental search resolves to its real node. Limit results to objects in scope',()=>{
+  for(const item of topics){
+    const node=topic(item.lesson);
+    assert.ok(ids.has(node)||item.lesson==='trianglepossible');
+    for(const word of item.terms){
+      const hit=find(word)[0];
+      assert.equal(hit?.object.id,node,word);
+      assert.equal(hit?.practice,item.id,word);
+      assert.ok(!find(word,[space.nodes.get(topic('circleArea'))]).some(h=>h.practice));
+    }
+  }
+  assert.equal(find('圆锥')[0].practice,undefined);
+  assert.equal(find('圆锥的体积')[0].practice,'cone');
+  assert.equal(find('圆柱的表面积')[0].practice,'surface');
+  assert.ok(!ids.has(topic('trianglepossible')));
+  const signed=topic('signedpoints'),mirror=topic('axisrules'),source=nav().selection(mirror);
+  assert.equal(source.steps.get(signed),-1);
+  const before=source.ancestors.filter(k=>source.steps.get(k)===-1);
+  const links=lessonLinks(mirror,before,source.successors);
+  assert.deepEqual(links.before,before.filter(k=>k!==signed));
+  assert.equal(links.related,signed);
+  assert.match(links.label,/延伸/);
 });

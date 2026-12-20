@@ -1,5 +1,5 @@
 import {registerClientRelease,releaseWorkerURL,isReleaseWorker,isCurrentReleaseReady} from './sw-client.js';
-const RELEASE='math-explorer-grade56-p1-20261219';
+const RELEASE='math-explorer-grade56-p2-20261219';
 registerClientRelease(RELEASE);
 import {readStored,writeStored,unpackText,MAX_BACKUP_BYTES} from './storage.js';
 import {assertNoImportConflicts} from './import-conflicts.js';
@@ -23,6 +23,7 @@ import {LESSONS,ROUTES,ROUTE_SECTIONS,lessonForTopic,routeFor,routeForPack,route
 import {BRIDGES,sessionMeta,sessionRoute,sessionTasks} from './learning/bridges.js';
 import {lessonSummary} from './learning/state.js';
 import {lessonLinks,practiceEntry,reviewTarget,searchKnowledge} from './grade56-navigation.js';
+import {lessonScope,topicsForLesson,topicFor} from './grade56-topics.js';
 import {decideLearningEntry} from './learning/entry-decision.js';
 import {dayKey,dailySummary,continuation,pendingQuestions,addQuestion,resumeQuestion,questionAction,questionDone} from './learning/daily.js';
 import {askQuestion} from './learning/question-ui.js';
@@ -267,7 +268,7 @@ function selectMapKey(key){
   choose(key);
 }
 function focusSelected(){const o=space.byKey.get(scene.selected);if(o&&scene.canLocate(o)){scene.panIntoViewWithoutZoom(o,true);scheduleSave();}}
-function choose(key,{animate=true,history=true,openLesson=worldLayout!=='network'||taskSurfaceFromUrl()==='learn',inPlace=true,keepCylinderEntries=false}={}){const object=space.byKey.get(key);if(!object)return;if(!keepCylinderEntries)closeCylinderEntries();else scene.setCylinderEntryPreview(null);const surface=taskSurfaceFromUrl();const keepLearning=journeyOpen&&!journeySuspended&&!!activeSessionId&&surface==='learn';
+function choose(key,{searchSource=null,animate=true,history=true,openLesson=worldLayout!=='network'||taskSurfaceFromUrl()==='learn',inPlace=true,keepCylinderEntries=false}={}){const object=space.byKey.get(key);if(!object)return;practiceSearch=searchSource;if(!keepCylinderEntries)closeCylinderEntries();else scene.setCylinderEntryPreview(null);const surface=taskSurfaceFromUrl();const keepLearning=journeyOpen&&!journeySuspended&&!!activeSessionId&&surface==='learn';
   if(journeyOpen&&!keepLearning&&!keepCylinderLessonMounted())closeJourney(false,{clearFrame:surface!=='learn'});if(history)remember();pointerPreview=null;focusPreview=null;scene.setPreview(null);closePopovers();if(!keepLearning){activeRouteId=null;scene.setLearningRoute(null);scene.setLearningSection(null);}if(inPlace){if(scene.relationshipMap&&!scene.selected&&object.kind==='node'&&animate)scene.beginViewTransition('to-focus',850);else scene.viewTransition=null;scene.select(key);}else scene.focus(key,{animate});if(cylinderExplorer()&&object.kind==='node')scene.setCylinderLock(true);setHash(key);
   // Reviewing historical evidence is read-only. Selection must not validate,
   // clone, persist or refresh every learning record just to show another node.
@@ -828,10 +829,26 @@ function conceptExplanationHtml(id){
     '<details class="concept-alternatives"><summary>没看懂？换种方式理解</summary><div class="concept-modes">'+content+'</div></details>'+
   '</section>';
 }
+// A task can be suitable for primary school even if its whole source course is not.
+let practiceSearch=null;
+function practiceActions(o,lesson,action){
+  const options=topicsForLesson(lesson);
+  if(!options.length)return action;
+  const search=practiceSearch?.key===o.key?practiceSearch:null;
+  const scope=lessonScope.get(lesson);
+  const preferred=search?.id;
+  if(preferred)options.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
+  const originalFirst=!!learning.lessons?.[lesson]||(!scope&&!preferred);
+  const choices=options.map((topic,i)=>button('grade56-practice',esc((scope?'主线 · ':'换题试试 · ')+topic.title),
+    `data-topic="${topic.id}" data-id="${o.id}"`,(!originalFirst&&!i?'primary-button':'soft-button')+' g56-launch')).join('');
+  const entry=originalFirst?action+choices:choices+button('open','打开原课',`data-id="${o.id}"`,'soft-button g56-native');
+  return entry+(scope?`<p class="lesson-path">${esc(scope)}</p>`:'');
+}
 function cylinderCompactBody(o,action,locked,formal,details,wasOpen){
   const relative=locked&&formal?scene.relativeSelection:null;
   if(relative?.tryHere){
     const lesson=lessonForTopic(o.id),entry=practiceEntry(lesson);
+    action=practiceActions(o,lesson,action);
     const shortcut=entry&&!learning.lessons?.[lesson]?button('practice-entry',esc('从第 '+entry.number+' 题开始 · '+entry.title),`data-id="${o.id}"`,'soft-button practice-entry'):'';
     const path=lesson==='circleArea'||lesson==='prismFormulas'?'先认识圆，再算圆面积，最后用圆形底面积乘高求圆柱体积。':lesson==='fractionquotient'?'两个数相乘得 1，就互为倒数。0 没有倒数。':'';
     const all=relative.ancestors.map(id=>button('choose',esc(displayTitle(space.nodes.get(id))),`data-key="node:${esc(id)}"`,'relative-card-link')).join('');
@@ -950,12 +967,11 @@ function renderSearch(){
   const q=$('#search-input').value.trim().toLowerCase();
   const objects=searchPack?space.packs.get(searchPack).nodeIds.map(id=>space.nodes.get(id))
     :q?space.objects:[...space.themes.values(),...learning.bookmarks.map(id=>space.nodes.get(id))];
-  const matches=q?searchKnowledge(objects,q,displayTitle):objects.map(object=>({object}));
-  const missing=['公顷','平方千米','圆锥体积','圆锥的体积','圆柱表面积','圆柱的表面积'].includes(q)
-    ?'还没有“'+q+'”的专项练习。':'还没找到这个名字，可以换个词。';
-  $('#search-results').innerHTML=matches.length?matches.slice(0,searchLimit).map(({object:o,note})=>{
+  const matches=q?searchKnowledge(objects,q,displayTitle,{supplements:!!space.entryPolicy}):objects.map(object=>({object}));
+  const missing='还没找到这个名字，可以换个词。';
+  $('#search-results').innerHTML=matches.length?matches.slice(0,searchLimit).map(({object:o,note,practice})=>{
     const subtitle=o.kind==='node'?[note||space.packs.get(o.packId).title,(activityFor(o.id)||lessonForTopic(o.id))&&visibleProgress(o.id)].filter(Boolean).join(' · '):o.kind==='pack'?'知识群':'主题';
-    return button('choose',`<span>${esc(displayTitle(o))}<small>${esc(subtitle)}</small></span><span aria-hidden="true">↗</span>`,`data-key="${esc(o.key)}"`,'search-result');
+    return button('choose',`<span>${esc(displayTitle(o))}<small>${esc(subtitle)}</small></span><span aria-hidden="true">↗</span>`,`data-key="${esc(o.key)}"${practice?` data-practice-topic="${practice}"`:''}`,'search-result');
   }).join(''):`<p class="empty-search">${esc(missing)}</p>`;
   $('#search-count').textContent=q||searchPack?`找到 ${matches.length} 个，显示 ${Math.min(searchLimit,matches.length)} 个`:'选一个方向，或输入想找的名字';
   $('#search-more').hidden=matches.length<=searchLimit;
@@ -1250,6 +1266,14 @@ document.addEventListener('click',event=>{
    else if(action==='resume-entry'){readLearning();const decision=decideLearningEntry({selected:space.byKey.get(scene.selected),state:learning});if(decision.kind==='resume'){hideLearningHub();if(decision.resumeKind==='question')resume(decision.questionId);else{const topicId=sessionMeta(decision.sessionId)?.topicId;if(topicId&&space.byKey.has('node:'+topicId))scene.select('node:'+topicId);openLearningLesson(decision.sessionId);}setTaskSurfaceUrl('learn',{replace:true});}else renderLearningHub();}
    else if(action==='learn-legacy'){navigateTaskSurface('explore',{replace:true});openPanel(id);}
    else if(action==='focus-section'){const section=$('#focus-card [data-context-section="'+el.dataset.section+'"]');if(section){const card=$('#focus-card');card.scrollTop=Math.max(0,section.offsetTop-card.querySelector('.focus-sticky').offsetHeight-12);}}
+   else if(action==='grade56-practice'){
+     const topic=topicFor(el.dataset.topic);
+     if(!topic||LESSONS[topic.lesson].topicId!==id||scene.relativeSelection?.id!==id)return;
+     const via=practiceSearch?.key==='node:'+id?'查找':'节点';
+     import('./grade56-workshop.js').then(({openWorkshop})=>{
+       if(scene.relativeSelection?.id===id&&el.isConnected)openWorkshop(topic.id,via);
+     }).catch(()=>toast('练习暂时无法打开，请刷新后再试。'));
+   }
    else if(action==='practice-entry'){
      const lesson=lessonForTopic(id),entry=practiceEntry(lesson);
      if(entry&&scene.relativeSelection?.id===id)openLearningLesson(lesson,{startAt:entry.number});
@@ -1260,7 +1284,7 @@ document.addEventListener('click',event=>{
      choose(key,{openLesson:false});
      if(scene.selected===key){scene.panIntoViewWithoutZoom(target,true);scheduleSave();}
    }
-   else if(action==='overview'){if(cylinderExplorer())clearCylinderObservation();else overview();}else if(action==='back')back();else if(action==='focus-selected')focusSelected();else if(action==='choose')choose(key,{inPlace:true,openLesson:taskSurfaceFromUrl()==='learn'||!el.closest('.grade-distribution')&&(worldLayout!=='network'||!!el.closest('.route-choices'))});else if(action==='grade-open-pack')choose('pack:'+id,{inPlace:true,openLesson:false});else if(action==='open'){const lesson=lessonForTopic(id);if(lesson)openLearningLesson(lesson);else openPanel(id);}else if(action==='open-legacy')openPanel(id);
+   else if(action==='overview'){if(cylinderExplorer())clearCylinderObservation();else overview();}else if(action==='back')back();else if(action==='focus-selected')focusSelected();else if(action==='choose'&&el.dataset.practiceTopic)choose(key,{inPlace:true,openLesson:false,searchSource:{key,id:el.dataset.practiceTopic}});else if(action==='choose')choose(key,{inPlace:true,openLesson:taskSurfaceFromUrl()==='learn'||!el.closest('.grade-distribution')&&(worldLayout!=='network'||!!el.closest('.route-choices'))});else if(action==='grade-open-pack')choose('pack:'+id,{inPlace:true,openLesson:false});else if(action==='open'){const lesson=lessonForTopic(id);if(lesson)openLearningLesson(lesson);else openPanel(id);}else if(action==='open-legacy')openPanel(id);
   else if(action==='search')openSearch();else if(action==='list-pack')openSearch(id);else if(action==='search-more'){searchLimit+=24;renderSearch();}
   else if(action==='close-popover')closePopovers();
   else if(action==='grade-map-stage'){
@@ -1462,7 +1486,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveView();
 document.addEventListener('wheel',e=>{if(e.ctrlKey&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
 window.addEventListener('gesturestart',e=>{if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
 window.addEventListener('gesturechange',e=>{if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}if(e.key==='Escape'){if(document.querySelector('.popover:not([hidden])')){closePopovers();return;}if(document.body.classList.contains('has-explore-selection')){deselectKnowledge();return;}if(journeyOpen&&!journeySuspended){navigateTaskSurface('explore',{replace:true});return;}if(!$('#learning-hub').hidden||!$('#utility-drawer').hidden){navigateTaskSurface('explore',{replace:true});return;}if(scene.selected)deselectKnowledge();}});
+document.addEventListener('keydown',e=>{
+  // Escape belongs to the open dialog even if a hidden submit button lost focus.
+  if(document.querySelector('dialog.g56[open]'))return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}if(e.key==='Escape'){if(document.querySelector('.popover:not([hidden])')){closePopovers();return;}if(document.body.classList.contains('has-explore-selection')){deselectKnowledge();return;}if(journeyOpen&&!journeySuspended){navigateTaskSurface('explore',{replace:true});return;}if(!$('#learning-hub').hidden||!$('#utility-drawer').hidden){navigateTaskSurface('explore',{replace:true});return;}if(scene.selected)deselectKnowledge();}});
 
 async function offline(){
   const status=$('#offline-status');
@@ -1516,7 +1543,7 @@ async function boot(){try {
     // Accepted phase-one navigation is the ordinary V55 default. Old preview URLs remain valid.
     if(starCup){
       space.entryPolicy={
-        ids:gradeMapSelection(grade,'stage-3').nodeIds,
+        ids:new Set([...gradeMapSelection(grade,'stage-3').nodeIds,LESSONS.trianglepossible.topicId]),
         review:(id,before,after,available,completed)=>reviewTarget(id,learning.lessons?.[lessonForTopic(id)],before,after,available,completed)
       };
       space.relativeNavigationPreview=true;document.body.dataset.relativeNavigationPreview='true';
