@@ -264,7 +264,8 @@ async function run(){
   await open('datasummary');
   same(await inputs(),['participants','measurement','pair','reason','outlier','scope'],'six reaction responses');
   same(await page.locator('[data-x="b21-report"]').count(),0,'no reaction report button');
-  await verify('choices-blank',false,'participants',/记录对象/);
+  const untouched=await verify('choices-blank',false,'participants',/记录对象/);
+  same(untouched.model.history,[],'checking untouched fields creates no report');
   await fill({participants:'local',measurement:'unitless',pair:'median',scope:'records',reason:'middle'});
   mark((await livePreview()).includes('0.32')&&(await livePreview()).includes('0.12'),'live values before Check');
   await verify('choices-unit',false,'measurement',/测量说明/);
@@ -274,7 +275,7 @@ async function run(){
   await verify('choices-far-wrong',false,'outlier',/请核对远处记录/);
   await field('outlier','4.2');
   const medianResult=await verify('choices-median',true);
-  same(medianResult.model.history.length,5,'only checked snapshots enter report history');
+  same(medianResult.model.history.length,4,'only changed, checked snapshots enter report history');
   await field('pair','mean');
   mark((await livePreview()).includes('0.29792')&&!(await livePreview()).includes('0.12'),'live values follow changed pair');
   await verify('choices-mean-wrong-reason',false,'reason',/请核对/);

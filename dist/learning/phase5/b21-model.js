@@ -147,7 +147,10 @@ export const heights=t=>[...t.a.map(n=>t.mode==='ordinal'?100*n/stats(t.a).sum:n
 export function snapshotBrief(t,m){
  if(!usesBriefChoices(t,m))return;
  const p=m.board.saved;
- if(!p||actionFields.report.some(k=>p[k]!==m[k]))act(t,m,'b21-report');
+ // Pressing Check on an untouched form records a failed attempt, never a
+ // report made solely from the background supplied by the task.
+ const prior=p||initial(t);
+ if(actionFields.report.some(k=>prior[k]!==m[k]))act(t,m,'b21-report');
 }
 function choiceHint(t,m,reportOK){
  const issue=(feedbackField,hint)=>({feedbackField,hint});

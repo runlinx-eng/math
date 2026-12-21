@@ -328,3 +328,15 @@ test('only Check commits a new preview, exact submitted choices survive a v2 rou
   assert.equal(currentSubmission(a).result.feedbackField,'pair');
  }
 });
+
+test('blank Check stores the failed attempt without manufacturing a report from provided values',()=>{
+ for(const index of [0,1]){
+  const a=freshLesson('datasummary');a.index=index;
+  const m=modelForLesson(a),before=structuredClone(m);
+  assert.equal(submitLesson(a).correct,false);
+  assert.deepEqual(m,before);
+  assert.deepEqual(a.cases[index].attempts[0].value,before);
+  assert.equal(m.board.saved,null);
+  assert.equal(m.history.length,0);
+ }
+});
