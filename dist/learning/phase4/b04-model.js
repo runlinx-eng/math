@@ -15,6 +15,7 @@ export const allowsVoteScale=t=>t?.type==='x-chartlab'&&votePrompts.has(t.prompt
 export function initial(t){
  const model=initialFields(t);
  if(allowsVoteScale(t))model.chartScaleRule=1;
+ if(t===TASKS.datavocab[0])model.chartLayout=1;
  return model;
 }
 function initialFields(t){switch(t.type){
@@ -32,7 +33,7 @@ export function valid(t,m){if(!shape({...m,seed:m.seed===undefined?undefined:1},
 case'x-sort':return int(m.bin,0,t.labels.length-1)&&m.dest.length===t.items.length&&m.dest.every(n=>int(n,-1,t.labels.length-1))&&m.counts.length===t.labels.length&&m.counts.every(v=>v===null||int(v,0,100))&&m.order.length<=t.labels.length&&new Set(m.order).size===m.order.length&&m.order.every(v=>int(v,0,t.labels.length-1));
 case'x-questionsort':return m.choices.length===6&&m.choices.every(v=>['','fixed','vary'].includes(v));
 case'x-questionbuild':return true;
-case'x-chartlab':return (!Object.hasOwn(m,'chartScaleRule')||m.chartScaleRule===1)&&int(m.scale,1,10)&&m.heights.length===t.counts.length&&m.heights.every(v=>int(v,0,30))&&m.visited.length<=4&&new Set(m.visited).size===m.visited.length&&m.visited.every(v=>['bar','table','picture','tally'].includes(v));
+case'x-chartlab':return (!Object.hasOwn(m,'chartLayout')||m.chartLayout===1&&t.vocab)&&(!Object.hasOwn(m,'chartScaleRule')||m.chartScaleRule===1)&&int(m.scale,1,10)&&m.heights.length===t.counts.length&&m.heights.every(v=>int(v,0,30))&&m.visited.length<=4&&new Set(m.visited).size===m.visited.length&&m.visited.every(v=>['bar','table','picture','tally'].includes(v));
 case'x-variable':return m.choices.length===t.labels.length&&m.choices.every(v=>['','count','measure'].includes(v));
 case'x-likelihood':return int(m.event,0,4)&&m.places.length===5&&m.places.every(v=>v===null||int(v,0,4));
 case'x-experiment':return seedOK()&&m.draws.length<=t.count&&same(m.draws,randoms(m.seed,m.draws.length,t.weights))&&m.counts.length===t.labels.length&&m.counts.every(v=>int(v,0,t.count));
@@ -52,6 +53,7 @@ case'x-chartlab':{
  if(ready)help=m.answer===null?'请补填「最多与最少相差」：找出数量最多和最少的项目，再比较它们相差多少。':'请核对「最多与最少相差」：比较两个项目的实际数量，不是格数。';
  else if(chartMatches){
   if(m.title!=='preference')help='请核对「标题说明什么」：这份原始记录调查的是什么？';
+  else if(m.chartLayout&&(m.x!=='category'||m.y!=='count'))help='请核对「横轴和纵轴」中的'+(m.x!=='category'?'「横轴放什么」':'「纵轴放什么」')+'。项目名称和刻度各在哪里？';
   else if(m.x!=='category')help='请核对「横轴放什么」：看图中横向排列的项目，它们表示什么？';
   else if(m.y!=='count')help='请核对「纵轴放什么」：观察条形高度和刻度，想想它们反映什么。';
   else if(m.terms.tally!=='marks')help='请核对统计术语「计数笔画」：切换到计数笔画，看看每一笔怎样记录数据。';
@@ -81,6 +83,13 @@ case'x-experiment':m.guess=t.count*t.weights[0]/t.weights.reduce((a,b)=>a+b);m.p
 case'x-spinner':m.sectors=Array.from({length:t.sectors},(_,i)=>t.target==='equal'?i%t.colors:i===0?0:1);m.prediction=t.target;m.runs=[{sectors:[...m.sectors],prediction:m.prediction,counts:tally(randoms(((m.seed+Math.imul(m.runs.length+1,2654435761))>>>0)||1,100,tally(m.sectors,t.colors)),t.colors)}];m.why='area';break;
 case'x-simulation':for(const n of [10,100,1000])for(let i=0;i<5;i++)m.runs.push(simRun(m.seed,n,m.runs.length));m.trend='usually';m.guarantee='no';break;
 }return m;}
+// Expand one explicit choice into both original labels. Never infer the
+// second label from the first. All four combinations remain distinguishable.
+export function field(t,m,key){
+ if(t.type!=='x-chartlab'||!m.chartLayout||key!=='axes')return;
+ [m.x,m.y]=['category/count','count/category','category/category','count/count'].includes(m.axes)?m.axes.split('/'):['',''];
+ delete m.axes;
+}
 export function act(t,m,a,d){switch(a){
 case'sort-bin':m.bin=+d.index;break;case'sort-item':m.dest[+d.index]=m.bin;break;case'sort-order':{const i=+d.index;if(!m.order.includes(i))m.order.push(i);else m.order=m.order.filter(x=>x!==i);break;}
 case'chart-view':m.view=d.value;if(!m.visited.includes(d.value))m.visited.push(d.value);break;

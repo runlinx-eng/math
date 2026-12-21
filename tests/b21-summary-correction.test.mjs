@@ -6,6 +6,9 @@ import * as V from '../dist/learning/phase5/b21-view.js';
 import {b06PresentationPrompt,b21PresentationSummary,b21PresentationReflection} from '../dist/learning/phase5/b06-view.js';
 import {LESSONS,REFLECTIONS} from '../dist/learning/catalog.js';
 
+// Keep the pre-choice form covered with its original unselected v2 fields.
+const legacyBlank=t=>({...M.initial(t),...M.fields(t)});
+
 // Active #378 regression; deliberately independent of the historical Phase 5 suite.
 test('B21 statbrief presentation and Check guidance follow the actual saved report',()=>{
  const positions=[...Object.entries(TASKS).flatMap(([id,ts])=>ts.map((t,index)=>({kind:'native',id,index,t}))),...Object.entries(PRACTICE).map(([id,t])=>({kind:'practice',id,index:-1,t})),...BRIDGES.flatMap(b=>b.tasks.map((t,index)=>({kind:'bridge',id:b.from+'-'+b.to,index,t})))].filter(x=>x.t.type==='x-statbrief');
@@ -13,7 +16,7 @@ test('B21 statbrief presentation and Check guidance follow the actual saved repo
  assert.deepEqual(positions.filter(x=>x.kind==='practice').map(x=>x.id),['datasummary']);
  assert.ok(positions.some(x=>x.kind==='bridge'),'associated summary positions must not be silently omitted');
  for(const {t} of positions){
-  const blank=M.initial(t);assert.equal(M.inspect(t,blank).correct,false);assert.match(M.inspect(t,blank).feedback,/把它们拼成一段摘要/);
+  const blank=legacyBlank(t);assert.equal(M.inspect(t,blank).correct,false);assert.match(M.inspect(t,blank).feedback,/把它们拼成一段摘要/);
   const m=M.example(t),positive=M.inspect(t,m);assert.equal(positive.correct,true);
   const initialHistory=structuredClone(m.history);
   m.unit='none';M.act(t,m,'b21-report');
@@ -39,7 +42,7 @@ test('B21 statbrief presentation and Check guidance follow the actual saved repo
 });
 
 test('reaction-time summary offers full and local views before the original fields without changing work',()=>{
- const t=TASKS.datasummary[0],m=M.initial(t),before=structuredClone(m),taskBefore=structuredClone(t);
+ const t=TASKS.datasummary[0],m=legacyBlank(t),before=structuredClone(m),taskBefore=structuredClone(t);
  const html=V.render(t,m);
  assert.match(html,/先看看发生了什么/);
  assert.match(html,/0～5秒/);
@@ -61,7 +64,7 @@ test('reaction-time summary offers full and local views before the original fiel
 
 
 test('commute-time summary guides observation and interpretation using only the original records',()=>{
- const t=TASKS.datasummary[1],m=M.initial(t),before=structuredClone(m),taskBefore=structuredClone(t),html=V.render(t,m);
+ const t=TASKS.datasummary[1],m=legacyBlank(t),before=structuredClone(m),taskBefore=structuredClone(t),html=V.render(t,m);
  assert.match(html,/data-b21-commute-guide/);
  const section=html.split('data-b21-commute-guide>')[1].split('</section>')[0];
  assert.match(section,/单程通勤时间/);
@@ -98,7 +101,7 @@ test('commute-time summary guides observation and interpretation using only the 
 
 test('B21 summary names precise measures and supports deriving them from actual ordered records',()=>{
  for(const t of TASKS.datasummary){
-  const m=M.initial(t),before=structuredClone(m),original=structuredClone(t);
+  const m=legacyBlank(t),before=structuredClone(m),original=structuredClone(t);
   const html=V.render(t,m),ordered=[...t.values].sort((a,b)=>a-b),h=Math.floor(ordered.length/2);
   const records=[...html.matchAll(/data-b21-rank="(\d+)" data-b21-source-value="([^"]+)"/g)].map(x=>[Number(x[1]),Number(x[2])]);
   assert.deepEqual(records,ordered.map((value,i)=>[i+1,value]));
@@ -140,7 +143,7 @@ test('B21 summary names precise measures and supports deriving them from actual 
 
 test('summary prioritizes interpretation; reference and calculation are optional and do not alter answers',()=>{
  for(const t of TASKS.datasummary){
-  const m=M.initial(t),before=structuredClone(m),html=V.render(t,m),s=M.stats(t.values);
+  const m=legacyBlank(t),before=structuredClone(m),html=V.render(t,m),s=M.stats(t.values);
   assert.match(html,/本题要说明为什么选择这组统计量/);
   assert.match(html,/<details class="b21-card b21-calculation" data-b21-stat-reference>/);
   assert.match(html,/<details class="b21-card b21-calculation" data-b21-method-view="median">/);
@@ -158,7 +161,7 @@ test('summary prioritizes interpretation; reference and calculation are optional
 
 
 test('B21 closeout treats the quoted average as an unverified claim and preserves source and grading',()=>{
- const t=TASKS.datasummary[2],original=structuredClone(t),model=M.initial(t),before=structuredClone(model),stats=M.stats(t.values);
+ const t=TASKS.datasummary[2],original=structuredClone(t),model=legacyBlank(t),before=structuredClone(model),stats=M.stats(t.values);
  assert.equal(t.prompt,"“平均是14”还不够。按给定记录补出谁、多少份、哪种中间、单位和中间一半。");
  assert.equal(t.values.length,30);
  assert.equal(t.values.reduce((a,b)=>a+b,0),488);
@@ -244,4 +247,96 @@ test('commute summary requests only the follow-up reason when the saved report i
  M.act(t,m,'b21-report');
  assert.doesNotMatch(M.inspect(t,m).feedback,/直接.*检查|摘要已正确/);
  assert.equal(M.inspect(t,m).feedbackField,undefined);
+});
+
+import {setField} from '../dist/learning/phase4/ui.js';
+import {freshLesson,modelForLesson,submitLesson,currentSubmission,validateLesson} from '../dist/learning/state.js';
+import {submittedP081StatBriefEvidence} from '../dist/learning/p081-stat-brief-evidence.js';
+
+function choose(t,m,values){
+ for(const [name,value] of Object.entries(values)){
+  setField(m,name,value);
+  M.field(t,m,name);
+ }
+}
+const fieldsIn=html=>[...html.matchAll(/data-xfield="([^"]+)"/g)].map(hit=>hit[1]).filter(k=>k!=='prose');
+test('new native briefs ask for six and three responses, preserving old drafts, calculation aids and other tasks',()=>{
+ for(const [i,expected] of [['participants','measurement','pair','reason','outlier','scope'],['pair','answers.0','scope']].entries()){
+  const t=TASKS.datasummary[i],m=M.initial(t),before=structuredClone(m),html=V.render(t,m);
+  assert.deepEqual(fieldsIn(html),expected);
+  assert.match(html,/data-brief-preview/);
+  assert.doesNotMatch(html,/b21-report|把它们拼成一段摘要/);
+  assert.match(html,/data-b21-stat-reference/);
+  assert.match(html,/data-b21-quartile-ruler/);
+  assert.equal(m.center,'');assert.equal(m.spread,'');
+  assert.deepEqual(m,before);
+  const old=legacyBlank(t);
+  Object.assign(old,{unit:'none',n:'12',center:'3.1',prose:'以前的草稿'});
+  const saved=structuredClone(old);
+  assert.match(V.controls(t,old),/data-x="b21-report"/);
+  assert.match(V.controls(t,old),/以前的草稿/);
+  assert.deepEqual(saved,old);
+ }
+ for(const t of [TASKS.datasummary[2],PRACTICE.datasummary,...BRIDGES.flatMap(b=>b.tasks)].filter(t=>t.type==='x-statbrief')){
+  assert.match(V.controls(t,M.initial(t)),/data-x="b21-report"/);
+ }
+});
+test('all 666 choice combinations preserve the intended pairing, reason, outlier, source and scope',()=>{
+ let checked=0,accepted=0;
+ for(const [i,t] of TASKS.datasummary.slice(0,2).entries()){
+  for(const participants of i?[null]:['local','near','all'])
+  for(const measurement of i?[null]:['timed','unitless','unknown','unspecified'])
+  for(const pair of ['median','mean'])
+  for(const why of i?['','tail','always']:['','middle','all'])
+  for(const scope of ['','records','everyone'])
+  for(const outlier of i?[null]:['4.2','0.42','']){
+   const m=M.initial(t);
+   choose(t,m,i?{pair,scope,'answers.0':why}:{participants,measurement,pair,reason:why,scope,outlier});
+   assert.equal(m.history.length,0);
+   M.snapshotBrief(t,m);
+   assert.ok(M.valid(t,m));
+   const expected=scope==='records'&&(i?pair==='median'&&why==='tail':
+    participants==='local'&&measurement==='timed'&&why===(pair==='mean'?'all':'middle')&&outlier==='4.2');
+   assert.equal(M.inspect(t,m).correct,expected);
+   checked++;if(expected)accepted++;
+  }
+ }
+ assert.equal(checked,666);assert.equal(accepted,3);
+});
+test('only Check commits a new preview, exact submitted choices survive a v2 round trip',()=>{
+ for(const [i,t] of TASKS.datasummary.slice(0,2).entries()){
+  const a=freshLesson('datasummary');a.index=i;
+  const m=modelForLesson(a);
+  choose(t,m,i?{pair:'mean',scope:'records','answers.0':'tail'}:
+   {participants:'local',measurement:'timed',pair:'mean',scope:'records',reason:'middle',outlier:'4.2'});
+  assert.equal(submitLesson(a).correct,false);
+  const previous=structuredClone(a.cases[i].attempts);
+  choose(t,m,i?{pair:'median'}:{reason:'all'});
+  assert.equal(currentSubmission(a).status,'modified');
+  assert.equal(m.history.length,1);
+  assert.equal(submittedP081StatBriefEvidence(t,m,a.cases[i],{sessionId:a.id,index:i}),null);
+  const result=submitLesson(a);
+  assert.ok(result.correct);
+  assert.equal(result.evidence.independentCalculationAssessed,false);
+  assert.deepEqual(result.evidence.providedFields,i?['who','n','attribute','method','unit','center','spread']:['center','spread']);
+  assert.deepEqual(a.cases[i].attempts.slice(0,1),previous);
+  assert.ok(submittedP081StatBriefEvidence(t,m,a.cases[i],{sessionId:a.id,index:i}));
+  assert.deepEqual(validateLesson(JSON.parse(JSON.stringify(a)),a.id),a);
+  choose(t,m,{pair:''});
+  assert.equal(m.center,'');assert.equal(m.spread,'');
+  assert.equal(submitLesson(a).correct,false);
+  assert.equal(currentSubmission(a).result.feedbackField,'pair');
+ }
+});
+
+test('blank Check stores the failed attempt without manufacturing a report from provided values',()=>{
+ for(const index of [0,1]){
+  const a=freshLesson('datasummary');a.index=index;
+  const m=modelForLesson(a),before=structuredClone(m);
+  assert.equal(submitLesson(a).correct,false);
+  assert.deepEqual(m,before);
+  assert.deepEqual(a.cases[index].attempts[0].value,before);
+  assert.equal(m.board.saved,null);
+  assert.equal(m.history.length,0);
+ }
 });

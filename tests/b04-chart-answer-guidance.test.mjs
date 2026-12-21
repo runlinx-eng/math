@@ -53,6 +53,7 @@ test('B04 chart Check preserves original results and guidance at the specified o
 
 test('B04 separates chart construction, reading and vocabulary without changing controls or saved work',()=>{
  const t=TASKS.datavocab[0],model=M.initial(t);
+ delete model.chartLayout; // Pre-choice v2 draft, with two independent saved axes.
  const fields=['title','x','y','answer','terms.tally','terms.frequency','terms.picture'];
  for(const view of ['bar','table','picture','tally']){
   M.act(t,model,'chart-view',{value:view});
@@ -142,4 +143,25 @@ test('B04 keeps specified scales and separate bridge tasks fixed even for equal 
  for(const t of [PRACTICE.datavocab,PRACTICE.displaypurpose,...BRIDGES.flatMap(b=>b.tasks).filter(t=>t.vocab)]){
   assert.equal(M.inspect(t,{...M.example(t),scale:1,heights:t.counts}).correct,true);
  }
+});
+
+test('native chart offers one axes control and one matching question per view, with unchanged grading',()=>{
+ const t=TASKS.datavocab[0],m=M.initial(t),all=new Set();
+ assert.equal(m.chartLayout,1);
+ for(const [value,term] of [['bar',null],['table','frequency'],['picture','picture'],['tally','tally']]){
+  M.act(t,m,'chart-view',{value});
+  const html=V.controls(t,m),fields=[...html.matchAll(/data-xfield="([^"]+)"/g)].map(v=>v[1]);
+  assert.deepEqual(fields.filter(k=>k.startsWith('terms.')),term?['terms.'+term]:[]);
+  assert.ok(fields.includes('axes')&&!fields.includes('x')&&!fields.includes('y'));
+  fields.forEach(k=>all.add(k));
+ }
+ assert.equal(all.size,10); // one default scale and nine required changes
+ for(const axes of ['','category/count','count/category','count/count','category/category']){
+  const v=M.example(t);v.axes=axes;M.field(t,v,'axes');
+  assert.ok(!Object.hasOwn(v,'axes'));
+  assert.deepEqual([v.x,v.y],axes?axes.split('/'):['','']);
+  assert.equal(M.inspect(t,v).correct,axes==='category/count');
+ }
+ for(const t of [PRACTICE.datavocab,...BRIDGES.flatMap(b=>b.tasks),...TASKS.displaypurpose,...TASKS.scaledgraphs].filter(t=>t?.type==='x-chartlab'))
+  assert.equal(M.initial(t).chartLayout,undefined);
 });

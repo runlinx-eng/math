@@ -1,4 +1,5 @@
 'use strict';
+const {resumeBlankForms}=require('./helpers/statistics-legacy-drafts.cjs');
 // #378: exact B04 native chart correction, using only original visible controls.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
@@ -19,7 +20,9 @@ async function run(){
   const {sessionTaskFor}=await entry('dist/learning/bridges.js');
   const {inspect}=await entry('dist/learning/tasks.js');
   origin=await createOrigin(root);browser=await chromium.launch({headless:true});browserVersion=browser.version();
-  context=await newDesktopContext(browser);page=await context.newPage();
+  context=await newDesktopContext(browser);
+  await resumeBlankForms(context,origin.base,['datavocab']);
+  page=await context.newPage();
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin.base))errors.push('remote '+r.url());});
   const wait=(id,index)=>page.waitForFunction(({id,index})=>window.mathLesson?.snapshot()?.id===id&&mathLesson.snapshot().index===index&&mathLesson.snapshot().view==='task',{id,index});
@@ -175,7 +178,7 @@ async function run(){
   if(page)await page.screenshot({path:path.join(out,'failure.png'),fullPage:true}).catch(()=>{});
   throw e;
  }finally{
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({schema:'b04-chart-answer-guidance-browser/1',testedCheckoutSha:sha,chromium:browserVersion,viewport:STANDARD_DESKTOP_VIEWPORT,originalControls:true,seededLessonPositionOnly:false,current,checks,observations,screenshots,viewportChecks,errors,failure},null,2)+'\n');
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({schema:'b04-chart-answer-guidance-browser/1',testedCheckoutSha:sha,chromium:browserVersion,viewport:STANDARD_DESKTOP_VIEWPORT,originalControls:true,legacyBlankForms:true,seededLessonPositionOnly:false,current,checks,observations,screenshots,viewportChecks,errors,failure},null,2)+'\n');
   await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await origin?.close().catch(()=>{});
  }
 }
