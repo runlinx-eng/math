@@ -155,6 +155,42 @@ test('Repeat the 55 audit probes. Five original gaps now lead to exercises in V5
   assert.deepEqual(keys.filter(q=>!findNative(q).length),['公顷','平方千米','商不变','小数乘小数','小数除以小数']);
 });
 
+test('Fourteen textbook queries find existing lessons within the current search scope',()=>{
+  const queries=[
+    ['三角形的面积','triArea'],['三角形面积','triArea'],
+    ['长方体的表面积','netSurface'],['长方体表面积','netSurface'],
+    ['圆的半径','circleparts'],['圆的直径','circleparts'],
+    ['化简比','ratioNotation37'],['比的化简','ratioNotation37'],['最简整数比','ratioNotation37'],
+    ['按比例分配','ratioDivide37'],['求比值','ratioLink37'],
+    ['异分母分数加减法','unlikeparts'],['分数减法','relatedparts','unlikeparts'],
+    ['整数乘分数','repeatfraction']
+  ];
+  assert.equal(queries.length,14);
+  for(const [word,...lessons] of queries){
+    const expected=lessons.map(topic).sort();
+    for(const hits of [find('　'+word+' '),findNative(word)]){
+      assert.deepEqual(hits.map(h=>h.object.id).sort(),expected,word);
+      assert.ok(hits.every(h=>ids.has(h.object.id)&&!h.practice&&h.note),word);
+    }
+    assert.deepEqual(find(word,[space.nodes.get(topic('circleArea'))]),[],word);
+  }
+  assert.match(find('三角形面积')[0].note,/第 2、3 题/);
+  assert.match(find('长方体表面积')[0].note,/第 1、3 题/);
+  assert.match(find('化简比')[0].note,/第 2、3 题/);
+  assert.deepEqual(find('分数减法',[space.nodes.get(topic('unlikeparts'))]).map(h=>h.object.id),[topic('unlikeparts')]);
+});
+
+test('成数 leads to the related percent activity without matching 生成数列',()=>{
+  const hits=find('成数');
+  assert.deepEqual(hits.map(h=>h.object.id),[topic('portionoperator')]);
+  assert.match(hits[0].note,/相关练习.*百分数/);
+  assert.equal(hits[0].practice,undefined);
+  const sequences=find('生成数列').map(h=>h.object);
+  assert.ok(sequences.length>=3);
+  assert.deepEqual(find('成数',sequences),[]);
+  assert.ok(find('数列').some(h=>h.object.id===topic('generate34')));
+});
+
 test('Each supplemental search resolves to its real node. Limit results to objects in scope',()=>{
   for(const item of topics){
     const node=topic(item.lesson);

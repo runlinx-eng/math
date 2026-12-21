@@ -96,6 +96,36 @@ async function run() {
     assert.equal(await page.evaluate(()=>mathLesson.snapshot().summary.done),1);
     assert.deepEqual(errors,[]);
     console.log('CIRCLE_UNITS_OK');
+
+    await go('mt_9Y96vxG_LH');
+    await page.locator('[data-action="search"]').click();
+    const queries=[
+      ['长方体的表面积','mt_tegkuJA5gM'],['长方体表面积','mt_tegkuJA5gM'],
+      ['圆的半径','mt_xq3YHZ2zeR'],['圆的直径','mt_xq3YHZ2zeR'],
+      ['化简比','mt_XWSGuFW7It'],['比的化简','mt_XWSGuFW7It'],['最简整数比','mt_XWSGuFW7It'],
+      ['按比例分配','mt_nOCPx5qw0Z'],['求比值','mt_yK51ZnKA8m'],
+      ['异分母分数加减法','mt_14T5yPXUq_'],['分数减法','mt_-V7EnqU7gG','mt_14T5yPXUq_'],
+      ['整数乘分数','mt_TgHxujL81r'],['三角形面积','mt_ML5t7n2-U8'],['三角形的面积','mt_ML5t7n2-U8']
+    ];
+    await input.fill('生成数列');
+    assert.ok(await rows.count()>=3);
+    await input.fill('成数');
+    assert.equal(await rows.count(),1);
+    assert.equal(await rows.first().getAttribute('data-key'),'node:mt_J339bO7qLe');
+    assert.match(await rows.first().innerText(),/相关练习.*百分数/);
+    for(const [word,...ids] of queries){
+      await input.fill(word);
+      const keys=await rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.key));
+      assert.deepEqual(keys.sort(),ids.map(id=>'node:'+id).sort(),word);
+    }
+    assert.match(await rows.first().innerText(),/第 2、3 题/);
+    await rows.first().click();
+    await selected('mt_ML5t7n2-U8');
+    await card.locator('.try-here [data-action="open"]').click();
+    await waitFrame('triArea',0);
+    assert.equal((await snapshot()).summary.done,0);
+    assert.deepEqual(errors,[]);
+    console.log('GRADE56_TEXTBOOK_SEARCH_OK',queries.length,'成数 → 相关练习','三角形的面积 → triArea');
   } finally {
     await browser.close();
   }
