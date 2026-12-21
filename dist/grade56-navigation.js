@@ -23,6 +23,20 @@ const terms=new Map([
   ['pctFraction37',['百分率']],
   ['nets',['正方体展开图']]
 ]);
+// Whole-query aliases keep short searches (e.g. 三角形) and their order intact.
+// Question numbers are directions only. Opening a lesson still resumes its saved work.
+const textbookAliases=new Map([
+  ['triArea',{words:['三角形的面积','三角形面积'],note:'第 2、3 题 · 三角形面积'}],
+  ['netSurface',{words:['长方体的表面积','长方体表面积'],note:'第 1、3 题 · 长方体表面积'}],
+  ['circleparts',{words:['圆的半径','圆的直径']}],
+  ['ratioNotation37',{words:['化简比','比的化简','最简整数比'],note:'第 2、3 题 · 化简成最简整数比'}],
+  ['ratioDivide37',{words:['按比例分配']}],
+  ['ratioLink37',{words:['求比值'],note:'第 1 题 · 求比值'}],
+  ['unlikeparts',{words:['异分母分数加减法','分数减法']}],
+  ['relatedparts',{words:['分数减法']}],
+  ['repeatfraction',{words:['整数乘分数']}],
+  ['portionoperator',{words:['成数'],note:'相关练习 · 第 2 题用百分数求部分量'}]
+]);
 const entries=new Map([
   ['primeforest',{number:2,title:'最大公因数与最小公倍数'}],
   ['prismFormulas',{number:3,title:'圆柱体积'}],
@@ -49,13 +63,17 @@ export function practiceProgress(record){
 const normalize=text=>text.normalize('NFKC').toLowerCase().trim();
 export function searchKnowledge(objects,query,displayTitle,{supplements=true}={}){
   const q=normalize(query),hits=[];
+  // Do not split 生成数列 into 生 + 成数 + 列.
+  const matches=field=>field&&(q==='成数'?/(?:^|[^生])成数/.test(normalize(field)):normalize(field).includes(q));
   for(const object of objects){
     const id=object.kind==='node'?lessonForTopic(object.id):null,lesson=LESSONS[id];
     const fields=[object.title,object.name,object.id,displayTitle(object),lesson?.title,lesson?.formal,...(terms.get(id)||[])];
     const topic=supplements&&matchTopic(id,q);
-    if(!topic&&!fields.some(field=>field&&normalize(field).includes(q)))continue;
+    const alias=textbookAliases.get(id),exact=alias?.words.includes(q);
+    if(!topic&&!exact&&!fields.some(matches))continue;
     const entry=practiceEntry(id);
     let note=lesson?.formal||'',priority=0;
+    if(exact){note=alias.note||note;priority=2;}
     if(entry&&normalize(entry.title).includes(q.replace('的',''))){
       note='第 '+entry.number+' 题 · '+entry.title;
       priority=id==='crossparts'?1:2;
